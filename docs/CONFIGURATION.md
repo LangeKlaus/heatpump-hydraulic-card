@@ -144,6 +144,28 @@ entities:
   hc2_room_target: sensor.attic_target   # optional
 ```
 
+## Mixed heating circuits
+
+The circuit pump and the volume flow meter can be on different sides of a three-way mixer. The options apply to a circuit with a mixer entity and are also available in the visual editor. Use the prefix `hc2_` through `hc6_` for the other circuits.
+
+| Option | Meaning |
+|---|---|
+| `hc_pump_position` | `before_mixer` (default) or `after_mixer`. The pump still uses the optional `hc_pump` entity for its state. |
+| `entities.hc_volume` | Flow sensor before the mixer. Existing configurations retain this entity. |
+| `entities.hc_volume_after` | Optional flow sensor after the mixer. |
+
+The supply, mixed circuit and return bypass animate separately. Two measured flows take precedence. With one measured flow and a usable `hc_mixer` reading, the animation treats the percentage as the approximate share of supply water in the mixed flow, with 100% meaning the supply is fully open. Actual flow depends on the valve and the installation. For example, a measured 400 l/h in the mixed circuit at 50% animates the supply and bypass at an estimated 200 l/h each. The card displays 400 l/h. It displays flow numbers only where there is a measured value. Existing configurations with a mixer and flow meter now use this estimate automatically.
+
+Missing readings, position outside 0–100%, and opening or closing pulses cannot establish a mixing share. The animation uses a neutral speed where flow is expected but cannot be estimated. A supply reading cannot estimate the mixed flow below 1% opening. With the inlet closed, a running pump after the mixer can still circulate water through the mixed circuit.
+
+```yaml
+hc2_pump_position: after_mixer
+entities:
+  hc2_pump: binary_sensor.floor_pump
+  hc2_volume_after: sensor.floor_flow_rate
+  hc2_mixer: sensor.floor_mixer_position
+```
+
 ## Stat tiles
 In the UI editor, switch on **Own tile selection**. The editor then offers only the tiles your installation can fill: the statistics, each once, then the values of the drawing and the details, listed by component and heating circuit, and the further values of the details (`details` of the preset or your own). A statistic comes with its usual period; **Tile** and **Period** below the list change the period of a chosen statistic, also of one added before, where **7 days · with trend** and **30 days · with trend** add the arrow (see "Rolling windows and trends"). Adding the same statistic again gives a further tile with a period not chosen yet. **Add a Home Assistant entity as a tile** appends any entity; entity and value tiles can be named in the fields below the list. Drag the tiles to sort. Enter an electricity price (a number or an entity) to get the cost tile. In YAML:
 

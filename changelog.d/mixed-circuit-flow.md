@@ -1,0 +1,1 @@
+- Let each mixed heating circuit place its pump and flow meter independently before or after the mixer. Animate supply, mixed flow and return bypass separately, with an optional second meter and a mixer-based estimate for animation only.

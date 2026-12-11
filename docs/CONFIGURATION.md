@@ -158,6 +158,8 @@ The supply, mixed circuit and return bypass animate separately. Two measured flo
 
 Missing readings, position outside 0–100%, and opening or closing pulses cannot establish a mixing share. The animation uses a neutral speed where flow is expected but cannot be estimated. A supply reading cannot estimate the mixed flow below 1% opening. With the inlet closed, a running pump after the mixer can still circulate water through the mixed circuit.
 
+The shared flow from a parallel buffer takes its colour from the buffer top temperature. If that reading is unavailable, the first unmixed heating circuit with a valid flow temperature supplies the colour. Without either reading it keeps the unknown colour. Each mixed circuit uses its own flow temperature after its mixer.
+
 ```yaml
 hc2_pump_position: after_mixer
 entities:

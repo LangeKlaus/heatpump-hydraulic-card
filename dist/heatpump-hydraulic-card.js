@@ -6,7 +6,7 @@
  *
  * https://github.com/Sturmi77/heatpump-hydraulic-card · MIT License
  */
-const HFC_VERSION = '0.22.0-beta.1';
+const HFC_VERSION = '0.22.0-beta.3';
 // Address this file was loaded from: shows at once when a dashboard resource still points to an old file.
 const HFC_SCRIPT_URL = (() => {
   try {
@@ -1805,6 +1805,114 @@ const HFC_PRESETS = {
   // station (vwzio), climate controller (sensoCOMFORT / MiPro, bass3) and VR 70. Entities are found by translation_key, so
   // entity ids and the HA language do not matter. The controller reports one heating circuit and one zone. Sources:
   // sensor_descriptions.py, binary_sensor.py, number.py, select.py and const.py of the integration (#547).
+  // Vaillant heat pumps with the HACS integration vaillant-ebus (MarkBovee, domain vaillant_ebus), which talks to ebusd over TCP
+  // and creates its own entities (#634). Entities by translation key: the integration derives them from the English names of its
+  // registers, a circuit or zone number becomes a placeholder. Built from its source (1.18.3) and the mapping of a flexoTHERM
+  // with VRC 700 (cmarqu, #634).
+  vaillant_ebus: {
+    name: 'Vaillant flexoTHERM / aroTHERM (vaillant-ebus)',
+    unit_style: 'vaillant',
+    // Zone n of the controller belongs to circuit n: its room target goes to the numbered keys.
+    circuit_rooms: true,
+    // Optional parts (the tank, a second reading of one key) are chosen by their readings; the card resolves again every minute.
+    dynamic: true,
+    detect: (ctx) => (ctx.key('vaillant_ebus', 'sensor', 'energy_manager_state') || ctx.key('vaillant_ebus', 'binary_sensor', 'pump_state')
+      || ctx.key('vaillant_ebus', 'sensor', 'compressor_power') ? '' : undefined),
+    entities: (p, i, ctx) => {
+      const P = 'vaillant_ebus'; const reg = ctx.registry || {};
+      // Every entity of a translation key. The integration can give one name to two registers: `return_temperature` is
+      // Status01.temp_1 and RunDataReturnTemp, which reads about 1e-41 or unknown on some firmware (#634).
+      const all = (domain, tk) => {
+        const list = ctx.ids.filter((e) => e.startsWith(`${domain}.`) && reg[e]?.platform === P && reg[e]?.translation_key === tk
+          && (!ctx.device || reg[e]?.device_id === ctx.device));
+        return list.length ? list : [ctx.key(P, domain, tk)].filter(Boolean);
+      };
+      // A reading that can be a temperature: a number in range, not the denormal of an unread register.
+      const sane = (id, lo = -40, hi = 110) => { const v = parseFloat(ctx.state(id)); return Number.isFinite(v) && v >= lo && v <= hi && !(v !== 0 && Math.abs(v) < 1e-3); };
+      const temp = (tk) => { const list = all('sensor', tk); return list.find((id) => sane(id)) ?? list[0]; };
+      const s = (tk) => all('sensor', tk)[0]; const b = (tk) => all('binary_sensor', tk)[0];
+      // Circuits and zones share one key, `…_hc_n` and `…_z_n`; the number stands in the name, "(HC1)", "(Z1)".
+      const nth = (domain, tk, n) => {
+        const list = all(domain, tk);
+        if (list.length <= 1) return n === 1 ? list[0] : undefined;
+        return list.find((id) => +[...String(ctx.friendlyName(id) || '').matchAll(/\(\D*?(\d+)\)/g)].pop()?.[1] === n);
+      };
+      const one = i.hc === 1;
+      const power = s('compressor_power'); const yieldPower = s('thermal_output');
+      // A tank only where its sensor reads a temperature: without a tank the integration keeps the entities, unknown.
+      const tank = [s('dhw_storage_temp_top'), s('dhw_storage_temperature'), s('hot_water_temperature')].filter(Boolean).find((id) => sane(id));
+      // A brine or water unit reports its source; an air unit's air inlet reads nothing useful on a brine unit (#634).
+      const source = temp('source_temp_input');
+      return {
+        // Derived by the integration: Heating, DHW, Cooling, Standby, Defrost.
+        mode: s('energy_manager_state'),
+        // Status01.pumpstate: follows the compressor runs within about a minute on the flexoTHERM of #634.
+        compressor: b('pump_state'),
+        defrost: b('defrost_active'),
+        // CurrentConsumedPower (kW). CurrentYieldPower is the yield from the environment, as on the HMU in the ebusd preset
+        // (#338): heat is yield plus electricity, and only with both.
+        power,
+        heat: power && yieldPower ? { sum: [yieldPower, power] } : undefined,
+        flow: temp('flow_temperature'),
+        return: temp('return_temperature'),
+        volume: s('building_circuit_flow'),
+        source_in: source || temp('air_inlet_temperature'),
+        source_out: temp('source_temp_output'),
+        brine_pressure: s('source_pressure'),
+        outdoor: temp('outside_temperature'),
+        fan_speed: s('fan_1_speed'),
+        fan_speed_2: s('fan_2_speed'),
+        heater: b('backup_heater_active'),
+        dhw_top: tank,
+        dhw_bottom: tank ? temp('dhw_storage_temp_bottom') : undefined,
+        dhw_target: tank ? all('number', 'dhw_target_temperature')[0] : undefined,
+        dhw_mode: tank ? all('select', 'dhw_operation_mode')[0] : undefined,
+        hc_flow: nth('sensor', 'flow_temperature_hc_n', i.hc),
+        hc_setpoint: nth('sensor', 'flow_temperature_target_hc_n', i.hc),
+        hc_pump: nth('binary_sensor', 'pump_status_hc_n', i.hc),
+        room: one ? temp('room_temperature') : undefined,
+        room_target: nth('number', 'day_temperature_z_n', i.hc),
+        system_pressure: one ? s('water_pressure') : undefined,
+        hours: s('compressor_hours_total'),
+        starts_total: s('compressor_starts'),
+        compressor_speed: s('compressor_speed'),
+        // kWh from the controller; the yield from the environment.
+        env_energy: s('yield_total'),
+        evap_temp: temp('evaporation_temperature'),
+        suction_temp: temp('compressor_inlet_temperature'),
+        hot_gas: temp('compressor_outlet_temperature'),
+        liquid_temp: temp('condenser_liquid_outlet_temperature'),
+        high_pressure: s('high_pressure'),
+        low_pressure: s('low_pressure'),
+        // The valve position; EEV Steps (total) is a step counter (#634).
+        eev: s('eev_position'),
+        subcooling: s('subcooling_actual'),
+      };
+    },
+    // Electricity per use (Wh, the heating counter includes the backup heater); today, month … from the long-term statistics.
+    tiles: (p, i, ctx) => {
+      const s = (tk) => ctx.key('vaillant_ebus', 'sensor', tk);
+      return {
+        energy_heating: { today: s('heating_electricity_today'), total: s('heating_electricity_total') },
+        energy_dhw: { today: s('dhw_electricity_today'), total: s('dhw_electricity_total') },
+        energy_cooling: { today: s('cooling_electricity_today'), total: s('cooling_electricity_total') },
+        starts: { total: s('compressor_starts') }, hours: { total: s('compressor_hours_total') },
+      };
+    },
+    // The operating mode of the zone of this circuit, and the hot-water mode where a tank reports.
+    controls: (p, i, ctx) => {
+      const list = ctx.ids.filter((e) => e.startsWith('select.') && ctx.registry?.[e]?.platform === 'vaillant_ebus' && ctx.registry[e].translation_key === 'operation_mode_z_n');
+      const zone = list.length > 1 ? list.find((id) => +[...String(ctx.friendlyName(id) || '').matchAll(/\(\D*?(\d+)\)/g)].pop()?.[1] === i.hc) : list[0];
+      return [zone, ctx.key('vaillant_ebus', 'select', 'dhw_operation_mode')].filter(Boolean);
+    },
+    // The heat pump's current error reads none without one (F.710 as "710;-;-;-;-"); trouble_codes is a problem binary sensor.
+    errors: (p, i, ctx) => [ctx.key('vaillant_ebus', 'sensor', 'error'), ctx.key('vaillant_ebus', 'binary_sensor', 'trouble_codes')].filter(Boolean),
+    error_ok: ['none'],
+    mode_map: { Heating: 'heating', DHW: 'dhw', Cooling: 'cooling', Standby: 'idle', Defrost: 'defrost' },
+    // Source pressure and the source outlet belong to a brine or water unit; an air unit reports its air inlet only.
+    source_type: (e) => (e.brine_pressure || e.source_out ? 'brine' : 'air'),
+  },
+
   arotherm_ebusd: {
     name: 'Vaillant aroTHERM / Saunier Duval GeniaAir (arotherm-genia-ebusd)',
     unit_style: 'vaillant',
@@ -1835,12 +1943,18 @@ const HFC_PRESETS = {
         source_in: s('air_inlet_temp'),
         outdoor: s('displayed_outside_temp'),
         fan_speed: s('fan1_speed'),
+        // RunDataFan2Speed (rpm), off by default in the integration: the second fan of the 10.5 / 12.5 kW units, drawn with
+        // unit_size large. A disabled entity is not found, and the second fan then follows the first.
+        fan_speed_2: s('fan2_speed'),
         // The backup heater's own power (diagnostic, off by default). The station's power reads its standby all the time (#547).
         heater: s('backup_heater_power'),
         dhw_top: s('hwc_storage_temp'),
         dhw_target: [ctx.key('arotherm_genia_ebusd', 'number', 'hwc_temp_desired'), ctx.key('arotherm_genia_ebusd', 'water_heater', 'dhw_water_heater')]
           .filter(Boolean),
         dhw_mode: ctx.key('arotherm_genia_ebusd', 'select', 'hwc_op_mode'),
+        // One-time charge and away mode, the switches of the integration (#547, R91g).
+        dhw_once: ctx.key('arotherm_genia_ebusd', 'switch', 'dhw_boost_switch'),
+        program: ctx.key('arotherm_genia_ebusd', 'switch', 'holiday_mode_switch'),
         circulation: ctx.key('arotherm_genia_ebusd', 'calendar', 'circulation_schedule_calendar'),
         hc_flow: one ? s('hc1_flow_temp') : undefined,
         hc_setpoint: one ? s('hc1_actual_flow_temp_desired') : undefined,
@@ -1865,6 +1979,7 @@ const HFC_PRESETS = {
         cond_temp: s('condensation_temp'),
         suction_temp: s('compressor_inlet_temp'),
         hot_gas: s('compressor_outlet_temp'),
+        liquid_temp: s('condensate_temp'),
         high_pressure: s('refrigerant_high_pressure'),
         eev: s('eev_position_abs'),
         superheat: s('superheat'),
@@ -1877,14 +1992,20 @@ const HFC_PRESETS = {
       return {
         energy: t('calculated_system_total_energy'), energy_heating: t('calculated_heating_total_energy'),
         energy_dhw: t('calculated_dhw_total_energy'),
+        energy_cooling: t('energy_electric_cool'), energy_aux: t('vwzio_heater_energy'),
         heat_heating: t('energy_thermal_hc'), heat_dhw: t('energy_thermal_hwc'), heat_cooling: t('energy_thermal_cool'),
-        cop_heating: t('calculated_hc_cop'), cop_dhw: t('calculated_hwc_cop'),
+        cop_heating: t('calculated_hc_cop'), cop_dhw: t('calculated_hwc_cop'), cop_cooling: t('calculated_cool_eer'),
         starts: t('stats_compressor_starts'), hours: t('stats_compressor_hours'),
+        hours_heating: t('stats_compressor_hc_hours'), hours_dhw: t('stats_compressor_hwc_hours'),
+        cycles_heating: t('stats_compressor_hc_starts'), cycles_dhw: t('stats_compressor_hwc_starts'), cycles_cooling: t('stats_compressor_cool_starts'),
+        // Off by default in the integration; only with solar thermal.
+        solar_thermal: t('solar_yield_total'),
       };
     },
     // Each unit's current error reads OK without one; active_fault is the integration's problem sensor.
     errors: (p, i, ctx) => [
-      ...['hmu_current_error', 'vwzio_current_error', 'controller_current_error', 'vr70_current_error'].map((tk) => ctx.key('arotherm_genia_ebusd', 'sensor', tk)),
+      // vr71_current_error: the VR 71 / FM5 mixer module, from the integration's v1.5.0.
+      ...['hmu_current_error', 'vwzio_current_error', 'controller_current_error', 'vr70_current_error', 'vr71_current_error'].map((tk) => ctx.key('arotherm_genia_ebusd', 'sensor', tk)),
       ctx.key('arotherm_genia_ebusd', 'binary_sensor', 'active_fault'),
     ].filter(Boolean),
     error_ok: ['ok'],
@@ -1903,6 +2024,10 @@ const HFC_PRESETS = {
       cool_prerun: 'cooling', cool_compressor_active: 'cooling', cool_overrun: 'cooling', cool_compressor_shutdown: 'cooling',
       cool_compressor_blocked: 'blocked',
     },
+    program_map: { on: 'holiday', off: 'none' },
+    // Operating mode of zone 1, hot-water mode and target, one-time charge and away mode (#547, R91g).
+    controls: (p, i, ctx) => [['select', 'z1_op_mode'], ['select', 'hwc_op_mode'], ['number', 'hwc_temp_desired'], ['switch', 'dhw_boost_switch'],
+      ['switch', 'holiday_mode_switch']].map(([d, tk]) => ctx.key('arotherm_genia_ebusd', d, tk)).filter(Boolean),
     // SecondaryCircuitStatus of the hydraulic station: the two contacts "PV" (boost) and "EVU" (lock); the lock wins.
     sg_ready_map: { normal: 'normal', pv_boost: 'boost', evu_lock: 'blocked', evu_lock_pv_boost: 'blocked' },
   },
@@ -2145,6 +2270,80 @@ const HFC_PRESETS = {
     },
   },
 
+  // Daikin Altherma 4 over Modbus with the HACS integration ha_daikin_altherma4_modbus (joklee, #622). The translation keys
+  // are the register numbers (input_83, discrete_11, holding_10), the same in every language; entity ids follow the device
+  // name. Built from its source (v0.7.4, core/register_constants.py, translations/en.json) and the report of an Altherma 4
+  // with integrated tank (fwPunsher, #622).
+  daikin_altherma4: {
+    name: 'Daikin Altherma 4 (ha_daikin_altherma4_modbus)',
+    // The water pump of the indoor unit runs for heating and hot water.
+    primary_pump: true,
+    // The main zone is circuit 1, the additional zone circuit 2 (hc_count: 2); their flow is the unit's without a mixing kit.
+    auto_circuits: false,
+    circuit_rooms: true,
+    // Optional parts (the tank) are chosen by their readings; the card resolves again every minute.
+    dynamic: true,
+    detect: (ctx) => (ctx.key('ha_daikin_altherma4_modbus', 'sensor', 'input_83') || ctx.key('ha_daikin_altherma4_modbus', 'binary_sensor', 'discrete_11')
+      ? '' : undefined),
+    entities: (p, i, ctx) => {
+      const k = (domain, tk) => ctx.key('ha_daikin_altherma4_modbus', domain, tk);
+      const s = (tk) => k('sensor', tk); const b = (tk) => k('binary_sensor', tk);
+      const reads = (id) => { const v = parseFloat(ctx.state(id)); return Number.isFinite(v) && v > -40 && v < 110; };
+      const main = i.hc === 1; const add = i.hc === 2;
+      // A tank only where its sensor reads a temperature.
+      const tank = reads(s('input_43')) || reads(s('input_76'));
+      return {
+        // Unit operation mode: stop, tank_heat_up, space_heating, space_cooling, actuator. "Operation mode" (input_38) knows
+        // only none, heating and cooling and never shows hot water. During a defrost it stays on space_heating (#622).
+        mode: s('input_83'),
+        compressor: [b('discrete_11'), b('input_31')],
+        defrost: [b('discrete_17'), b('input_35')],
+        // "DHW running" (discrete input 19). The 3-way valve register (input_37) reports an external valve: on a unit with
+        // an integrated tank it does not move (#622).
+        valve: b('discrete_19'),
+        power: s('input_51'),
+        // The integration's heat from flow rate and spread.
+        heat: s('thermal_heat_output'),
+        // The water leaving the outdoor unit, as the installation of #622 maps it; else after the backup heater or the plate heat exchanger.
+        flow: [s('input_74'), s('input_41'), s('input_40')].find(reads) ?? s('input_74'),
+        return: s('input_42'),
+        volume: s('input_49'),
+        primary_pump_state: [b('discrete_25'), b('input_30')],
+        outdoor: s('input_44'),
+        system_pressure: main ? s('input_79') : undefined,
+        // Backup heater relay 1 switches with every stage.
+        heater: b('discrete_2'),
+        liquid_temp: s('input_45'),
+        sg_ready: s('input_65'),
+        dhw_top: tank ? s('input_76') ?? s('input_43') : undefined,
+        dhw_middle: tank && s('input_76') ? s('input_43') : undefined,
+        dhw_bottom: tank ? s('input_77') : undefined,
+        dhw_target: tank ? k('number', 'holding_10') : undefined,
+        dhw_mode: tank ? k('select', 'holding_80') : undefined,
+        dhw_once: tank ? k('switch', 'holding_15') : undefined,
+        dhw_heater: tank ? [b('discrete_8'), b('input_32')] : undefined,
+        // The leaving water target the unit works to (weather-dependent or fixed); the setpoint number is unavailable in
+        // weather-dependent mode (#622).
+        hc_setpoint: main ? s('input_80') : add ? s('input_81') : undefined,
+        hc_curve_offset: main ? k('number', 'holding_54') : add ? k('number', 'holding_66') : undefined,
+        room: main ? s('input_50') : add ? s('input_78') : undefined,
+        // The mixing kit of the main zone, where one is installed (its registers read nothing without it).
+        hc_flow: main && reads(s('input_72')) ? s('input_72') : undefined,
+        hc_mixer: main && reads(s('input_72')) ? s('input_71') : undefined,
+        program: [b('discrete_13'), b('input_64')],
+      };
+    },
+    // Unit abnormality: no_error, fault, warning; the code and sub code stand in the detail of the chip.
+    errors: (p, i, ctx) => [ctx.key('ha_daikin_altherma4_modbus', 'sensor', 'input_21'), ctx.key('ha_daikin_altherma4_modbus', 'binary_sensor', 'discrete_24')].filter(Boolean),
+    error_ok: ['no_error'],
+    program_map: { on: 'holiday', off: 'none' },
+    mode_map: { stop: 'idle', tank_heat_up: 'dhw', space_heating: 'heating', space_cooling: 'cooling' },
+    // Demand response mode (input 65), the state of the SG Ready / utility input.
+    sg_ready_map: { free: 'normal', forced_off: 'blocked', recommended_on: 'boost', forced_on: 'forced' },
+    controls: (p, i, ctx) => [ctx.key('ha_daikin_altherma4_modbus', 'select', 'holding_3'), ctx.key('ha_daikin_altherma4_modbus', 'select', 'holding_80'),
+      ctx.key('ha_daikin_altherma4_modbus', 'switch', 'holding_15'), ctx.key('ha_daikin_altherma4_modbus', 'select', 'holding_9')].filter(Boolean),
+  },
+
   // NIBE F series (F370/F470/F730/F750 exhaust air, F1145/F1155/F1245/F1255 brine) through the core integration "NIBE Heat Pump"
   // (domain nibe_heatpump, local Modbus or NIBE gateway, #253). The integration sets each entity id from the coil name of the nibe
   // library (`bt1-outdoor-temperature-40004` → sensor.bt1_outdoor_temperature_40004): English in every language, the register at
@@ -2233,7 +2432,7 @@ const HFC_I18N = {
   en: {
     not_found: 'No entities of this preset found. Check the integration and the prefix, or open the card editor.',
     start: 'No supported heat pump integration found. Open the card editor to pick a preset or to map your entities.', start_link: 'Supported integrations',
-    title: 'Heat pump', heat_pump: 'Heat pump', boiler: 'Boiler', boiler_off: 'Boiler off', dhw: 'Hot water', buffer: 'Buffer', series_tank: 'Series buffer', combined_tank: 'Combined storage', heating_zone: 'Heating', fresh_water_station: 'Fresh-water station', heating_circuit: 'Heating circuit',
+    title: 'Heat pump', heat_pump: 'Heat pump', boiler: 'Boiler', boiler_off: 'Boiler off', dhw: 'Hot water', buffer: 'Buffer', series_tank: 'Series buffer', combined_tank: 'Combined storage', heating_zone: 'Heating', fresh_water_station: 'Fresh-water station', heating_circuit: 'Heating circuit', separator: 'Separator', hp_off_below: 'off < {t}',
     house: 'Rooms', room: 'Room', room_target: 'Room target', humidity: 'Humidity', dew_point: 'Dew point', dew_margin: 'Dew-point margin', dew_warning: 'condensation risk', flow_short: 'Flow', comfort_below: 'below target', comfort_on: 'at target', comfort_above: 'above target', running: 'running', compressor_off: 'Compressor off', source_in: 'Air inlet', outdoor: 'Outdoor',
     energy_missing: 'Energy dashboard: no power sensor for {sources}; energy counters alone cannot show live flow.',
     brine_in: 'Brine in', brine_out: 'Brine out', well_in: 'Well in', well_out: 'Well out', exhaust_in: 'Exhaust air', exhaust_out: 'Vented air',
@@ -2254,7 +2453,7 @@ const HFC_I18N = {
     source_flow: 'Source', target: 'Target', curve_offset: 'curve', curve_shift: 'shift', mixer: 'Mixer', mixer_opening: 'opening', mixer_closing: 'closing', return_short: 'RL', error: 'Error', circulation: 'Circ.', circulation_from: 'from', circulation_until: 'until', valve_dhw: 'DHW', solar: 'Solar',
     brine_pressure: 'Brine pressure', hc_pressure: 'Heating pressure', system_pressure: 'System pressure', pressure_normal: 'normal', pressure_warning: 'warning', pressure_critical: 'critical',
     timeline_title: 'Last {h} hours', timeline_gap: 'No data', timeline_aria: 'Operating mode of the last {h} hours. Arrow keys select a period.',
-    run_series: 'run {n} since {t}', run_pause: 'pause before {d}', run_partial: 'began before the timeline', run_ongoing: 'still running', run_phase: 'operating period, no compressor data', run_close: 'Close', run_electricity: 'Electricity', run_heat: 'Heat', sec_units: 'Units', unit: 'Unit', units_running: '{n} of {m} units', unit_off: 'off', unit_stale: 'heat not current', run_flow: 'Flow', run_reached: 'reached', run_missed: '{d} K below', run_heater: 'Heater rod', run_on: 'on', run_off: 'off', run_tank_top: 'Tank top', run_tank_middle: 'Tank middle', run_tank_bottom: 'Tank bottom', sec_months: 'COP per month', month_col: 'Month', months_none: 'No monthly statistics yet', brine_min_prev: 'Lowest brine last season', run_compare: 'Compare', run_compare_aria: 'Compare with earlier heating runs', run_duration: 'Duration', run_pause_before: 'Pause before', run_cmp_none: 'No earlier complete heating run in the timeline', run_cmp_after: 'after {kind}', run_cmp_cascade: 'Runs of the whole cascade, not of single compressors',
+    run_series: 'run {n} since {t}', run_pause: 'pause before {d}', run_partial: 'began before the timeline', run_ongoing: 'still running', run_phase: 'operating period, no compressor data', run_close: 'Close', run_electricity: 'Electricity', run_heat: 'Heat', sec_units: 'Units', unit: 'Unit', units_running: '{n} of {m} units', unit_off: 'off', unit_stale: 'heat not current', run_flow: 'Flow', run_reached: 'reached', run_missed: '{d} K below', run_heater: 'Heater rod', run_on: 'on', run_off: 'off', run_tank_top: 'Tank top', run_tank_middle: 'Tank middle', run_tank_bottom: 'Tank bottom', sec_months: 'COP per month', month_col: 'Month', months_none: 'No monthly statistics yet', brine_min_prev: 'Lowest brine last season', run_compare: 'Compare', run_compare_aria: 'Compare with earlier heating runs', run_duration: 'Duration', run_pause_before: 'Pause before', run_cmp_none: 'No earlier complete heating run in the timeline', run_cmp_none_days: 'No earlier complete heating run in the last {d} days', run_cmp_loading: 'Loading the heating runs of the last {d} days', run_cmp_after: 'after {kind}', run_cmp_cascade: 'Runs of the whole cascade, not of single compressors',
     programs: { eco: 'Eco', night: 'Night', party: 'Party', holiday: 'Holiday' },
     sg_ready: { normal: 'SG normal', blocked: 'Utility lock', boost: 'SG boost', forced: 'SG forced on' },
     valve_heating: 'Heating', valve_cooling: 'Cooling', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV surplus', battery: 'Battery', grid: 'Grid',
@@ -2282,7 +2481,7 @@ const HFC_I18N = {
   de: {
     not_found: 'Keine Entitäten dieser Voreinstellung gefunden. Integration und Präfix prüfen oder den Karteneditor öffnen.',
     start: 'Keine unterstützte Wärmepumpen-Integration gefunden. Im Karteneditor eine Voreinstellung wählen oder die Entitäten selbst zuordnen.', start_link: 'Unterstützte Integrationen',
-    title: 'Wärmepumpe', heat_pump: 'Wärmepumpe', boiler: 'Heizkessel', boiler_off: 'Kessel aus', dhw: 'Warmwasser', buffer: 'Puffer', series_tank: 'Reihenpuffer', combined_tank: 'Kombispeicher', heating_zone: 'Heizung', fresh_water_station: 'Frischwasserstation', heating_circuit: 'Heizkreis',
+    title: 'Wärmepumpe', heat_pump: 'Wärmepumpe', boiler: 'Heizkessel', boiler_off: 'Kessel aus', dhw: 'Warmwasser', buffer: 'Puffer', series_tank: 'Reihenpuffer', combined_tank: 'Kombispeicher', heating_zone: 'Heizung', fresh_water_station: 'Frischwasserstation', heating_circuit: 'Heizkreis', separator: 'Weiche', hp_off_below: 'aus < {t}',
     house: 'Wohnräume', room: 'Raum', room_target: 'Raum-Soll', humidity: 'Luftfeuchte', dew_point: 'Taupunkt', dew_margin: 'Taupunktabstand', dew_warning: 'Kondensationsgefahr', flow_short: 'VL', comfort_below: 'unter Soll', comfort_on: 'im Soll', comfort_above: 'über Soll', running: 'läuft', compressor_off: 'Verdichter aus', source_in: 'Luft-Eintritt', outdoor: 'Außen',
     energy_missing: 'Energie-Dashboard: kein Leistungssensor für {sources}; Energiezähler allein zeigen keinen aktuellen Fluss.',
     brine_in: 'Sole ein', brine_out: 'Sole aus', well_in: 'Brunnen ein', well_out: 'Brunnen aus', exhaust_in: 'Abluft', exhaust_out: 'Fortluft',
@@ -2303,7 +2502,7 @@ const HFC_I18N = {
     source_flow: 'Quelle', target: 'Soll', curve_offset: 'Kurve', curve_shift: 'Verschiebung', mixer: 'Mischer', mixer_opening: 'öffnet', mixer_closing: 'schließt', return_short: 'RL', error: 'Fehler', circulation: 'Zirk.', circulation_from: 'ab', circulation_until: 'bis', valve_dhw: 'WW', solar: 'Solar',
     brine_pressure: 'Soledruck', hc_pressure: 'Heizungsdruck', system_pressure: 'Anlagendruck', pressure_normal: 'normal', pressure_warning: 'Warnung', pressure_critical: 'kritisch',
     timeline_title: 'Letzte {h} Stunden', timeline_gap: 'Keine Daten', timeline_aria: 'Betriebsart der letzten {h} Stunden. Mit den Pfeiltasten einen Zeitraum wählen.',
-    run_series: '{n}. Lauf seit {t}', run_pause: 'Pause davor {d}', run_partial: 'begann vor der Zeitleiste', run_ongoing: 'läuft noch', run_phase: 'Betriebsphase, ohne Verdichterdaten', run_close: 'Schließen', run_electricity: 'Strom', run_heat: 'Wärme', sec_units: 'Einheiten', unit: 'Einheit', units_running: '{n} von {m} Einheiten', unit_off: 'aus', unit_stale: 'Wärme nicht aktuell', run_flow: 'Vorlauf', run_reached: 'erreicht', run_missed: '{d} K darunter', run_heater: 'Heizstab', run_on: 'an', run_off: 'aus', run_tank_top: 'Speicher oben', run_tank_middle: 'Speicher Mitte', run_tank_bottom: 'Speicher unten', sec_months: 'COP je Monat', month_col: 'Monat', months_none: 'Noch keine Monatsstatistik', brine_min_prev: 'Tiefste Sole letzte Saison', run_compare: 'Vergleichen', run_compare_aria: 'Mit früheren Heizläufen vergleichen', run_duration: 'Dauer', run_pause_before: 'Pause davor', run_cmp_none: 'Kein früherer vollständiger Heizlauf in der Zeitleiste', run_cmp_after: 'nach {kind}', run_cmp_cascade: 'Läufe der ganzen Kaskade, nicht einzelner Verdichter',
+    run_series: '{n}. Lauf seit {t}', run_pause: 'Pause davor {d}', run_partial: 'begann vor der Zeitleiste', run_ongoing: 'läuft noch', run_phase: 'Betriebsphase, ohne Verdichterdaten', run_close: 'Schließen', run_electricity: 'Strom', run_heat: 'Wärme', sec_units: 'Einheiten', unit: 'Einheit', units_running: '{n} von {m} Einheiten', unit_off: 'aus', unit_stale: 'Wärme nicht aktuell', run_flow: 'Vorlauf', run_reached: 'erreicht', run_missed: '{d} K darunter', run_heater: 'Heizstab', run_on: 'an', run_off: 'aus', run_tank_top: 'Speicher oben', run_tank_middle: 'Speicher Mitte', run_tank_bottom: 'Speicher unten', sec_months: 'COP je Monat', month_col: 'Monat', months_none: 'Noch keine Monatsstatistik', brine_min_prev: 'Tiefste Sole letzte Saison', run_compare: 'Vergleichen', run_compare_aria: 'Mit früheren Heizläufen vergleichen', run_duration: 'Dauer', run_pause_before: 'Pause davor', run_cmp_none: 'Kein früherer vollständiger Heizlauf in der Zeitleiste', run_cmp_none_days: 'Kein früherer vollständiger Heizlauf in den letzten {d} Tagen', run_cmp_loading: 'Heizläufe der letzten {d} Tage werden geladen', run_cmp_after: 'nach {kind}', run_cmp_cascade: 'Läufe der ganzen Kaskade, nicht einzelner Verdichter',
     programs: { eco: 'Eco', night: 'Nacht', party: 'Party', holiday: 'Urlaub' },
     sg_ready: { normal: 'SG normal', blocked: 'EVU-Sperre', boost: 'SG-Anhebung', forced: 'SG-Zwangsbetrieb' },
     valve_heating: 'Heizen', valve_cooling: 'Kühlen', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV-Überschuss', battery: 'Akku', grid: 'Netz',
@@ -2393,7 +2592,7 @@ const HFC_I18N = {
       suction_temp: 'Nasávaný plyn', hot_gas: 'Horúci plyn', liquid_temp: 'Kvapalinové potrubie', low_pressure: 'Nízky tlak', high_pressure: 'Vysoký tlak',
       eev: 'Expanzný ventil', superheat: 'Prehriatie', subcooling: 'Podchladenie',
     },
-    boiler: 'Bojler', boiler_off: 'Bojler vypnutý', mixer: 'Zmiešavač', mixer_opening: 'zmiešavač sa otvára', mixer_closing: 'zmiešavač sa zatvára',
+    boiler: 'Bojler', boiler_off: 'Bojler vypnutý', separator: 'Anuloid', hp_off_below: 'vyp. < {t}', mixer: 'Zmiešavač', mixer_opening: 'zmiešavač sa otvára', mixer_closing: 'zmiešavač sa zatvára',
     source_flow: 'Zdroj', target: 'Cieľ', curve_offset: 'krivka', curve_shift: 'posun', return_short: 'RL', error: 'Chyba', circulation: 'Cirk.', circulation_from: 'od', circulation_until: 'do', valve_dhw: 'TÚV', solar: 'Solár',
     brine_pressure: 'Tlak nemrznúcej zmesi', hc_pressure: 'Tlak vykurovania', pressure_normal: 'normálny', pressure_warning: 'varovanie', pressure_critical: 'kritický',
     timeline_title: 'Posledných {h} hodín', timeline_gap: 'Žiadne dáta', timeline_aria: 'Prevádzkový režim za posledných {h} hodín. Šípkami vyberte obdobie.',
@@ -2414,6 +2613,7 @@ const HFC_I18N = {
       source_spread: 'Rozpätie zdroja', outdoor: 'Vonku', dhw_top: 'Nádrž TÚV', room: 'Izba', brine_pressure: 'Tlak nemrznúcej zmesi', hc_pressure: 'Tlak vykurovania', hc_spread: 'Rozpätie okruhu', pv_share: 'Podiel FVE dnes',
       pv_boost_share: 'Podiel prebytku FVE na vykurovaní', pv_production: 'Výnos FVE', solar_thermal: 'Solárne teplo', cost: 'Náklady', dhw_loss: 'Pohotovostná strata TÚV',
       cop_weather: 'COP vs. počasie', cop_heating_weather: 'COP kúrenia vs. počasie', hours_heating: 'Doba prevádzky kúrenia', hours_dhw: 'Doba prevádzky TÚV', hours_defrost: 'Doba odmrazovania', last_heating_run: 'Posledné kúrenie',
+      brine_min: 'Najnižšia teplota soľanky túto sezónu',
     },
     periods: { now: 'teraz', today: 'dnes', yesterday: 'včera', week: 'týždeň', month: 'mesiac', year: 'rok', total: 'celkovo', last_month: 'minulý mesiac' },
     modes: {
@@ -2421,6 +2621,11 @@ const HFC_I18N = {
       frost: 'Protimrazová ochrana', circulate: 'Cirkulácia', off: 'Vypnuté', legionella: 'Antilegionela', trailing: 'Dobeh',
     },
     exhaust_in: 'Odpadový vzduch', exhaust_out: 'Vyfukovaný vzduch', trend_up: 'o {p} % viac ako v predchádzajúcich {n} dňoch', trend_down: 'o {p} % menej ako v predchádzajúcich {n} dňoch', trend_steady: 'približne rovnako ako v predchádzajúcich {n} dňoch', weather_up: 'o {p} % nad priemerom pre túto vonkajšiu teplotu', weather_down: 'o {p} % pod priemerom pre túto vonkajšiu teplotu', weather_steady: 'ako obvykle pre túto vonkajšiu teplotu', weather_unsure: 'neisté: iné vonkajšie teploty ako v predchádzajúcich týždňoch', system_pressure: 'Tlak v systéme', rolling: { '7d': '7 dní', '30d': '30 dní' },
+    sec_months: 'COP za mesiac', month_col: 'Mesiac', months_none: 'Zatiaľ žiadne mesačné štatistiky',
+    brine_min_prev: 'Najnižšia teplota soľanky minulú sezónu', run_compare: 'Porovnať',
+    run_compare_aria: 'Porovnať s predchádzajúcimi cyklami vykurovania', run_duration: 'Trvanie', run_pause_before: 'Pauza pred',
+    run_cmp_none: 'V časovej osi nie je žiadny predchádzajúci úplný cyklus vykurovania', run_cmp_none_days: 'Žiadny predchádzajúci úplný cyklus vykurovania za posledných {d} dní', run_cmp_after: 'po {kind}',
+    run_cmp_cascade: 'Cykly celej kaskády, nie jednotlivých kompresorov',
   },
   cs: {
     not_found: 'Nenalezeny žádné entity této předvolby. Zkontrolujte integraci a předponu, nebo otevřete editor karty.',
@@ -2439,7 +2644,7 @@ const HFC_I18N = {
       suction_temp: 'Nasávaný plyn', hot_gas: 'Horký plyn', liquid_temp: 'Kapalinové potrubí', low_pressure: 'Nízký tlak', high_pressure: 'Vysoký tlak',
       eev: 'Expanzní ventil', superheat: 'Přehřátí', subcooling: 'Podchlazení',
     },
-    boiler: 'Bojler', boiler_off: 'Bojler vypnutý', mixer: 'Směšovač', mixer_opening: 'směšovač se otevírá', mixer_closing: 'směšovač se zavírá',
+    boiler: 'Bojler', boiler_off: 'Bojler vypnutý', separator: 'Anuloid', hp_off_below: 'vyp. < {t}', mixer: 'Směšovač', mixer_opening: 'směšovač se otevírá', mixer_closing: 'směšovač se zavírá',
     source_flow: 'Zdroj', target: 'Cíl', curve_offset: 'křivka', curve_shift: 'posun', return_short: 'RL', error: 'Chyba', circulation: 'Cirk.', circulation_from: 'od', circulation_until: 'do', valve_dhw: 'TUV', solar: 'Solár',
     brine_pressure: 'Tlak nemrznoucí směsi', hc_pressure: 'Tlak vytápění', pressure_normal: 'normální', pressure_warning: 'varování', pressure_critical: 'kritický',
     timeline_title: 'Posledních {h} hodin', timeline_gap: 'Žádná data', timeline_aria: 'Provozní režim za posledních {h} hodin. Šipkami vyberte období.',
@@ -2460,6 +2665,7 @@ const HFC_I18N = {
       source_spread: 'Rozpětí zdroje', outdoor: 'Venku', dhw_top: 'Nádrž TUV', room: 'Pokoj', brine_pressure: 'Tlak nemrznoucí směsi', hc_pressure: 'Tlak vytápění', hc_spread: 'Rozpětí okruhu', pv_share: 'Podíl FVE dnes',
       pv_boost_share: 'Podíl přebytku FVE na vytápění', pv_production: 'Výnos FVE', solar_thermal: 'Solární teplo', cost: 'Náklady', dhw_loss: 'Pohotovostní ztráta TUV',
       cop_weather: 'COP vs. počasí', cop_heating_weather: 'COP vytápění vs. počasí', hours_heating: 'Doba provozu vytápění', hours_dhw: 'Doba provozu TUV', hours_defrost: 'Doba odmrazování', last_heating_run: 'Poslední vytápění',
+      brine_min: 'Nejnižší teplota solanky tuto sezónu',
     },
     periods: { now: 'nyní', today: 'dnes', yesterday: 'včera', week: 'týden', month: 'měsíc', year: 'rok', total: 'celkově', last_month: 'minulý měsíc' },
     modes: {
@@ -2467,6 +2673,10 @@ const HFC_I18N = {
       frost: 'Protimrazová ochrana', circulate: 'Cirkulace', off: 'Vypnuto', legionella: 'Antilegionela', trailing: 'Doběh',
     },
     exhaust_in: 'Odváděný vzduch', exhaust_out: 'Vyfukovaný vzduch', trend_up: 'o {p} % více než v předchozích {n} dnech', trend_down: 'o {p} % méně než v předchozích {n} dnech', trend_steady: 'přibližně stejně jako v předchozích {n} dnech', weather_up: 'o {p} % nad průměrem pro tuto venkovní teplotu', weather_down: 'o {p} % pod průměrem pro tuto venkovní teplotu', weather_steady: 'jako obvykle pro tuto venkovní teplotu', weather_unsure: 'nejisté: jiné venkovní teploty než v předchozích týdnech', system_pressure: 'Tlak v systému', rolling: { '7d': '7 dní', '30d': '30 dní' },
+    sec_months: 'COP za měsíc', month_col: 'Měsíc', months_none: 'Zatím žádné měsíční statistiky',
+    brine_min_prev: 'Nejnižší teplota solanky minulou sezónu', run_compare: 'Porovnat', run_compare_aria: 'Porovnat s předchozími cykly vytápění',
+    run_duration: 'Doba trvání', run_pause_before: 'Pauza před', run_cmp_none: 'V časové ose není žádný předchozí úplný cyklus vytápění', run_cmp_none_days: 'Žádný předchozí úplný cyklus vytápění za posledních {d} dní',
+    run_cmp_after: 'po {kind}', run_cmp_cascade: 'Cykly celé kaskády, nikoli jednotlivých kompresorů',
   },
   nl: {
     not_found: 'Geen entiteiten van deze preset gevonden. Controleer de integratie en het voorvoegsel, of open de kaarteditor.',
@@ -2488,7 +2698,7 @@ const HFC_I18N = {
     source_flow: 'Bron', target: 'Doel', curve_offset: 'stooklijn', curve_shift: 'verschuiving', return_short: 'RL', error: 'Storing', circulation: 'Circ.', circulation_from: 'vanaf', circulation_until: 'tot', valve_dhw: 'WW', solar: 'Zon',
     brine_pressure: 'Brondruk', hc_pressure: 'Verwarmingsdruk', pressure_normal: 'normaal', pressure_warning: 'waarschuwing', pressure_critical: 'kritiek',
     timeline_title: 'Laatste {h} uur', timeline_gap: 'Geen gegevens', timeline_aria: 'Bedrijfsstand van de laatste {h} uur. Kies een periode met de pijltjestoetsen.',
-    run_series: 'run {n} sinds {t}', run_pause: 'pauze ervoor {d}', run_partial: 'begon vóór de tijdlijn', run_ongoing: 'loopt nog', run_phase: 'bedrijfsperiode, geen compressorgegevens', run_close: 'Sluiten', run_electricity: 'Elektriciteit', run_heat: 'Warmte', sec_units: 'Units', unit: 'Unit', units_running: '{n} van {m} units', unit_off: 'uit', unit_stale: 'warmte niet actueel', run_flow: 'Aanvoer', run_reached: 'bereikt', run_missed: '{d} K eronder', run_heater: 'Verwarmingselement', run_on: 'aan', run_off: 'uit', run_tank_top: 'Vat boven', run_tank_middle: 'Vat midden', run_tank_bottom: 'Vat onder', sec_months: 'COP per maand', month_col: 'Maand', months_none: 'Nog geen maandstatistiek', brine_min_prev: 'Laagste bron vorig seizoen', run_compare: 'Vergelijken', run_compare_aria: 'Vergelijken met eerdere verwarmingsruns', run_duration: 'Duur', run_pause_before: 'Pauze ervoor', run_cmp_none: 'Geen eerdere volledige verwarmingsrun in de tijdlijn', run_cmp_after: 'na {kind}', run_cmp_cascade: 'Runs van de hele cascade, niet van losse compressoren',
+    run_series: 'run {n} sinds {t}', run_pause: 'pauze ervoor {d}', run_partial: 'begon vóór de tijdlijn', run_ongoing: 'loopt nog', run_phase: 'bedrijfsperiode, geen compressorgegevens', run_close: 'Sluiten', run_electricity: 'Elektriciteit', run_heat: 'Warmte', sec_units: 'Units', unit: 'Unit', units_running: '{n} van {m} units', unit_off: 'uit', unit_stale: 'warmte niet actueel', run_flow: 'Aanvoer', run_reached: 'bereikt', run_missed: '{d} K eronder', run_heater: 'Verwarmingselement', run_on: 'aan', run_off: 'uit', run_tank_top: 'Vat boven', run_tank_middle: 'Vat midden', run_tank_bottom: 'Vat onder', sec_months: 'COP per maand', month_col: 'Maand', months_none: 'Nog geen maandstatistiek', brine_min_prev: 'Laagste bron vorig seizoen', run_compare: 'Vergelijken', run_compare_aria: 'Vergelijken met eerdere verwarmingsruns', run_duration: 'Duur', run_pause_before: 'Pauze ervoor', run_cmp_none: 'Geen eerdere volledige verwarmingsrun in de tijdlijn', run_cmp_none_days: 'Geen eerdere volledige verwarmingsrun in de afgelopen {d} dagen', run_cmp_after: 'na {kind}', run_cmp_cascade: 'Runs van de hele cascade, niet van losse compressoren',
     programs: { eco: 'Eco', night: 'Nacht', party: 'Party', holiday: 'Vakantie' },
     sg_ready: { normal: 'SG normaal', blocked: 'Netblokkering', boost: 'SG-verhoging', forced: 'SG gedwongen aan' },
     valve_heating: 'Verwarmen', valve_cooling: 'Koelen', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV-overschot', battery: 'Accu', grid: 'Net',
@@ -2512,7 +2722,7 @@ const HFC_I18N = {
       idle: 'Stand-by', heating: 'Verwarmen', dhw: 'Warm water', cooling: 'Koelen', defrost: 'Ontdooien', blocked: 'Geblokkeerd',
       frost: 'Vorstbeveiliging', circulate: 'Circuleren', off: 'Uit', legionella: 'Legionella', trailing: 'Naloop',
     },
-    boiler: 'Ketel', boiler_off: 'Ketel uit', mixer: 'Mengklep', mixer_opening: 'opent', mixer_closing: 'sluit',
+    boiler: 'Ketel', boiler_off: 'Ketel uit', separator: 'Open verdeler', hp_off_below: 'uit < {t}', mixer: 'Mengklep', mixer_opening: 'opent', mixer_closing: 'sluit',
     rolling: { '7d': '7 dagen', '30d': '30 dagen' },
     trend_up: '{p} % meer dan in de {n} dagen ervoor', trend_down: '{p} % minder dan in de {n} dagen ervoor', trend_steady: 'ongeveer evenveel als in de {n} dagen ervoor',
     weather_up: '{p} % boven het gebruikelijke bij deze buitentemperatuur', weather_down: '{p} % onder het gebruikelijke bij deze buitentemperatuur', weather_steady: 'zoals gebruikelijk bij deze buitentemperatuur',
@@ -2521,7 +2731,7 @@ const HFC_I18N = {
   lt: {
     not_found: 'Šio šablono subjektų nerasta. Patikrinkite integraciją ir priešdėlį arba atidarykite kortelės redaktorių.',
     start: 'Nerasta palaikoma šilumos siurblio integracija. Atidarykite kortelės redaktorių ir pasirinkite šabloną arba susiekite subjektus.', start_link: 'Palaikomos integracijos',
-    title: 'Šilumos siurblys', heat_pump: 'Šilumos siurblys', boiler: 'Katilas', boiler_off: 'Katilas išj.', dhw: 'Karštas vanduo', buffer: 'Akumuliacinė talpa', series_tank: 'Nuosekli talpa', combined_tank: 'Kombinuota talpa', heating_zone: 'Šildymas', fresh_water_station: 'Šviežio vandens stotis', heating_circuit: 'Šildymo kontūras',
+    title: 'Šilumos siurblys', heat_pump: 'Šilumos siurblys', boiler: 'Katilas', boiler_off: 'Katilas išj.', separator: 'Atskirtuvas', hp_off_below: 'išj. < {t}', dhw: 'Karštas vanduo', buffer: 'Akumuliacinė talpa', series_tank: 'Nuosekli talpa', combined_tank: 'Kombinuota talpa', heating_zone: 'Šildymas', fresh_water_station: 'Šviežio vandens stotis', heating_circuit: 'Šildymo kontūras',
     house: 'Kambariai', room: 'Kambarys', room_target: 'Nustatyta temp.', humidity: 'Drėgmė', dew_point: 'Rasos taškas', dew_margin: 'Rasos taško atsarga', dew_warning: 'kondensato rizika', flow_short: 'Padavimas', comfort_below: 'žemiau nustatytos', comfort_on: 'pasiekta', comfort_above: 'aukščiau nustatytos', running: 'veikia', compressor_off: 'Kompresorius išj.', source_in: 'Oro įsiurbimas', outdoor: 'Lauke',
     energy_missing: 'Energijos skydelis: nėra galios jutiklio {sources}; vien energijos skaitikliai negali rodyti tiesioginio srauto.',
     brine_in: 'Sūrymas įėj.', brine_out: 'Sūrymas išėj.', well_in: 'Gręžinys įėj.', well_out: 'Gręžinys išėj.',
@@ -2555,6 +2765,7 @@ const HFC_I18N = {
       source_spread: 'Šaltinio skirtumas', outdoor: 'Lauke', dhw_top: 'Karšto vandens talpa', room: 'Kambarys', brine_pressure: 'Sūrymo slėgis', hc_pressure: 'Šildymo slėgis', hc_spread: 'Kontūro skirtumas', pv_share: 'Saulės dalis šiandien',
       pv_boost_share: 'Saulės pertekliaus dalis šildymui', pv_production: 'Saulės gamyba', solar_thermal: 'Saulės kolektorius', cost: 'Kaina', dhw_loss: 'Talpos šilumos nuostoliai',
       cop_weather: 'COP pagal orą', cop_heating_weather: 'Šildymo COP pagal orą', hours_heating: 'Šildymo darbo laikas', hours_dhw: 'Karšto vandens darbo laikas', hours_defrost: 'Atitirpinimo darbo laikas', last_heating_run: 'Paskutinis šildymo ciklas',
+      brine_min: 'Žemiausia sūrymo temp. šį sezoną',
     },
     periods: { now: 'dabar', today: 'šiandien', yesterday: 'vakar', week: 'savaitė', month: 'mėnuo', year: 'metai', total: 'iš viso', last_month: 'praėjęs mėnuo' },
     modes: {
@@ -2562,11 +2773,15 @@ const HFC_I18N = {
       frost: 'Apsauga nuo užšalimo', circulate: 'Cirkuliacija', off: 'Išjungta', legionella: 'Legionelė', trailing: 'Siurblio išbėgimas',
     },
     exhaust_in: 'Šalinamas oras', exhaust_out: 'Išpučiamas oras', system_pressure: 'Sistemos slėgis', trend_up: '{p} % daugiau nei prieš tai buvusias {n} d.', trend_down: '{p} % mažiau nei prieš tai buvusias {n} d.', trend_steady: 'panašiai kaip ir prieš tai buvusias {n} d.', weather_up: '{p} % daugiau nei įprasta esant šiai lauko temp.', weather_down: '{p} % mažiau nei įprasta esant šiai lauko temp.', weather_steady: 'įprastai esant šiai lauko temperatūrai', weather_unsure: 'neaišku: kita lauko temp. nei ankstesnėmis savaitėmis', rolling: { '7d': '7 dienos', '30d': '30 dienų' },
+    sec_months: 'COP per mėnesį', month_col: 'Mėnuo', months_none: 'Mėnesio statistikos dar nėra',
+    brine_min_prev: 'Žemiausia sūrymo temp. praėjusį sezoną', run_compare: 'Palyginti', run_compare_aria: 'Palyginti su ankstesniais šildymo ciklais',
+    run_duration: 'Trukmė', run_pause_before: 'Pauzė prieš tai', run_cmp_none: 'Laiko juostoje nėra ankstesnio užbaigto šildymo ciklo', run_cmp_none_days: 'Per pastarąsias {d} d. nėra ankstesnio užbaigto šildymo ciklo',
+    run_cmp_after: 'po {kind}', run_cmp_cascade: 'Visos kaskados, o ne atskirų kompresorių ciklai',
   },
   tr: {
     not_found: 'Bu ön ayara ait varlık bulunamadı. Entegrasyonu ve öneki kontrol edin ya da kart düzenleyicisini açın.',
     start: 'Desteklenen bir ısı pompası entegrasyonu bulunamadı. Ön ayar seçmek ya da varlıkları eşlemek için kart düzenleyicisini açın.', start_link: 'Desteklenen entegrasyonlar',
-    title: 'Isı pompası', heat_pump: 'Isı pompası', boiler: 'Kombi', boiler_off: 'Kombi kapalı', dhw: 'Sıcak su', buffer: 'Tampon tank', series_tank: 'Seri tampon', combined_tank: 'Kombine depo', heating_zone: 'Isıtma', fresh_water_station: 'Taze su istasyonu', heating_circuit: 'Isıtma devresi',
+    title: 'Isı pompası', heat_pump: 'Isı pompası', boiler: 'Kombi', boiler_off: 'Kombi kapalı', dhw: 'Sıcak su', buffer: 'Tampon tank', series_tank: 'Seri tampon', combined_tank: 'Kombine depo', heating_zone: 'Isıtma', fresh_water_station: 'Taze su istasyonu', heating_circuit: 'Isıtma devresi', separator: 'Denge kabı', hp_off_below: 'kapalı < {t}',
     house: 'Odalar', room: 'Oda', room_target: 'Oda hedefi', humidity: 'Nem', dew_point: 'Çiy noktası', dew_margin: 'Çiy noktası payı', dew_warning: 'yoğuşma riski', flow_short: 'Gidiş', comfort_below: 'hedefin altında', comfort_on: 'hedefte', comfort_above: 'hedefin üstünde', running: 'çalışıyor', compressor_off: 'Kompresör kapalı', source_in: 'Hava girişi', outdoor: 'Dış',
     energy_missing: 'Enerji panosu: {sources} için güç sensörü yok; yalnız enerji sayaçları anlık akışı gösteremez.',
     brine_in: 'Glikol giriş', brine_out: 'Glikol çıkış', well_in: 'Kuyu giriş', well_out: 'Kuyu çıkış', exhaust_in: 'Egzoz havası', exhaust_out: 'Atık hava',
@@ -2666,7 +2881,7 @@ const HFC_I18N = {
     title: 'Hőszivattyú', heat_pump: 'Hőszivattyú', boiler: 'Kazán', boiler_off: 'Kazán ki', dhw: 'HMV', buffer: 'Puffer', series_tank: 'Soros puffer', combined_tank: 'Kombinált tároló', heating_zone: 'Fűtés', fresh_water_station: 'Friss víz vételezés', heating_circuit: 'Fűtőkör',
     house: 'Helyiségek', room: 'Szoba', room_target: 'Helyiség cél', humidity: 'Páratartalom', dew_point: 'Harmatpont', dew_margin: 'Harmatpont különbség', dew_warning: 'kondenzációs kockázat', flow_short: 'Áramlás', comfort_below: 'cél alatt', comfort_on: 'célnál', comfort_above: 'cél felett', running: 'működik', compressor_off: 'Kompresszor ki', source_in: 'Hősziv.levegő hőm.', outdoor: 'Kültéri hőm.',
     energy_missing: 'Energia-irányítópult: nincs teljesítményérzékelő a következőkhöz: {sources}; önmagukban az energiaszámlálók nem képesek megjeleníteni az aktuális áramlást.',
-    brine_in: 'Sós lé be', brine_out: 'Sós lé ki', well_in: 'Kút be', well_out: 'Kút ki', exhaust_in: 'Elszívott levegő', exhaust_out: 'Szellőztetett levegő',
+    brine_in: 'Sóoldat be', brine_out: 'Sóoldat ki', well_in: 'Kút be', well_out: 'Kút ki', exhaust_in: 'Elszívott levegő', exhaust_out: 'Szellőztetett levegő',
     details: 'Részletek', sec_operation: 'Működés', sec_hydraulic: 'Hidraulikus nyomások', sec_refrigerant: 'Hűtőközeg-kör', sec_cutouts: 'Kiesések (események száma)', sec_more: 'Több',
     diagnostic_copy: 'Diagnosztikai jelentés másolása', diagnostic_copied: 'Diagnosztikai jelentés másolva', diagnostic_failed: 'Diagnosztikai jelentés nem másolható',
     fullscreen_open: 'Megnyitás teljes képernyőn', fullscreen_close: 'Kilépés teljes képernyőből',
@@ -2682,7 +2897,7 @@ const HFC_I18N = {
       eev: 'Expanziós szelep', superheat: 'Túlhevítés', subcooling: 'Aláhűtés',
     },
     source_flow: 'Forrás', target: 'Cél', curve_offset: 'görbe', curve_shift: 'eltolás', mixer: 'Keverő', mixer_opening: 'nyitás', mixer_closing: 'zárás', return_short: 'RL', error: 'Hiba', circulation: 'Keringés', circulation_from: 'innen', circulation_until: 'amíg', valve_dhw: 'DHW', solar: 'Nap',
-    brine_pressure: 'Sós lé nyomás', hc_pressure: 'Fűtési nyomás', system_pressure: 'Rendszer nyomás', pressure_normal: 'normál', pressure_warning: 'figyelmeztetés', pressure_critical: 'kritikus',
+    brine_pressure: 'Sóoldat nyomás', hc_pressure: 'Fűtési nyomás', system_pressure: 'Rendszer nyomás', pressure_normal: 'normál', pressure_warning: 'figyelmeztetés', pressure_critical: 'kritikus',
     timeline_title: 'Utolsó {h} óra', timeline_gap: 'Nincs adat', timeline_aria: 'Az elmúlt {h} óra üzemmódja. A nyílbillentyűkkel választható ki az időszak.',
     run_series: '{n} futás {t} óta', run_pause: 'Előtte {d} szünet', run_partial: 'Az idővonal előtt kezdődött', run_ongoing: 'Még fut', run_phase: 'Üzemelési időszak, nincs kompresszoradat', run_close: 'Zárt', run_electricity: 'Elektromosság', run_heat: 'Hőmennyiség', sec_units: 'Egység', unit: 'Egység', units_running: '{n} / {m} egység', unit_off: 'Ki', unit_stale: 'Hő, nem áram', run_flow: 'Előremenő víz', run_reached: 'teljesült', run_missed: '{d} K alatt', run_heater: 'fűtőrúd', run_on: 'be', run_off: 'ki',
     programs: { eco: 'Eco', night: 'Éjszaka', party: 'Buli', holiday: 'Vakáció' },
@@ -2700,14 +2915,20 @@ const HFC_I18N = {
       hours_heating: 'Fűtési órák', hours_dhw: 'HMV órák', hours_defrost: 'Leolvasztás órák',
       hours: 'Kompresszor órák', hours_per_start: 'Indításonkénti működési idő', load_classes: '1–5. terhelési osztály', aux_hours: 'Fűtési üzemórák', aux_starts: 'A fűtőberendezés indulás',
       spread: 'Hőemelés', volume: 'Áramlási sebesség', heat_estimated: 'Becsült hőteljesítmény', power: 'Teljesítmény', heat_live: 'Hőteljesítmény', compressor_speed: 'Kompresszor',
-      source_spread: 'Forrás szerinti eloszlás', outdoor: 'Kültéri', dhw_top: 'DHW tartály', room: 'Szoba', brine_pressure: 'Sósoldat-nyomás', hc_pressure: 'Fűtési nyomás', hc_spread: 'Hőemelés', pv_share: 'PV mai részesedése',
+      source_spread: 'Forrás szerinti eloszlás', outdoor: 'Kültéri', dhw_top: 'DHW tartály', room: 'Szoba', brine_pressure: 'Sóoldat-nyomás', hc_pressure: 'Fűtési nyomás', hc_spread: 'Hőemelés', pv_share: 'PV mai részesedése',
       pv_boost_share: 'PV többlet aránya a fűtésben', pv_production: 'PV hozam', solar_thermal: 'Naptermikus', cost: 'Ár', dhw_loss: 'DHW készenléti veszteség', last_heating_run: 'Utolsó fűtési ciklus',
+      brine_min: 'Legalacsonyabb sóoldat-hőmérséklet ebben a szezonban',
     },
     periods: { now: 'most', today: 'ma', yesterday: 'tegnap', week: 'hét', month: 'hónap', last_month: 'múlt hónap', year: 'év', total: 'összes' },
     modes: {
       idle: 'Készenlét', heating: 'Fűtés', dhw: 'Melegvíz', cooling: 'Hűtés', defrost: 'Leolvasztás', blocked: 'Zárolt',
       frost: 'Fagyvédelem', circulate: 'Keringetés', off: 'Ki', legionella: 'Legionella', trailing: 'Folytatólagos',
     },
+    sec_months: 'COP havonta', month_col: 'Hónap', months_none: 'Még nincsenek havi statisztikák',
+    brine_min_prev: 'Legalacsonyabb sóoldat-hőmérséklet az előző szezonban', run_compare: 'Összehasonlítás',
+    run_compare_aria: 'Összehasonlítás a korábbi fűtési ciklusokkal', run_duration: 'Időtartam', run_pause_before: 'Szünet előtte',
+    run_cmp_none: 'Az idővonalon nincs korábbi teljes fűtési ciklus', run_cmp_after: '{kind} után',
+    run_cmp_cascade: 'A teljes kaszkád működése, nem pedig az egyes kompresszoroké',
   },
 
   // Japanese
@@ -2786,14 +3007,14 @@ const HFC_EDITOR = {
     condenser: 'Condenser', condenser_water: 'In the heat pump (water lines to the storage)', condenser_tank: 'In the combined storage (no water line)',
     hc_count: 'Heating circuits', hc2_type: 'Circuit 2 emitter', hc3_type: 'Circuit 3 emitter', hc4_type: 'Circuit 4 emitter', hc5_type: 'Circuit 5 emitter', hc6_type: 'Circuit 6 emitter',
     unit_style: 'Unit drawing', unit_auto: 'Automatic (from the preset)', unit_generic: 'Generic (fan)', unit_lambda: 'Lambda EU-L', unit_vaillant: 'Vaillant aroTHERM plus', unit_vaillant_pro: 'Vaillant aroTHERM pro', unit_panasonic: 'Panasonic Aquarea', unit_viessmann: 'Viessmann Vitocal', unit_bosch: 'Bosch Compress 5800i / 6800i AW', unit_bosch_cs8800i: 'Bosch Compress 8800i AW', unit_bosch_compact: 'Bosch Compress 3800i AW', unit_bosch_square: 'Bosch Compress 5000 AW', unit_bosch_tall: 'Bosch Compress 7001i AW', unit_bosch_tall_silent: 'Bosch Compress 7400i AW', unit_buderus: 'Buderus Logatherm WLW MB AR', unit_buderus_compact: 'Buderus Logatherm WLW166i', unit_buderus_tall: 'Buderus Logatherm WLW196i AR', unit_buderus_tall_indoor: 'Buderus Logatherm WLW196i IR', unit_buderus_tall_silent: 'Buderus Logatherm WLW196i AR S+', unit_nefit: 'Nefit EnviLine', unit_saunier: 'Saunier Duval GeniaAir', unit_samsung: 'Samsung EHS Mono', unit_wolf: 'Wolf CHA', unit_kronoterm: 'Kronoterm ADAPT', unit_alpha_innotec: 'Alpha Innotec Hybrox', unit_stiebel: 'Stiebel Eltron WPL-A',
-    unit_size: 'Size of the unit drawing', size_pana_medium: '1 fan (3 to 9 kW)', size_pana_large: '2 fans (T-CAP, 12 and 16 kW)', size_compact_medium: '1 fan', size_compact_large: '2 fans', size_wide_medium: '4 to 7 kW', size_wide_large: '10 and 12 kW', size_small: '3.5 / 5.5 kW (1 fan, low)', size_medium: '7.5 kW (1 fan)', size_large: '10.5 / 12.5 kW (2 fans)',
+    unit_size: 'Size of the unit drawing', size_pana_medium: '1 fan (3 to 9 kW)', size_pana_large: '2 fans (T-CAP, 12 and 16 kW)', size_compact_medium: '1 fan', size_compact_large: '2 fans', size_vies_medium: '1 fan (4 to 8 kW)', size_vies_large: '2 fans (10 to 19 kW)', size_wide_medium: '4 to 7 kW', size_wide_large: '10 and 12 kW', size_small: '3.5 / 5.5 kW (1 fan, low)', size_medium: '7.5 kW (1 fan)', size_large: '10.5 / 12.5 kW (2 fans)',
     timeline: 'Timeline of the operating mode', timeline_hours: 'Timeline length (hours)', timeline_details: 'Run details under the timeline', timeline_marks: 'Show the badges (e.g. Boost) as extra lanes',
     layout: 'Layout', layout_default: 'Default', layout_compact: 'Compact (narrow columns)', layout_wide: 'Wide (tiles beside the schematic)', layout_wall: 'Wall display (large, controls fade out)',
     animations: 'Animations', animations_auto: 'Automatic (respect reduced motion)', animations_always: 'Always', animations_off: 'Off',
     flow_speed: 'Animation speed', source_spread: 'Show source spread',
     theme: 'Card theme', theme_auto: 'Automatic (dashboard)', theme_night: 'Night', theme_contrast: 'High contrast', fullscreen: 'Full-screen button', diagnostic: 'Diagnostic report button',
     wall_timeout: 'Hide controls after (seconds, 0 = never)',
-    hc_flow_label: 'Show circuit flow temperature', hc_return_label: 'Show circuit return temperature', dew_point_margin: 'Minimum dew-point margin (K)', narrow_values: 'Keep tank sub-values, hot-water target, circuit return and flow rates on narrow cards', narrow_focus: 'Phone focus: larger key values on narrow cards, secondary values in one line below', flow_rate_unit: 'Unit for flow rates', spread_unit: 'Unit for spreads (temperature differences)', buffer_values: 'Buffer temperature emphasis', buffer_values_default: 'Top value prominent (default)', buffer_values_equal: 'All configured values equal', storage: 'Storage', storage_separate: 'Separate hot-water tank and buffer', storage_dhw_share: 'Hot-water share of the combined storage (%)', storage_combined: 'Combined storage (one tank, hot-water zone on top)', buffer: 'Parallel buffer (also without sensors)', dhw_type: 'Hot-water preparation', dhw_type_coil: 'Tank with heat-exchanger coil', dhw_type_fresh_water: 'Fresh-water station (on the buffer or the combined storage)', dhw_type_tank_in_tank: 'Tank in tank (combined storage)', series_buffer: 'Series buffer in the return', series_bypass: 'Series buffer with bypass valve (off: the circuits run in defrost)', primary_pump: 'Primary pump', primary_pump_name: 'Name of the primary pump', hc_pump_name: 'Name of the circuit pump', hc2_pump_name: 'Name of the circuit 2 pump', hc3_pump_name: 'Name of the circuit 3 pump', hc4_pump_name: 'Name of the circuit 4 pump', hc5_pump_name: 'Name of the circuit 5 pump', hc6_pump_name: 'Name of the circuit 6 pump', dhw_pump: 'Charging pump on the hot-water flow', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
+    hc_flow_label: 'Show circuit flow temperature', hc_return_label: 'Show circuit return temperature', dew_point_margin: 'Minimum dew-point margin (K)', narrow_values: 'Keep tank sub-values, hot-water target, circuit return and flow rates on narrow cards', narrow_focus: 'Phone focus: larger key values on narrow cards, secondary values in one line below', flow_rate_unit: 'Unit for flow rates', spread_unit: 'Unit for spreads (temperature differences)', buffer_values: 'Buffer temperature emphasis', buffer_values_default: 'Top value prominent (default)', buffer_values_equal: 'All configured values equal', storage: 'Storage', storage_separate: 'Separate hot-water tank and buffer', storage_dhw_share: 'Hot-water share of the combined storage (%)', storage_combined: 'Combined storage (one tank, hot-water zone on top)', buffer: 'Parallel buffer (also without sensors)', dhw_type: 'Hot-water preparation', dhw_type_coil: 'Tank with heat-exchanger coil', dhw_type_fresh_water: 'Fresh-water station (on the buffer or the combined storage)', dhw_type_tank_in_tank: 'Tank in tank (combined storage)', series_buffer: 'Series buffer in the return', series_bypass: 'Series buffer with bypass valve (off: the circuits run in defrost)', primary_pump: 'Primary pump', primary_pump_name: 'Name of the primary pump', hc_pump_name: 'Name of the circuit pump', hc2_pump_name: 'Name of the circuit 2 pump', hc3_pump_name: 'Name of the circuit 3 pump', hc4_pump_name: 'Name of the circuit 4 pump', hc5_pump_name: 'Name of the circuit 5 pump', hc6_pump_name: 'Name of the circuit 6 pump', dhw_pump: 'Charging pump on the hot-water flow', hydraulic_separator: 'Hydraulic separator between the heat generators and the consumers', boiler_parallel: 'Boiler beside the heat pump with its own flow and return (parallel)', bivalence_heating: 'Boiler helps with heating below (outdoor °C)', bivalence_dhw: 'Boiler helps with hot water below (outdoor °C)', alternative_point: 'Heat pump off below (outdoor °C)', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
     sec_hc2: 'Heating circuit 2', sec_hc3: 'Heating circuit 3', sec_hc4: 'Heating circuit 4', sec_hc5: 'Heating circuit 5', sec_hc6: 'Heating circuit 6', sec_details: 'Details: operation', sec_refrigerant: 'Details: refrigerant circuit', sec_cutouts: 'Details: cut-out counters',
     controls: 'Quick controls (switch, button, select, number …)', details_open: 'Details open by default',
     from_preset: 'Found by the preset', more_fields: 'More fields',
@@ -2883,7 +3104,7 @@ const HFC_EDITOR = {
     hc_flow: 'Circuit flow temperature (°C)', hc_return: 'Circuit return temperature (°C)', hc_setpoint: 'Circuit flow target (°C)',
     hc_mode: 'Circuit mode (state text)', hc_pump: 'Circuit pump running (on/off)', hc_volume: 'Flow rate before the mixer (l/h or l/min)', hc_curve_offset: 'Heating curve shift (K)', hc_mixer: 'Mixer position or share (%, shown as reported)', hc_mixer_opening: 'Mixer motor opening (on/off)', hc_mixer_closing: 'Mixer motor closing (on/off)', hc_pressure: 'Heating circuit pressure (bar)', brine_pressure: 'Brine circuit pressure (bar)',
     cutout_high_pressure: 'High-pressure cut-outs (count of events, not a pressure)', cutout_low_pressure: 'Low-pressure cut-outs (count of events, not a pressure)', cutout_temperature: 'Temperature cut-outs (count of events, not a temperature)',
-    room: 'Room temperature (°C)', room_target: 'Room target (°C)', room_humidity: 'Room humidity (%)', dew_point: 'Dew point (°C, optional)',
+    room: 'Room temperature (°C)', room_target: 'Room target (°C)', room_humidity: 'Room humidity (%)', rooms: 'Add further room temperature', rooms_name: 'Name', rooms_temperature: 'Temperature sensor', rooms_humidity: 'Humidity sensor (optional)', dew_point: 'Dew point (°C, optional)',
     env_energy: 'Environmental energy total (kWh)', pv: 'Power from PV (W)', battery: 'Power from battery (W)', grid: 'Power from grid (W)',
     cop_heating_today: 'COP heating today', cop_dhw_today: 'COP DHW today', energy_today: 'Energy today (kWh)',
     pv_share_today: 'PV share today (%)', starts_today: 'Compressor starts today',
@@ -2897,14 +3118,14 @@ const HFC_EDITOR = {
     condenser: 'Verflüssiger', condenser_water: 'In der Wärmepumpe (Wasserleitungen zum Speicher)', condenser_tank: 'Im Kombispeicher (keine Wasserleitung)',
     hc_count: 'Heizkreise', hc2_type: 'Wärmeabgabe Heizkreis 2', hc3_type: 'Wärmeabgabe Heizkreis 3', hc4_type: 'Wärmeabgabe Heizkreis 4', hc5_type: 'Wärmeabgabe Heizkreis 5', hc6_type: 'Wärmeabgabe Heizkreis 6',
     unit_style: 'Geräte-Zeichnung', unit_auto: 'Automatisch (aus der Voreinstellung)', unit_generic: 'Allgemein (Lüfter)', unit_lambda: 'Lambda EU-L', unit_vaillant: 'Vaillant aroTHERM plus', unit_vaillant_pro: 'Vaillant aroTHERM pro', unit_panasonic: 'Panasonic Aquarea', unit_viessmann: 'Viessmann Vitocal', unit_bosch: 'Bosch Compress 5800i / 6800i AW', unit_bosch_cs8800i: 'Bosch Compress 8800i AW', unit_bosch_compact: 'Bosch Compress 3800i AW', unit_bosch_square: 'Bosch Compress 5000 AW', unit_bosch_tall: 'Bosch Compress 7001i AW', unit_bosch_tall_silent: 'Bosch Compress 7400i AW', unit_buderus: 'Buderus Logatherm WLW MB AR', unit_buderus_compact: 'Buderus Logatherm WLW166i', unit_buderus_tall: 'Buderus Logatherm WLW196i AR', unit_buderus_tall_indoor: 'Buderus Logatherm WLW196i IR', unit_buderus_tall_silent: 'Buderus Logatherm WLW196i AR S+', unit_nefit: 'Nefit EnviLine', unit_saunier: 'Saunier Duval GeniaAir', unit_samsung: 'Samsung EHS Mono', unit_wolf: 'Wolf CHA', unit_kronoterm: 'Kronoterm ADAPT', unit_alpha_innotec: 'Alpha Innotec Hybrox', unit_stiebel: 'Stiebel Eltron WPL-A',
-    unit_size: 'Größe der Geräte-Zeichnung', size_pana_medium: '1 Lüfter (3 bis 9 kW)', size_pana_large: '2 Lüfter (T-CAP, 12 und 16 kW)', size_compact_medium: '1 Lüfter', size_compact_large: '2 Lüfter', size_wide_medium: '4 bis 7 kW', size_wide_large: '10 und 12 kW', size_small: '3,5 / 5,5 kW (1 Lüfter, niedrig)', size_medium: '7,5 kW (1 Lüfter)', size_large: '10,5 / 12,5 kW (2 Lüfter)',
+    unit_size: 'Größe der Geräte-Zeichnung', size_pana_medium: '1 Lüfter (3 bis 9 kW)', size_pana_large: '2 Lüfter (T-CAP, 12 und 16 kW)', size_compact_medium: '1 Lüfter', size_compact_large: '2 Lüfter', size_vies_medium: '1 Lüfter (4 bis 8 kW)', size_vies_large: '2 Lüfter (10 bis 19 kW)', size_wide_medium: '4 bis 7 kW', size_wide_large: '10 und 12 kW', size_small: '3,5 / 5,5 kW (1 Lüfter, niedrig)', size_medium: '7,5 kW (1 Lüfter)', size_large: '10,5 / 12,5 kW (2 Lüfter)',
     timeline: 'Zeitleiste der Betriebsart', timeline_hours: 'Länge der Zeitleiste (Stunden)', timeline_details: 'Laufdetails unter der Zeitleiste', timeline_marks: 'Badges (z. B. Boost) als zusätzliche Spuren zeigen',
     layout: 'Layout', layout_default: 'Standard', layout_compact: 'Kompakt (schmale Spalten)', layout_wide: 'Breit (Kacheln neben dem Schema)', layout_wall: 'Wanddisplay (groß, Bedienelemente blenden aus)',
     animations: 'Animationen', animations_auto: 'Automatisch (reduzierte Bewegung beachten)', animations_always: 'Immer', animations_off: 'Aus',
     flow_speed: 'Animationsgeschwindigkeit', source_spread: 'Quellenspreizung anzeigen',
     theme: 'Kartendarstellung', theme_auto: 'Automatisch (Dashboard)', theme_night: 'Nacht', theme_contrast: 'Hoher Kontrast', fullscreen: 'Vollbild-Schaltfläche', diagnostic: 'Diagnosebericht-Schaltfläche',
     wall_timeout: 'Bedienelemente ausblenden nach (Sekunden, 0 = nie)',
-    hc_flow_label: 'Heizkreis-Vorlauf anzeigen', hc_return_label: 'Heizkreis-Rücklauf anzeigen', dew_point_margin: 'Mindestabstand zum Taupunkt (K)', narrow_values: 'Speicher-Unterwerte, WW-Soll, Heizkreis-Rücklauf und Volumenströme auf schmalen Karten zeigen', narrow_focus: 'Handy-Fokus: Kernwerte auf schmalen Karten größer, Nebenwerte in einer Zeile darunter', flow_rate_unit: 'Einheit für Volumenströme', spread_unit: 'Einheit für Spreizungen (Temperaturdifferenzen)', buffer_values: 'Gewichtung der Puffertemperaturen', buffer_values_default: 'Oberen Wert hervorheben (Standard)', buffer_values_equal: 'Alle vorhandenen Werte gleich', storage: 'Speicher', storage_separate: 'Getrennter Warmwasserspeicher und Puffer', storage_dhw_share: 'Warmwasser-Anteil des Kombispeichers (%)', storage_combined: 'Kombispeicher (ein Speicher, Warmwasserzone oben)', buffer: 'Parallelpuffer (auch ohne Sensoren)', dhw_type: 'Warmwasserbereitung', dhw_type_coil: 'Speicher mit Wärmetauscher-Wendel', dhw_type_fresh_water: 'Frischwasserstation (am Puffer oder Kombispeicher)', dhw_type_tank_in_tank: 'Tank im Tank (Kombispeicher)', series_buffer: 'Reihenpuffer im Rücklauf', series_bypass: 'Reihenpuffer mit Bypass-Ventil (aus: die Heizkreise laufen beim Abtauen)', primary_pump: 'Primärpumpe', primary_pump_name: 'Name der Primärpumpe', hc_pump_name: 'Name der Heizkreispumpe', hc2_pump_name: 'Name der Pumpe von Heizkreis 2', hc3_pump_name: 'Name der Pumpe von Heizkreis 3', hc4_pump_name: 'Name der Pumpe von Heizkreis 4', hc5_pump_name: 'Name der Pumpe von Heizkreis 5', hc6_pump_name: 'Name der Pumpe von Heizkreis 6', dhw_pump: 'Ladepumpe im Warmwasser-Vorlauf', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
+    hc_flow_label: 'Heizkreis-Vorlauf anzeigen', hc_return_label: 'Heizkreis-Rücklauf anzeigen', dew_point_margin: 'Mindestabstand zum Taupunkt (K)', narrow_values: 'Speicher-Unterwerte, WW-Soll, Heizkreis-Rücklauf und Volumenströme auf schmalen Karten zeigen', narrow_focus: 'Handy-Fokus: Kernwerte auf schmalen Karten größer, Nebenwerte in einer Zeile darunter', flow_rate_unit: 'Einheit für Volumenströme', spread_unit: 'Einheit für Spreizungen (Temperaturdifferenzen)', buffer_values: 'Gewichtung der Puffertemperaturen', buffer_values_default: 'Oberen Wert hervorheben (Standard)', buffer_values_equal: 'Alle vorhandenen Werte gleich', storage: 'Speicher', storage_separate: 'Getrennter Warmwasserspeicher und Puffer', storage_dhw_share: 'Warmwasser-Anteil des Kombispeichers (%)', storage_combined: 'Kombispeicher (ein Speicher, Warmwasserzone oben)', buffer: 'Parallelpuffer (auch ohne Sensoren)', dhw_type: 'Warmwasserbereitung', dhw_type_coil: 'Speicher mit Wärmetauscher-Wendel', dhw_type_fresh_water: 'Frischwasserstation (am Puffer oder Kombispeicher)', dhw_type_tank_in_tank: 'Tank im Tank (Kombispeicher)', series_buffer: 'Reihenpuffer im Rücklauf', series_bypass: 'Reihenpuffer mit Bypass-Ventil (aus: die Heizkreise laufen beim Abtauen)', primary_pump: 'Primärpumpe', primary_pump_name: 'Name der Primärpumpe', hc_pump_name: 'Name der Heizkreispumpe', hc2_pump_name: 'Name der Pumpe von Heizkreis 2', hc3_pump_name: 'Name der Pumpe von Heizkreis 3', hc4_pump_name: 'Name der Pumpe von Heizkreis 4', hc5_pump_name: 'Name der Pumpe von Heizkreis 5', hc6_pump_name: 'Name der Pumpe von Heizkreis 6', dhw_pump: 'Ladepumpe im Warmwasser-Vorlauf', hydraulic_separator: 'Hydraulische Weiche zwischen Wärmeerzeugern und Verbrauchern', boiler_parallel: 'Kessel neben der Wärmepumpe mit eigenem Vor- und Rücklauf (parallel)', bivalence_heating: 'Kessel hilft beim Heizen unter (außen °C)', bivalence_dhw: 'Kessel hilft beim Warmwasser unter (außen °C)', alternative_point: 'Wärmepumpe aus unter (außen °C)', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
     sec_hc2: 'Heizkreis 2', sec_hc3: 'Heizkreis 3', sec_hc4: 'Heizkreis 4', sec_hc5: 'Heizkreis 5', sec_hc6: 'Heizkreis 6', sec_details: 'Details: Betrieb', sec_refrigerant: 'Details: Kältekreis', sec_cutouts: 'Details: Abschaltzähler',
     controls: 'Schnellbedienung (Schalter, Taste, Auswahl, Zahl …)', details_open: 'Details standardmäßig offen',
     from_preset: 'Von der Voreinstellung gefunden', more_fields: 'Weitere Felder',
@@ -2994,7 +3215,7 @@ const HFC_EDITOR = {
     hc_flow: 'Heizkreis-Vorlauf (°C)', hc_return: 'Heizkreis-Rücklauf (°C)', hc_setpoint: 'Heizkreis-Vorlauf-Soll (°C)',
     hc_mode: 'Heizkreis-Betriebsart (Statustext)', hc_pump: 'Heizkreispumpe läuft (ein/aus)', hc_volume: 'Volumenstrom vor dem Mischer (l/h oder l/min)', hc_curve_offset: 'Heizkurven-Verschiebung (K)', hc_mixer: 'Mischer-Stellung oder -Anteil (%, wird angezeigt wie gemeldet)', hc_mixer_opening: 'Mischermotor öffnet (ein/aus)', hc_mixer_closing: 'Mischermotor schließt (ein/aus)', hc_pressure: 'Heizkreis-Druck (bar)', brine_pressure: 'Solekreis-Druck (bar)',
     cutout_high_pressure: 'Hochdruck-Abschaltungen (Anzahl der Ereignisse, kein Druck)', cutout_low_pressure: 'Niederdruck-Abschaltungen (Anzahl der Ereignisse, kein Druck)', cutout_temperature: 'Temperatur-Abschaltungen (Anzahl der Ereignisse, keine Temperatur)',
-    room: 'Raumtemperatur (°C)', room_target: 'Raum-Soll (°C)', room_humidity: 'Raumluftfeuchte (%)', dew_point: 'Taupunkt (°C, optional)',
+    room: 'Raumtemperatur (°C)', room_target: 'Raum-Soll (°C)', room_humidity: 'Raumluftfeuchte (%)', rooms: 'Weitere Raumtemperatur hinzufügen', rooms_name: 'Name', rooms_temperature: 'Temperatursensor', rooms_humidity: 'Feuchtesensor (optional)', dew_point: 'Taupunkt (°C, optional)',
     env_energy: 'Umweltenergie gesamt (kWh)', pv: 'Strom aus PV (W)', battery: 'Strom aus Akku (W)', grid: 'Strom aus Netz (W)',
     cop_heating_today: 'COP Heizen heute', cop_dhw_today: 'COP WW heute', energy_today: 'Verbrauch heute (kWh)',
     pv_share_today: 'PV-Anteil heute (%)', starts_today: 'Verdichterstarts heute',
@@ -3099,7 +3320,7 @@ const HFC_EDITOR = {
     buffer_heater_middle: 'Grzałka bufora pośrodku aktywna (załączona/wyłączona lub W)',
     buffer_heater_bottom: 'Grzałka bufora na dole aktywna (załączona/wyłączona lub W)',
     size_pana_medium: '1 wentylator (3 do 9 kW)',
-    size_pana_large: '2 wentylatory (T-CAP, 12 i 16 kW)', size_compact_medium: '1 wentylator', size_compact_large: '2 wentylatory', size_wide_medium: '4 do 7 kW', size_wide_large: '10 i 12 kW',
+    size_pana_large: '2 wentylatory (T-CAP, 12 i 16 kW)', size_compact_medium: '1 wentylator', size_compact_large: '2 wentylatory', size_vies_medium: '1 wentylator (4 do 8 kW)', size_vies_large: '2 wentylatory (10 do 19 kW)', size_wide_medium: '4 do 7 kW', size_wide_large: '10 i 12 kW',
     more_fields: 'Więcej pól',
     warn_disabled: 'Preset użyłby tych encji, ale w Home Assistant są one wyłączone: {list}. Załącz je w menu Ustawienia → Urządzenia i usługi → Encje.',
     checks_title: 'Sprawdź te pola',
@@ -3153,7 +3374,7 @@ const HFC_EDITOR = {
     assistant_title: 'Navrhované mapovanie entít',
     assistant_intro: 'Kontrolujú sa presné anglické a nemecké názvy, jednotky a triedy zariadení (device classes). Vyberte každý návrh, ktorý chcete uložiť.',
     assistant_apply: 'Použiť vybrané návrhy', assistant_none: 'Na tomto zariadení sa nenašli žiadne jednoznačné návrhy.',
-    sec_boiler: 'Kotol / druhý zdroj tepla', boiler_state: 'Kotol v prevádzke (zap/vyp, alebo výkon nad 0)', boiler_power: 'Výkon kotla (W alebo kW)', boiler_flow: 'Teplota výstupu z kotla (°C)',
+    sec_boiler: 'Kotol / druhý zdroj tepla', hydraulic_separator: 'Hydraulický vyrovnávač (anuloid) medzi zdrojmi tepla a spotrebičmi', boiler_parallel: 'Kotol vedľa tepelného čerpadla s vlastným prívodom a spiatočkou (paralelne)', bivalence_heating: 'Kotol pomáha s vykurovaním pod (vonkajšia °C)', bivalence_dhw: 'Kotol pomáha s teplou vodou pod (vonkajšia °C)', alternative_point: 'Tepelné čerpadlo vypnuté pod (vonkajšia °C)', boiler_state: 'Kotol v prevádzke (zap/vyp, alebo výkon nad 0)', boiler_power: 'Výkon kotla (W alebo kW)', boiler_flow: 'Teplota výstupu z kotla (°C)',
     dhw_loss_sensor: 'Meranie pohotovostných strát TÚV (°C)',
     hc_mixer: 'Poloha alebo podiel zmiešavacieho ventilu (%, zobrazené podľa stavu)', hc_mixer_opening: 'Otváranie motora zmiešavača (zap/vyp)', hc_mixer_closing: 'Zatváranie motora zmiešavača (zap/vyp)',
     hc_flow_label: 'Zobraziť prívod okruhu', hc_return_label: 'Zobraziť spiatočku okruhu', dew_point_margin: 'Minimálny odstup od rosného bodu (K)', series_buffer: 'Sériový akumulačný zásobník na spiatočke', series_bypass: 'Sériový akumulačný zásobník s obtokovým ventilom (vypnuté: okruhy bežia v odmrazovaní)', primary_pump: 'Primárne čerpadlo', hc_name: 'Názov okruhu 1', hc2_name: 'Názov okruhu 2', hc3_name: 'Názov okruhu 3', hc4_name: 'Názov okruhu 4', hc5_name: 'Názov okruhu 5', hc6_name: 'Názov okruhu 6',
@@ -3201,7 +3422,7 @@ const HFC_EDITOR = {
     hc_flow: 'Teplota prívodu okruhu', hc_return: 'Teplota spiatočky okruhu', hc_setpoint: 'Cieľová teplota prívodu okruhu',
     hc_mode: 'Režim okruhu', hc_pump: 'Čerpadlo okruhu beží (binárne)', hc_volume: 'Prietok okruhu', hc_curve_offset: 'Posun vykurovacej krivky (K)', hc_pressure: 'Tlak vo vykurovacom okruhu', brine_pressure: 'Tlak v okruhu nemrznúcej zmesi',
     cutout_high_pressure: 'Vysokotlakové vypnutia (počet udalostí, nie tlak)', cutout_low_pressure: 'Nízkotlakové vypnutia (počet udalostí, nie tlak)', cutout_temperature: 'Teplotné vypnutia (počet udalostí, nie teplota)',
-    room: 'Teplota v miestnosti', room_target: 'Cieľová teplota v miestnosti', room_humidity: 'Vlhkosť v miestnosti (%)', dew_point: 'Rosný bod (°C, voliteľné)',
+    room: 'Teplota v miestnosti', room_target: 'Cieľová teplota v miestnosti', room_humidity: 'Vlhkosť v miestnosti (%)', rooms: 'Pridať ďalšiu izbovú teplotu', rooms_name: 'Názov', rooms_temperature: 'Snímač teploty', rooms_humidity: 'Snímač vlhkosti (voliteľné)', dew_point: 'Rosný bod (°C, voliteľné)',
     env_energy: 'Celková energia prostredia', pv: 'Výkon z FVE (W)', battery: 'Výkon z batérie (W)', grid: 'Výkon zo siete (W)',
     cop_heating_today: 'COP vykurovania dnes', cop_dhw_today: 'COP TÚV dnes', energy_today: 'Energia dnes (kWh)',
     pv_share_today: 'Podiel FVE dnes (%)', starts_today: 'Počet štartov kompresora dnes',
@@ -3230,7 +3451,7 @@ const HFC_EDITOR = {
     buffer_heater_bottom: 'Vykurovacia tyč akumulačného zásobníka dole aktívna (zap/vyp, alebo W)',
     // Field checks, pickers, "More fields", disabled entities and the Panasonic sizes, by Havinko1991 (#191).
     size_pana_medium: '1 ventilátor (3 až 9 kW)',
-    size_pana_large: '2 ventilátory (T-CAP, 12 a 16 kW)', size_compact_medium: '1 ventilátor', size_compact_large: '2 ventilátory', size_wide_medium: '4 až 7 kW', size_wide_large: '10 a 12 kW',
+    size_pana_large: '2 ventilátory (T-CAP, 12 a 16 kW)', size_compact_medium: '1 ventilátor', size_compact_large: '2 ventilátory', size_vies_medium: '1 ventilátor (4 až 8 kW)', size_vies_large: '2 ventilátory (10 až 19 kW)', size_wide_medium: '4 až 7 kW', size_wide_large: '10 a 12 kW',
     more_fields: 'Ďalšie polia',
     warn_disabled: 'Predvoľba by chcela použiť tieto entity, ale v Home Assistantovi sú zakázané: {list}. Povoľte ich v menu Nastavenia → Zariadenia a služby → Entity.',
     checks_title: 'Skontrolujte tieto polia',
@@ -3260,6 +3481,14 @@ const HFC_EDITOR = {
     all_entities: 'Zobraziť všetky entity vo výberoch',
     all_entities_help: 'Vypnuté: polia meraní ponúkajú iba entity, ktorých jednotka alebo trieda zariadenia sedí (°C, W, kWh, bar, l/h). Zapnuté: každá entita, vhodné pre senzory bez jednotky.',
     src_exhaust: 'Odpadový vzduch (vetranie)', condenser: 'Kondenzátor', condenser_water: 'V tepelnom čerpadle (vodné potrubie do zásobníka)', condenser_tank: 'V kombinovanom zásobníku (bez vodného potrubia)', unit_vaillant_pro: 'Vaillant aroTHERM pro', spread_unit: 'Jednotka pre teplotné spády (rozdiely teplôt)', tile_entity: 'Pridať entitu Home Assistanta ako dlaždicu', tile_entity_help: 'Dlaždica sa pridá na koniec zoznamu. Nižšie ju môžete pomenovať.', tiles_add_help: 'Pridajte hodnotu tlačidlom "Pridať"; jej obdobie (dnes, mesiac, 7 dní …) sa vyberá v poliach nižšie.', tile_pick: 'Dlaždica', tile_period: 'Obdobie', period_trend: 's trendom', tile_period_help: 'Vyberte dlaždicu a potom jej obdobie. Pri 7 a 30 dňoch sa zobrazí šípka trendu v porovnaní s rovnakým počtom predchádzajúcich dní.', tile_names: 'Názvy dlaždíc', tile_name: 'Názov: {tile}', tile_preview: 'Zobrazuje: {value}', confirm_title: 'Skontrolujte svoju inštaláciu', confirm_intro: 'Integrácia tento údaj neposkytuje a odpoveď zmení schému. Náhľad okamžite zobrazí vašu voľbu; nič sa neuloží, kým nestlačíte Uložiť.', confirm_buffer: 'Je medzi tepelným čerpadlom a vykurovacími okruhmi akumulačná nádrž?', confirm_buffer_help: 'Akumulačná nádrž oddeľuje okruh tepelného čerpadla od vykurovacích okruhov. Zásobník teplej vody (bojler) sa nepočíta.', confirm_primary_pump: 'Beží čerpadlo hlásené integráciou aj počas ohrevu teplej vody?', confirm_primary_pump_help: 'Áno: ide o vlastné čerpadlo tepelného čerpadla pred trojcestným ventilom. Nie: ide o čerpadlo vykurovacieho okruhu.', confirm_circuits: 'Integrácia hlási vykurovacie okruhy {from} až {to}, ale chýba okruh {missing}. Zobraziť tieto okruhy?', confirm_circuits_help: 'Áno: karta začne okruhom {from}. Nie: ponechá okruh {missing} ako prvý.', confirm_yes: 'Áno', confirm_no: 'Nie', confirm_unknown: 'Neviem', system_pressure: 'Tlak vykurovacieho systému (bar), vykreslený na spiatočke tepelného čerpadla', dhw_enabled: 'Ohrev teplej vody zapnutý (stav "off" zastaví pravidlo ohrevu TÚV v predvoľbe)', dhw_once: 'Jednorazový ohrev teplej vody (zap/vyp)',
+    storage_dhw_share: 'Podiel teplej vody v kombinovanom zásobníku (%)', primary_pump_name: 'Názov primárneho čerpadla',
+    hc_pump_name: 'Názov čerpadla okruhu', hc2_pump_name: 'Názov čerpadla okruhu 2', hc3_pump_name: 'Názov čerpadla okruhu 3',
+    hc4_pump_name: 'Názov čerpadla okruhu 4', hc5_pump_name: 'Názov čerpadla okruhu 5', hc6_pump_name: 'Názov čerpadla okruhu 6',
+    dhw_pump: 'Nabíjacie čerpadlo na vetve teplej vody', dhw_pump_name: 'Názov nabíjacieho čerpadla',
+    circulation_pump_name: 'Názov cirkulačného čerpadla',
+    fan_speed_2: 'Otáčky druhého ventilátora (ot./min alebo zap./vyp.; jednotky zobrazené s dvoma ventilátormi)',
+    tray_heater: 'Ohrev odkvapkávacej vane vonkajšej jednotky (zap./vyp. alebo výkon nad 0)', tray_temp: 'Teplota odkvapkávacej vane (°C)',
+    dhw_pump_state: 'Chod nabíjacieho čerpadla (zap./vyp.; predvolené: počas nabíjania zásobníka)',
   },
   // Czech by Havinko1991 (#182): the editor labels; the card texts fall back to English.
   cs: {
@@ -3284,7 +3513,7 @@ const HFC_EDITOR = {
     assistant_title: 'Navrhované mapování entit',
     assistant_intro: 'Kontrolují se přesné anglické a německé názvy, jednotky a třídy zařízení (device classes). Vyberte každý návrh, který chcete uložit.',
     assistant_apply: 'Použít vybrané návrhy', assistant_none: 'Na tomto zařízení nebyly nalezeny žádné jednoznačné návrhy.',
-    sec_boiler: 'Kotel / druhý zdroj tepla', boiler_state: 'Kotel v provozu (zap/vyp, nebo výkon nad 0)', boiler_power: 'Výkon kotle (W nebo kW)', boiler_flow: 'Teplota výstupu z kotle (°C)',
+    sec_boiler: 'Kotel / druhý zdroj tepla', hydraulic_separator: 'Hydraulický vyrovnávač (anuloid) mezi zdroji tepla a spotřebiči', boiler_parallel: 'Kotel vedle tepelného čerpadla s vlastním přívodem a zpátečkou (paralelně)', bivalence_heating: 'Kotel pomáhá s vytápěním pod (venkovní °C)', bivalence_dhw: 'Kotel pomáhá s teplou vodou pod (venkovní °C)', alternative_point: 'Tepelné čerpadlo vypnuto pod (venkovní °C)', boiler_state: 'Kotel v provozu (zap/vyp, nebo výkon nad 0)', boiler_power: 'Výkon kotle (W nebo kW)', boiler_flow: 'Teplota výstupu z kotle (°C)',
     dhw_loss_sensor: 'Měření pohotovostních ztrát TÚV (°C)',
     hc_mixer: 'Poloha nebo podíl směšovacího ventilu (%, zobrazeno podle stavu)', hc_mixer_opening: 'Otevírání motoru směšovače (zap/vyp)', hc_mixer_closing: 'Zavírání motoru směšovače (zap/vyp)',
     hc_flow_label: 'Zobrazit přívod okruhu', hc_return_label: 'Zobrazit zpátečku okruhu', dew_point_margin: 'Minimální odstup od rosného bodu (K)', series_buffer: 'Sériový akumulační zásobník na zpátečce', series_bypass: 'Sériový akumulační zásobník s obtokovým ventilem (vypnuto: okruhy běží v odmrazování)', primary_pump: 'Primární čerpadlo', hc_name: 'Název okruhu 1', hc2_name: 'Název okruhu 2', hc3_name: 'Název okruhu 3', hc4_name: 'Název okruhu 4', hc5_name: 'Název okruhu 5', hc6_name: 'Název okruhu 6',
@@ -3332,7 +3561,7 @@ const HFC_EDITOR = {
     hc_flow: 'Teplota přívodu okruhu', hc_return: 'Teplota zpátečky okruhu', hc_setpoint: 'Cílová teplota přívodu okruhu',
     hc_mode: 'Režim okruhu', hc_pump: 'Čerpadlo okruhu běží (binární)', hc_volume: 'Průtok okruhu', hc_curve_offset: 'Posun topné křivky (K)', hc_pressure: 'Tlak v topném okruhu', brine_pressure: 'Tlak v okruhu nemrznoucí směsi',
     cutout_high_pressure: 'Vysokotlaká vypnutí (počet událostí, nikoli tlak)', cutout_low_pressure: 'Nízkotlaká vypnutí (počet událostí, nikoli tlak)', cutout_temperature: 'Teplotní vypnutí (počet událostí, nikoli teplota)',
-    room: 'Teplota v místnosti', room_target: 'Cílová teplota v místnosti', room_humidity: 'Vlhkost v místnosti (%)', dew_point: 'Rosný bod (°C, volitelné)',
+    room: 'Teplota v místnosti', room_target: 'Cílová teplota v místnosti', room_humidity: 'Vlhkost v místnosti (%)', rooms: 'Přidat další pokojovou teplotu', rooms_name: 'Název', rooms_temperature: 'Snímač teploty', rooms_humidity: 'Snímač vlhkosti (volitelné)', dew_point: 'Rosný bod (°C, volitelné)',
     env_energy: 'Celková energie prostředí', pv: 'Výkon z FVE (W)', battery: 'Výkon z baterie (W)', grid: 'Výkon ze sítě (W)',
     cop_heating_today: 'COP vytápění dnes', cop_dhw_today: 'COP TUV dnes', energy_today: 'Energie dnes (kWh)',
     pv_share_today: 'Podíl FVE dnes (%)', starts_today: 'Počet startů kompresoru dnes',
@@ -3361,7 +3590,7 @@ const HFC_EDITOR = {
     buffer_heater_bottom: 'Topná tyč akumulačního zásobníku dole aktivní (zap/vyp, nebo W)',
     // Field checks, pickers, "More fields", disabled entities and the Panasonic sizes, by Havinko1991 (#191).
     size_pana_medium: '1 ventilátor (3 až 9 kW)',
-    size_pana_large: '2 ventilátory (T-CAP, 12 a 16 kW)', size_compact_medium: '1 ventilátor', size_compact_large: '2 ventilátory', size_wide_medium: '4 až 7 kW', size_wide_large: '10 a 12 kW',
+    size_pana_large: '2 ventilátory (T-CAP, 12 a 16 kW)', size_compact_medium: '1 ventilátor', size_compact_large: '2 ventilátory', size_vies_medium: '1 ventilátor (4 až 8 kW)', size_vies_large: '2 ventilátory (10 až 19 kW)', size_wide_medium: '4 až 7 kW', size_wide_large: '10 a 12 kW',
     more_fields: 'Další pole',
     warn_disabled: 'Předvolba by chtěla použít tyto entity, ale v Home Assistantovi jsou zakázané: {list}. Povolte je v menu Nastavení → Zařízení a služby → Entity.',
     checks_title: 'Zkontrolujte tato pole',
@@ -3391,6 +3620,14 @@ const HFC_EDITOR = {
     all_entities: 'Zobrazit všechny entity ve výběrech',
     all_entities_help: 'Vypnuto: pole měření nabízejí pouze entity, jejichž jednotka nebo třída zařízení sedí (°C, W, kWh, bar, l/h). Zapnuto: každá entita, vhodné pro senzory bez jednotky.',
     src_exhaust: 'Odváděný vzduch (větrání)', condenser: 'Kondenzátor', condenser_water: 'V tepelném čerpadle (vodní potrubí do zásobníku)', condenser_tank: 'V kombinovaném zásobníku (bez vodního potrubí)', unit_vaillant_pro: 'Vaillant aroTHERM pro', spread_unit: 'Jednotka pro teplotní spády (rozdíly teplot)', tile_entity: 'Přidat entitu Home Assistanta jako dlaždici', tile_entity_help: 'Dlaždice se přidá na konec seznamu. Níže ji můžete pojmenovat.', tiles_add_help: 'Přidejte hodnotu tlačítkem "Přidat"; její období (dnes, měsíc, 7 dní …) se vybírá v polích níže.', tile_pick: 'Dlaždice', tile_period: 'Období', period_trend: 's trendem', tile_period_help: 'Vyberte dlaždici a poté její období. U 7 a 30 dnů se zobrazí šipka trendu ve srovnání se stejným počtem předchozích dnů.', tile_names: 'Názvy dlaždic', tile_name: 'Název: {tile}', tile_preview: 'Zobrazuje: {value}', confirm_title: 'Zkontrolujte svou instalaci', confirm_intro: 'Integrace tento údaj neposkytuje a odpověď změní schéma. Náhled okamžitě zobrazí vaši volbu; nic se neuloží, dokud nestisknete Uložit.', confirm_buffer: 'Je mezi tepelným čerpadlem a topnými okruhy akumulační nádrž?', confirm_buffer_help: 'Akumulační nádrž odděluje okruh tepelného čerpadla od topných okruhů. Zásobník teplé vody (bojler) se nepočítá.', confirm_primary_pump: 'Běží čerpadlo hlášené integrací i během ohřevu teplé vody?', confirm_primary_pump_help: 'Ano: jde o vlastní čerpadlo tepelného čerpadla před trojcestným ventilem. Ne: jde o čerpadlo topného okruhu.', confirm_circuits: 'Integrace hlásí topné okruhy {from} až {to}, ale chybí okruh {missing}. Zobrazit tyto okruhy?', confirm_circuits_help: 'Ano: karta začne okruhem {from}. Ne: ponechá okruh {missing} jako první.', confirm_yes: 'Ano', confirm_no: 'Ne', confirm_unknown: 'Nevím', system_pressure: 'Tlak topného systému (bar), vykreslený na zpátečce tepelného čerpadla', dhw_enabled: 'Ohřev teplé vody zapnutý (stav "off" zastaví pravidlo ohřevu TUV v předvolbě)', dhw_once: 'Jednorázový ohřev teplé vody (zap/vyp)',
+    storage_dhw_share: 'Podíl teplé vody v kombinovaném zásobníku (%)', primary_pump_name: 'Název primárního čerpadla',
+    hc_pump_name: 'Název čerpadla okruhu', hc2_pump_name: 'Název čerpadla okruhu 2', hc3_pump_name: 'Název čerpadla okruhu 3',
+    hc4_pump_name: 'Název čerpadla okruhu 4', hc5_pump_name: 'Název čerpadla okruhu 5', hc6_pump_name: 'Název čerpadla okruhu 6',
+    dhw_pump: 'Nabíjecí čerpadlo na větvi teplé vody', dhw_pump_name: 'Název nabíjecího čerpadla',
+    circulation_pump_name: 'Název cirkulačního čerpadla',
+    fan_speed_2: 'Otáčky druhého ventilátoru (ot./min nebo zap./vyp.; jednotky zobrazené se dvěma ventilátory)',
+    tray_heater: 'Ohřev odkapávací vany venkovní jednotky (zap./vyp. nebo výkon nad 0)', tray_temp: 'Teplota odkapávací vany (°C)',
+    dhw_pump_state: 'Chod nabíjecího čerpadla (zap./vyp.; výchozí: během nabíjení zásobníku)',
   },
   nl: {
     preset: 'Preset', prefix: 'Voorvoegsel (leeg = automatisch)', device: 'Apparaat (optioneel, beperkt de preset)',
@@ -3399,7 +3636,7 @@ const HFC_EDITOR = {
     source_type: 'Warmtebron', src_air: 'Lucht', src_brine: 'Bodem (brine)', src_water: 'Grondwater',
     hc_count: 'Verwarmingsgroepen', hc2_type: 'Afgifte groep 2', hc3_type: 'Afgifte groep 3', hc4_type: 'Afgifte groep 4', hc5_type: 'Afgifte groep 5', hc6_type: 'Afgifte groep 6',
     unit_style: 'Tekening buitenunit', unit_auto: 'Automatisch (uit de preset)', unit_generic: 'Algemeen (ventilator)', unit_lambda: 'Lambda EU-L', unit_vaillant: 'Vaillant aroTHERM plus', unit_panasonic: 'Panasonic Aquarea', unit_viessmann: 'Viessmann Vitocal', unit_bosch: 'Bosch Compress 5800i / 6800i AW', unit_bosch_cs8800i: 'Bosch Compress 8800i AW', unit_bosch_compact: 'Bosch Compress 3800i AW', unit_bosch_square: 'Bosch Compress 5000 AW', unit_bosch_tall: 'Bosch Compress 7001i AW', unit_bosch_tall_silent: 'Bosch Compress 7400i AW', unit_buderus: 'Buderus Logatherm WLW MB AR', unit_buderus_compact: 'Buderus Logatherm WLW166i', unit_buderus_tall: 'Buderus Logatherm WLW196i AR', unit_buderus_tall_indoor: 'Buderus Logatherm WLW196i IR', unit_buderus_tall_silent: 'Buderus Logatherm WLW196i AR S+', unit_nefit: 'Nefit EnviLine', unit_saunier: 'Saunier Duval GeniaAir', unit_samsung: 'Samsung EHS Mono', unit_wolf: 'Wolf CHA', unit_kronoterm: 'Kronoterm ADAPT', unit_alpha_innotec: 'Alpha Innotec Hybrox', unit_stiebel: 'Stiebel Eltron WPL-A',
-    unit_size: 'Grootte van de buitenunit', size_pana_medium: '1 ventilator (3 tot 9 kW)', size_pana_large: '2 ventilatoren (T-CAP, 12 en 16 kW)', size_compact_medium: '1 ventilator', size_compact_large: '2 ventilatoren', size_wide_medium: '4 tot 7 kW', size_wide_large: '10 en 12 kW', size_small: '3,5 / 5,5 kW (1 ventilator, laag)', size_medium: '7,5 kW (1 ventilator)', size_large: '10,5 / 12,5 kW (2 ventilatoren)',
+    unit_size: 'Grootte van de buitenunit', size_pana_medium: '1 ventilator (3 tot 9 kW)', size_pana_large: '2 ventilatoren (T-CAP, 12 en 16 kW)', size_compact_medium: '1 ventilator', size_compact_large: '2 ventilatoren', size_vies_medium: '1 ventilator (4 tot 8 kW)', size_vies_large: '2 ventilatoren (10 tot 19 kW)', size_wide_medium: '4 tot 7 kW', size_wide_large: '10 en 12 kW', size_small: '3,5 / 5,5 kW (1 ventilator, laag)', size_medium: '7,5 kW (1 ventilator)', size_large: '10,5 / 12,5 kW (2 ventilatoren)',
     timeline: 'Tijdlijn van de bedrijfsstand', timeline_hours: 'Lengte tijdlijn (uren)', timeline_details: 'Rundetails onder de tijdlijn', timeline_marks: 'Badges (bijv. Boost) als extra banen tonen',
     layout: 'Opmaak', layout_default: 'Standaard', layout_compact: 'Compact (smalle kolommen)', layout_wide: 'Breed (tegels naast het schema)', layout_wall: 'Wandscherm (groot, bediening verdwijnt)',
     animations: 'Animaties', animations_auto: 'Automatisch (respecteert minder beweging)', animations_always: 'Altijd', animations_off: 'Uit',
@@ -3473,7 +3710,7 @@ const HFC_EDITOR = {
     hc_flow: 'Aanvoertemperatuur groep (°C)', hc_return: 'Retourtemperatuur groep (°C)', hc_setpoint: 'Aanvoerdoel groep (°C)',
     hc_mode: 'Stand groep (statustekst)', hc_pump: 'Groepspomp actief (aan/uit)', hc_volume: 'Debiet van de verwarmingsgroep (l/h of l/min, groepspomp)', hc_curve_offset: 'Verschuiving stooklijn (K)', hc_pressure: 'Druk verwarmingsgroep (bar)', brine_pressure: 'Druk broncircuit (bar)',
     cutout_high_pressure: 'Hogedrukuitschakelingen (aantal keer, geen druk)', cutout_low_pressure: 'Lagedrukuitschakelingen (aantal keer, geen druk)', cutout_temperature: 'Temperatuuruitschakelingen (aantal keer, geen temperatuur)',
-    room: 'Kamertemperatuur (°C)', room_target: 'Kamerdoel (°C)', room_humidity: 'Luchtvochtigheid kamer (%)', dew_point: 'Dauwpunt (°C, optioneel)',
+    room: 'Kamertemperatuur (°C)', room_target: 'Kamerdoel (°C)', room_humidity: 'Luchtvochtigheid kamer (%)', rooms: 'Extra kamertemperatuur toevoegen', rooms_name: 'Naam', rooms_temperature: 'Temperatuursensor', rooms_humidity: 'Vochtigheidssensor (optioneel)', dew_point: 'Dauwpunt (°C, optioneel)',
     env_energy: 'Omgevingsenergie totaal (kWh)', pv: 'Vermogen uit PV (W)', battery: 'Vermogen uit accu (W)', grid: 'Vermogen uit net (W)',
     cop_heating_today: 'COP verwarmen vandaag', cop_dhw_today: 'COP warm water vandaag', energy_today: 'Energie vandaag (kWh)',
     pv_share_today: 'PV-aandeel vandaag (%)', starts_today: 'Compressorstarts vandaag',
@@ -3483,7 +3720,7 @@ const HFC_EDITOR = {
     assistant_intro: 'Exacte Engelse en Duitse namen, eenheden en apparaatklassen worden gecontroleerd. Selecteer elk voorstel dat je wilt opslaan.',
     assistant_apply: 'Geselecteerde voorstellen gebruiken',
     assistant_none: 'Geen eenduidige voorstellen gevonden op dit apparaat.',
-    sec_boiler: 'Ketel / tweede warmteopwekker', boiler_state: 'Ketel actief (aan/uit, of een vermogen boven 0)', boiler_power: 'Ketelvermogen (W of kW)', boiler_flow: 'Aanvoertemperatuur ketel (°C)',
+    sec_boiler: 'Ketel / tweede warmteopwekker', hydraulic_separator: 'Open verdeler tussen de warmteopwekkers en de verbruikers', boiler_parallel: 'Ketel naast de warmtepomp met eigen aanvoer en retour (parallel)', bivalence_heating: 'Ketel helpt mee met verwarmen onder (buiten °C)', bivalence_dhw: 'Ketel helpt mee met warm water onder (buiten °C)', alternative_point: 'Warmtepomp uit onder (buiten °C)', boiler_state: 'Ketel actief (aan/uit, of een vermogen boven 0)', boiler_power: 'Ketelvermogen (W of kW)', boiler_flow: 'Aanvoertemperatuur ketel (°C)',
     hc_mixer: 'Stand of aandeel mengklep (%, getoond zoals gemeld)', hc_mixer_opening: 'Mengklepmotor opent (aan/uit)', hc_mixer_closing: 'Mengklepmotor sluit (aan/uit)',
     src_exhaust: 'Afvoerlucht (ventilatie)', condenser: 'Condensor', condenser_water: 'In de warmtepomp (waterleidingen naar het vat)', condenser_tank: 'In het combivat (geen waterleiding)',
     unit_vaillant_pro: 'Vaillant aroTHERM pro', spread_unit: 'Eenheid voor ΔT (temperatuurverschillen)',
@@ -3523,7 +3760,7 @@ const HFC_EDITOR = {
     unit_buderus_tall_silent: 'Buderus Logatherm WLW196i AR S+', unit_nefit: 'Nefit EnviLine', unit_saunier: 'Saunier Duval GeniaAir', unit_samsung: 'Samsung EHS Mono',
     unit_wolf: 'Wolf CHA', unit_kronoterm: 'Kronoterm ADAPT', unit_alpha_innotec: 'Alpha Innotec Hybrox',
     unit_stiebel: 'Stiebel Eltron WPL-A', unit_size: 'Bloko brėžinio dydis', size_pana_medium: '1 ventiliatorius (3–9 kW)',
-    size_pana_large: '2 ventiliatoriai (T-CAP, 12 ir 16 kW)', size_compact_medium: '1 ventiliatorius', size_compact_large: '2 ventiliatoriai',
+    size_pana_large: '2 ventiliatoriai (T-CAP, 12 ir 16 kW)', size_compact_medium: '1 ventiliatorius', size_compact_large: '2 ventiliatoriai', size_vies_medium: '1 ventiliatorius (4–8 kW)', size_vies_large: '2 ventiliatoriai (10–19 kW)',
     size_wide_medium: '4–7 kW', size_wide_large: '10 ir 12 kW', size_small: '3,5 / 5,5 kW (1 ventiliatorius, žemas)',
     size_medium: '7,5 kW (1 ventiliatorius)', size_large: '10,5 / 12,5 kW (2 ventiliatoriai)', timeline: 'Darbo režimų laiko juosta',
     timeline_hours: 'Laiko juostos ilgis (valandomis)', timeline_details: 'Ciklų detalės po laiko juosta', timeline_marks: 'Rodyti ženkliukus (pvz., Boost) kaip atskiras juostas',
@@ -3583,7 +3820,7 @@ const HFC_EDITOR = {
     hc_radiator: 'Plokštiniai radiatoriai', hc_column: 'Sekcijiniai radiatoriai', brine_pressure_min: 'Glikolio slėgio įspėjimas žemiau',
     brine_pressure_crit: 'Kritinis glikolio slėgis žemiau', brine_pressure_max: 'Glikolio slėgio įspėjimas virš', hc_pressure_min: 'Šildymo slėgio įspėjimas žemiau',
     hc_pressure_crit: 'Kritinis šildymo slėgis žemiau', hc_pressure_max: 'Šildymo slėgio įspėjimas virš', sec_hp: 'Šilumos siurblys',
-    sec_boiler: 'Katilas / antrasis šilumos šaltinis', sec_storage: 'Talpa', sec_hc: 'Šildymo kontūras ir namas',
+    sec_boiler: 'Katilas / antrasis šilumos šaltinis', hydraulic_separator: 'Hidraulinis atskirtuvas tarp šilumos šaltinių ir vartotojų', boiler_parallel: 'Lygiagretus katilas šalia šilumos siurblio su atskiru padavimu ir grįžtamuoju', bivalence_heating: 'Katilas padeda šildymui žemiau (lauko °C)', bivalence_dhw: 'Katilas padeda karštam vandeniui žemiau (lauko °C)', alternative_point: 'Šilumos siurblys išjungiamas žemiau (lauko °C)', sec_storage: 'Talpa', sec_hc: 'Šildymo kontūras ir namas',
     sec_power: 'Energijos šaltiniai', sec_stats: 'Statistika', mode: 'Darbo režimas (būsenos tekstas)',
     status: 'Būsena / sub-būsena (tekstas)', compressor: 'Veikia kompresorius (on/off arba dažnis / apsukos virš 0)', defrost: 'Aktyvus atitirpinimas (on/off)',
     fan_speed: 'Ventiliatoriaus apsukos (rpm arba on/off)', power: 'Šilumos siurblio elektros galia (W arba kW)', heat: 'Šiluminė galia (kW arba W)',
@@ -3603,10 +3840,18 @@ const HFC_EDITOR = {
     hc_mixer_opening: 'Pamaišymo vožtuvo pavara atsidaro (on/off)', hc_mixer_closing: 'Pamaišymo vožtuvo pavara užsidaro (on/off)', hc_pressure: 'Šildymo kontūro slėgis (bar)',
     brine_pressure: 'Glikolio kontūro slėgis (bar)', cutout_high_pressure: 'Aukšto slėgio atjungimai (įvykių skaičius, ne slėgis)', cutout_low_pressure: 'Žemo slėgio atjungimai (įvykių skaičius, ne slėgis)',
     cutout_temperature: 'Temperatūros atjungimai (įvykių skaičius, ne temperatūra)', room: 'Kambario temperatūra (°C)', room_target: 'Tikslinė kambario temperatūra (°C)',
-    room_humidity: 'Kambario drėgmė (%)', dew_point: 'Rasos taškas (°C, neprivaloma)', env_energy: 'Bendra aplinkos energija (kWh)',
+    room_humidity: 'Kambario drėgmė (%)', rooms: 'Pridėti papildomą kambario temperatūrą', rooms_name: 'Pavadinimas', rooms_temperature: 'Temperatūros jutiklis', rooms_humidity: 'Drėgmės jutiklis (nebūtina)', dew_point: 'Rasos taškas (°C, neprivaloma)', env_energy: 'Bendra aplinkos energija (kWh)',
     pv: 'Galia iš saulės elektrinės PV (W)', battery: 'Galia iš akumuliatoriaus (W)', grid: 'Galia iš tinklo (W)',
     cop_heating_today: 'Šildymo COP šiandien', cop_dhw_today: 'Karšto vandens COP šiandien', energy_today: 'Energija šiandien (kWh)',
     pv_share_today: 'PV dalis šiandien (%)', starts_today: 'Kompresoriaus paleidimai šiandien',
+    storage_dhw_share: 'Karšto vandens dalis kombinuotoje talpoje (%)', primary_pump_name: 'Pirminio siurblio pavadinimas',
+    hc_pump_name: 'Kontūro siurblio pavadinimas', hc2_pump_name: '2 kontūro siurblio pavadinimas', hc3_pump_name: '3 kontūro siurblio pavadinimas',
+    hc4_pump_name: '4 kontūro siurblio pavadinimas', hc5_pump_name: '5 kontūro siurblio pavadinimas', hc6_pump_name: '6 kontūro siurblio pavadinimas',
+    dhw_pump: 'Krovimo siurblys karšto vandens padavimo linijoje', dhw_pump_name: 'Krovimo siurblio pavadinimas',
+    circulation_pump_name: 'Cirkuliacinio siurblio pavadinimas',
+    fan_speed_2: 'Antrojo ventiliatoriaus apsukos (rpm arba on/off; įrenginiams su dviem ventiliatoriais)',
+    tray_heater: 'Išorinio bloko kondensato vonelės šildytuvas (on/off arba galia virš 0)', tray_temp: 'Kondensato vonelės temperatūra (°C)',
+    dhw_pump_state: 'Veikia krovimo siurblys (on/off; numatytasis: kol šildoma talpa)',
   },
   tr: {
     preset: 'Ön ayar', prefix: 'Önek (boş = otomatik bul)', device: 'Cihaz (isteğe bağlı, ön ayarı sınırlar)',
@@ -3616,14 +3861,14 @@ const HFC_EDITOR = {
     condenser: 'Kondenser', condenser_water: 'Isı pompasında (depoya su hatları)', condenser_tank: 'Kombine depoda (su hattı yok)',
     hc_count: 'Isıtma devreleri', hc2_type: '2. devre ısıtıcısı', hc3_type: '3. devre ısıtıcısı', hc4_type: '4. devre ısıtıcısı', hc5_type: '5. devre ısıtıcısı', hc6_type: '6. devre ısıtıcısı',
     unit_style: 'Ünite çizimi', unit_auto: 'Otomatik (ön ayardan)', unit_generic: 'Genel (fan)', unit_lambda: 'Lambda EU-L', unit_vaillant: 'Vaillant aroTHERM plus', unit_vaillant_pro: 'Vaillant aroTHERM pro', unit_panasonic: 'Panasonic Aquarea', unit_viessmann: 'Viessmann Vitocal', unit_bosch: 'Bosch Compress 5800i / 6800i AW', unit_bosch_cs8800i: 'Bosch Compress 8800i AW', unit_bosch_compact: 'Bosch Compress 3800i AW', unit_bosch_square: 'Bosch Compress 5000 AW', unit_bosch_tall: 'Bosch Compress 7001i AW', unit_bosch_tall_silent: 'Bosch Compress 7400i AW', unit_buderus: 'Buderus Logatherm WLW MB AR', unit_buderus_compact: 'Buderus Logatherm WLW166i', unit_buderus_tall: 'Buderus Logatherm WLW196i AR', unit_buderus_tall_indoor: 'Buderus Logatherm WLW196i IR', unit_buderus_tall_silent: 'Buderus Logatherm WLW196i AR S+', unit_nefit: 'Nefit EnviLine', unit_saunier: 'Saunier Duval GeniaAir', unit_samsung: 'Samsung EHS Mono', unit_wolf: 'Wolf CHA', unit_kronoterm: 'Kronoterm ADAPT', unit_alpha_innotec: 'Alpha Innotec Hybrox', unit_stiebel: 'Stiebel Eltron WPL-A',
-    unit_size: 'Ünite çiziminin boyutu', size_pana_medium: '1 fan (3 - 9 kW)', size_pana_large: '2 fan (T-CAP, 12 ve 16 kW)', size_compact_medium: '1 fan', size_compact_large: '2 fan', size_wide_medium: '4 - 7 kW', size_wide_large: '10 ve 12 kW', size_small: '3,5 / 5,5 kW (1 fan, alçak)', size_medium: '7,5 kW (1 fan)', size_large: '10,5 / 12,5 kW (2 fan)',
+    unit_size: 'Ünite çiziminin boyutu', size_pana_medium: '1 fan (3 - 9 kW)', size_pana_large: '2 fan (T-CAP, 12 ve 16 kW)', size_compact_medium: '1 fan', size_compact_large: '2 fan', size_vies_medium: '1 fan (4 - 8 kW)', size_vies_large: '2 fan (10 - 19 kW)', size_wide_medium: '4 - 7 kW', size_wide_large: '10 ve 12 kW', size_small: '3,5 / 5,5 kW (1 fan, alçak)', size_medium: '7,5 kW (1 fan)', size_large: '10,5 / 12,5 kW (2 fan)',
     timeline: 'Çalışma modu zaman çizelgesi', timeline_hours: 'Zaman çizelgesi uzunluğu (saat)', timeline_details: 'Zaman çizelgesi altında çalışma ayrıntıları', timeline_marks: 'Rozetleri (ör. Boost) ek şerit olarak göster',
     layout: 'Yerleşim', layout_default: 'Varsayılan', layout_compact: 'Sıkışık (dar sütunlar)', layout_wide: 'Geniş (kutucuklar şemanın yanında)', layout_wall: 'Duvar ekranı (büyük, kontroller gizlenir)',
     animations: 'Animasyonlar', animations_auto: 'Otomatik (azaltılmış hareket ayarına uyar)', animations_always: 'Her zaman', animations_off: 'Kapalı',
     flow_speed: 'Animasyon hızı', source_spread: 'Kaynak farkını göster',
     theme: 'Kart teması', theme_auto: 'Otomatik (pano)', theme_night: 'Gece', theme_contrast: 'Yüksek kontrast', fullscreen: 'Tam ekran düğmesi', diagnostic: 'Tanı raporu düğmesi',
     wall_timeout: 'Kontrolleri gizle (saniye, 0 = asla)',
-    hc_flow_label: 'Devre gidiş sıcaklığını göster', hc_return_label: 'Devre dönüş sıcaklığını göster', dew_point_margin: 'En az çiy noktası payı (K)', narrow_values: 'Dar kartlarda tank alt değerleri, sıcak su hedefi, devre dönüşü ve debiler kalsın', narrow_focus: 'Telefon odağı: dar kartlarda ana değerler büyük, ikincil değerler altta tek satır', flow_rate_unit: 'Debi birimi', spread_unit: 'Sıcaklık farkları için birim', buffer_values: 'Tampon sıcaklığı vurgusu', buffer_values_default: 'Üst değer öne çıkar (varsayılan)', buffer_values_equal: 'Tüm değerler eşit', storage: 'Depolama', storage_separate: 'Ayrı boyler ve tampon tank', storage_combined: 'Kombine depo (tek tank, sıcak su bölgesi üstte)', storage_dhw_share: 'Kombine depoda sıcak su payı (%)', buffer: 'Paralel tampon tank (sensörsüz de)', dhw_type: 'Sıcak su hazırlama', dhw_type_coil: 'Serpantinli boyler', dhw_type_fresh_water: 'Taze su istasyonu (tampon veya kombine depo üzerinde)', dhw_type_tank_in_tank: 'Tank içinde tank (kombine depo)', series_buffer: 'Dönüşte seri tampon', series_bypass: 'Baypas vanalı seri tampon (kapalı: devreler defrostta çalışır)', primary_pump: 'Birincil pompa', primary_pump_name: 'Birincil pompanın adı', hc_pump_name: 'Devre pompasının adı', hc2_pump_name: '2. devre pompasının adı', hc3_pump_name: '3. devre pompasının adı', hc4_pump_name: '4. devre pompasının adı', hc5_pump_name: '5. devre pompasının adı', hc6_pump_name: '6. devre pompasının adı', dhw_pump: 'Sıcak su gidişinde boyler doldurma pompası', dhw_pump_name: 'Boyler doldurma pompasının adı', circulation_pump_name: 'Sirkülasyon pompasının adı', hc_name: '1. devre adı', hc2_name: '2. devre adı', hc3_name: '3. devre adı', hc4_name: '4. devre adı', hc5_name: '5. devre adı', hc6_name: '6. devre adı',
+    hc_flow_label: 'Devre gidiş sıcaklığını göster', hc_return_label: 'Devre dönüş sıcaklığını göster', dew_point_margin: 'En az çiy noktası payı (K)', narrow_values: 'Dar kartlarda tank alt değerleri, sıcak su hedefi, devre dönüşü ve debiler kalsın', narrow_focus: 'Telefon odağı: dar kartlarda ana değerler büyük, ikincil değerler altta tek satır', flow_rate_unit: 'Debi birimi', spread_unit: 'Sıcaklık farkları için birim', buffer_values: 'Tampon sıcaklığı vurgusu', buffer_values_default: 'Üst değer öne çıkar (varsayılan)', buffer_values_equal: 'Tüm değerler eşit', storage: 'Depolama', storage_separate: 'Ayrı boyler ve tampon tank', storage_combined: 'Kombine depo (tek tank, sıcak su bölgesi üstte)', storage_dhw_share: 'Kombine depoda sıcak su payı (%)', buffer: 'Paralel tampon tank (sensörsüz de)', dhw_type: 'Sıcak su hazırlama', dhw_type_coil: 'Serpantinli boyler', dhw_type_fresh_water: 'Taze su istasyonu (tampon veya kombine depo üzerinde)', dhw_type_tank_in_tank: 'Tank içinde tank (kombine depo)', series_buffer: 'Dönüşte seri tampon', series_bypass: 'Baypas vanalı seri tampon (kapalı: devreler defrostta çalışır)', primary_pump: 'Birincil pompa', primary_pump_name: 'Birincil pompanın adı', hc_pump_name: 'Devre pompasının adı', hc2_pump_name: '2. devre pompasının adı', hc3_pump_name: '3. devre pompasının adı', hc4_pump_name: '4. devre pompasının adı', hc5_pump_name: '5. devre pompasının adı', hc6_pump_name: '6. devre pompasının adı', dhw_pump: 'Sıcak su gidişinde boyler doldurma pompası', hydraulic_separator: 'Isı üreticileri ile tüketiciler arasında denge kabı', boiler_parallel: 'Kombi ısı pompasının yanında, kendi gidiş ve dönüşüyle (paralel)', bivalence_heating: 'Kombi ısıtmaya yardım eder, altında (dış °C)', bivalence_dhw: 'Kombi sıcak suya yardım eder, altında (dış °C)', alternative_point: 'Isı pompası kapanır, altında (dış °C)', dhw_pump_name: 'Boyler doldurma pompasının adı', circulation_pump_name: 'Sirkülasyon pompasının adı', hc_name: '1. devre adı', hc2_name: '2. devre adı', hc3_name: '3. devre adı', hc4_name: '4. devre adı', hc5_name: '5. devre adı', hc6_name: '6. devre adı',
     sec_hc2: '2. ısıtma devresi', sec_hc3: '3. ısıtma devresi', sec_hc4: '4. ısıtma devresi', sec_hc5: '5. ısıtma devresi', sec_hc6: '6. ısıtma devresi', sec_details: 'Ayrıntılar: çalışma', sec_refrigerant: 'Ayrıntılar: soğutucu devresi', sec_cutouts: 'Ayrıntılar: kesme sayaçları',
     controls: 'Hızlı kontroller (anahtar, düğme, seçim, sayı …)', details_open: 'Ayrıntılar açık başlasın',
     from_preset: 'Ön ayar buldu', more_fields: 'Diğer alanlar',
@@ -3712,7 +3957,7 @@ const HFC_EDITOR = {
     hc_flow: 'Devre gidiş sıcaklığı (°C)', hc_return: 'Devre dönüş sıcaklığı (°C)', hc_setpoint: 'Devre gidiş hedefi (°C)',
     hc_mode: 'Devre modu (durum metni)', hc_pump: 'Devre pompası çalışıyor (açık/kapalı)', hc_volume: 'Isıtma devresinin debisi (l/h veya l/min, devre pompası)', hc_curve_offset: 'Isıtma eğrisi kaydırma (K)', hc_mixer: 'Karışım vanası konumu veya payı (%, bildirildiği gibi)', hc_mixer_opening: 'Karışım vanası motoru açıyor (açık/kapalı)', hc_mixer_closing: 'Karışım vanası motoru kapatıyor (açık/kapalı)', hc_pressure: 'Isıtma devresi basıncı (bar)', brine_pressure: 'Glikol devresi basıncı (bar)',
     cutout_high_pressure: 'Yüksek basınç kesmeleri (olay sayısı, basınç değil)', cutout_low_pressure: 'Alçak basınç kesmeleri (olay sayısı, basınç değil)', cutout_temperature: 'Sıcaklık kesmeleri (olay sayısı, sıcaklık değil)',
-    room: 'Oda sıcaklığı (°C)', room_target: 'Oda hedefi (°C)', room_humidity: 'Oda nemi (%)', dew_point: 'Çiy noktası (°C, isteğe bağlı)',
+    room: 'Oda sıcaklığı (°C)', room_target: 'Oda hedefi (°C)', room_humidity: 'Oda nemi (%)', rooms: 'Ek oda sıcaklığı ekle', rooms_name: 'Ad', rooms_temperature: 'Sıcaklık sensörü', rooms_humidity: 'Nem sensörü (isteğe bağlı)', dew_point: 'Çiy noktası (°C, isteğe bağlı)',
     env_energy: 'Toplam çevre enerjisi (kWh)', pv: 'Güneşten gelen güç (W)', battery: 'Bataryadan gelen güç (W)', grid: 'Şebekeden gelen güç (W)',
     cop_heating_today: 'Bugünkü ısıtma COP', cop_dhw_today: 'Bugünkü sıcak su COP', energy_today: 'Bugünkü enerji (kWh)',
     pv_share_today: 'Bugünkü güneş payı (%)', starts_today: 'Bugünkü kompresör çalışmaları',
@@ -3772,7 +4017,7 @@ const HFC_EDITOR = {
     size_pana_medium: '1 ventilator (3 do 9 kW)',
     size_pana_large: '2 ventilatorja (T-CAP, 12 in 16 kW)',
     size_compact_medium: '1 ventilator',
-    size_compact_large: '2 ventilatorja',
+    size_compact_large: '2 ventilatorja', size_vies_medium: '1 ventilator (4 do 8 kW)', size_vies_large: '2 ventilatorja (10 do 19 kW)',
     size_wide_medium: '4 do 7 kW',
     size_wide_large: '10 in 12 kW',
     size_small: '3,5 / 5,5 kW (1 ventilator, nizka enota)',
@@ -4030,14 +4275,14 @@ const HFC_EDITOR = {
     condenser: 'Kondenzátor', condenser_water: 'A hőszivattyúban (a tárolóhoz vezető vízvezetékek)', condenser_tank: 'A kombinált tárolóban (vízvezeték nélkül)',
     hc_count: 'Fűtőkörök', hc2_type: '2-es kör hőleadő', hc3_type: '3-as kör hőleadő', hc4_type: '4-es kör hőleadő', hc5_type: '5-ös kör hőleadő', hc6_type: '6-os kör hőleadő',
     unit_style: 'Egységrajz', unit_auto: 'Automatikus (az előbeállításból)', unit_generic: 'Általános (ventilátor)', unit_lambda: 'Lambda EU-L', unit_vaillant: 'Vaillant aroTHERM plus', unit_vaillant_pro: 'Vaillant aroTHERM pro', unit_panasonic: 'Panasonic Aquarea', unit_viessmann: 'Viessmann Vitocal', unit_bosch: 'Bosch Compress 5800i / 6800i AW', unit_bosch_cs8800i: 'Bosch Compress 8800i AW', unit_bosch_compact: 'Bosch Compress 3800i AW', unit_bosch_square: 'Bosch Compress 5000 AW', unit_bosch_tall: 'Bosch Compress 7001i AW', unit_bosch_tall_silent: 'Bosch Compress 7400i AW', unit_buderus: 'Buderus Logatherm WLW MB AR', unit_buderus_compact: 'Buderus Logatherm WLW166i', unit_buderus_tall: 'Buderus Logatherm WLW196i AR', unit_buderus_tall_indoor: 'Buderus Logatherm WLW196i IR', unit_buderus_tall_silent: 'Buderus Logatherm WLW196i AR S+', unit_nefit: 'Nefit EnviLine', unit_saunier: 'Saunier Duval GeniaAir', unit_samsung: 'Samsung EHS Mono', unit_wolf: 'Wolf CHA', unit_kronoterm: 'Kronoterm ADAPT', unit_alpha_innotec: 'Alpha Innotec Hybrox', unit_stiebel: 'Stiebel Eltron WPL-A',
-    unit_size: 'Egység rajz mérete', size_pana_medium: '1 ventilátor (3 - 9 kW)', size_pana_large: '2 ventilátor (T-CAP, 12 és 16 kW)', size_compact_medium: '1 ventilátor', size_compact_large: '2 ventilátor', size_wide_medium: '4 - 7 kW', size_wide_large: '10 és 12 kW', size_small: '3.5 / 5.5 kW (1 ventilátor, low)', size_medium: '7.5 kW (1 fan)', size_large: '10.5 / 12.5 kW (2 ventilátor)',
+    unit_size: 'Egység rajz mérete', size_pana_medium: '1 ventilátor (3 - 9 kW)', size_pana_large: '2 ventilátor (T-CAP, 12 és 16 kW)', size_compact_medium: '1 ventilátor', size_compact_large: '2 ventilátor', size_vies_medium: '1 ventilátor (4 - 8 kW)', size_vies_large: '2 ventilátor (10 - 19 kW)', size_wide_medium: '4 - 7 kW', size_wide_large: '10 és 12 kW', size_small: '3.5 / 5.5 kW (1 ventilátor, low)', size_medium: '7.5 kW (1 fan)', size_large: '10.5 / 12.5 kW (2 ventilátor)',
     timeline: 'Az üzemmód idővonala', timeline_hours: 'Idővonal hossza (óra)', timeline_details: 'A futtatás részletei az idővonal alatt', timeline_marks: 'Jelenítsd meg a jelvényeket (pl. Boost) külön sávokként',
     layout: 'Elrendezés', layout_default: 'Alapértelmezett', layout_compact: 'Kompakt (keskeny oszlopok)', layout_wide: 'Széles (csempék a vázlat mellett)', layout_wall: 'Fali kijelző (nagy méretű, a kezelőszervek elhalványulnak)',
     animations: 'Animációk', animations_auto: 'Automatikus (csökkentett mozgás)', animations_always: 'Mindig', animations_off: 'Ki',
     flow_speed: 'Animáció sebessége', source_spread: 'Forráskülönbség megjelenítése',
     theme: 'Kártya téma', theme_auto: 'Automatikus (irányítópult)', theme_night: 'Éjszaka', theme_contrast: 'Kontrasztos', fullscreen: 'Teljes képernyő', diagnostic: 'Diagnosztikai jelentés gomb',
     wall_timeout: 'Vezérlők elrejtése ennyi idő után (másodperc, 0 = soha)',
-    hc_flow_label: 'Előremenő hőmérséklet megjelenítése', hc_return_label: 'Visszatérő kör hőmérséklet megjelenítése', dew_point_margin: 'Minimális harmatpont-különbség (K)', narrow_values: 'A tartály részértékeit, a használati meleg víz célértékét és a kör visszatérő hőmérsékletét keskeny kártyákon jelenítse meg.', narrow_focus: 'Telefonra optimalizált nézet: nagyobb értékek keskeny kártyákon, a másodlagos értékek pedig egy sorban, alattuk elhelyezve', flow_rate_unit: 'Átfolyási sebesség mértékegysége', spread_unit: 'Egység a hőmérséklet-különbségekre', buffer_values: 'Pufferhőmérséklet hangsúlyozása', buffer_values_default: 'Legjobb érték kiemelt (alapértelmezett)', buffer_values_equal: 'Minden beállított érték egyenlő', storage: 'HMV tároló', storage_separate: 'Külön HMV és puffertartály', storage_combined: 'Kombinált tároló (egy tartály, felül melegvíz-zónával)', buffer: 'Párhuzamos puffer (érzékelők nélkül is)', dhw_type: 'Melegvíz-készítés', dhw_type_coil: 'Hőcserélő csőkígyóval ellátott tartály', dhw_type_fresh_water: 'Frissvíz-modul (a puffer- vagy a kombinált tárolón)', dhw_type_tank_in_tank: 'Tartály a tartályban (kombinált tároló)', series_buffer: 'Soros puffer a visszatérő ágban', series_bypass: 'Soros puffer tároló megkerülő szeleppel (kikapcsolt állapot: a körök leolvasztási üzemmódban működnek)', primary_pump: 'Elsődleges szivattyú', hc_name: '1. kör neve', hc2_name: '2. kör neve', hc3_name: '3. kör neve', hc4_name: '4. kör neve', hc5_name: '5. kör neve', hc6_name: '6. kör neve',
+    hc_flow_label: 'Előremenő hőmérséklet megjelenítése', hc_return_label: 'Visszatérő kör hőmérséklet megjelenítése', dew_point_margin: 'Minimális harmatpont-különbség (K)', narrow_values: 'A tartály részértékeit, a használati meleg víz célértékét és a kör visszatérő hőmérsékletét keskeny kártyákon jelenítse meg.', narrow_focus: 'Telefonra optimalizált nézet: nagyobb értékek keskeny kártyákon, a másodlagos értékek pedig egy sorban, alattuk elhelyezve', flow_rate_unit: 'Átfolyási sebesség mértékegysége', spread_unit: 'Egység a hőmérséklet-különbségekre', buffer_values: 'Pufferhőm. hangsúlyozása', buffer_values_default: 'Legjobb érték kiemelt (alapértelmezett)', buffer_values_equal: 'Minden beállított érték egyenlő', storage: 'HMV tároló', storage_separate: 'Külön HMV és puffertartály', storage_combined: 'Kombinált tároló (egy tartály, felül melegvíz-zónával)', buffer: 'Párhuzamos puffer (érzékelők nélkül is)', dhw_type: 'Melegvíz-készítés', dhw_type_coil: 'Hőcserélő csőkígyóval ellátott tartály', dhw_type_fresh_water: 'Frissvíz-modul (a puffer- vagy a kombinált tárolón)', dhw_type_tank_in_tank: 'Tartály a tartályban (kombinált tároló)', series_buffer: 'Soros puffer a visszatérő ágban', series_bypass: 'Soros puffer tároló megkerülő szeleppel (kikapcsolt állapot: a körök leolvasztási üzemmódban működnek)', primary_pump: 'Elsődleges szivattyú', hc_name: '1. kör neve', hc2_name: '2. kör neve', hc3_name: '3. kör neve', hc4_name: '4. kör neve', hc5_name: '5. kör neve', hc6_name: '6. kör neve',
     sec_hc2: 'Fűtőkör 2', sec_hc3: 'Fűtőkör 3', sec_hc4: 'Fűtőkör 4', sec_hc5: 'Fűtőkör 5', sec_hc6: 'Fűtőkör 6', sec_details: 'Részletek: működés', sec_refrigerant: 'Részletek: hűtőközeg-kör', sec_cutouts: 'Részletek: lekapcsolási számlálók',
     controls: 'Gyorsvezérlők (kapcsoló, gomb, választó, szám…)', details_open: 'A részletek alapértelmezés szerint nyitva vannak',
     from_preset: 'Az előbeállítás által megtalálva', more_fields: 'További mezők',
@@ -4113,14 +4358,14 @@ const HFC_EDITOR = {
     brine_pressure_min: 'Sóoldatnyomás-figyelmeztetés alább', brine_pressure_crit: 'A sóoldat nyomása az alábbi szint alatt kritikus', brine_pressure_max: 'Sóoldat-nyomásra vonatkozó figyelmeztetés fent',
     hc_pressure_min: 'Fűtési nyomásra vonatkozó figyelmeztetés alább', hc_pressure_crit: 'A fűtési nyomás az alábbi szint alatt kritikus', hc_pressure_max: 'Fűtési nyomásra vonatkozó figyelmeztetés fent',
     sec_hp: 'Hőszivattyú', sec_boiler: 'Kazán / másodlagos hőforrás', sec_storage: 'HMV tároló', sec_hc: 'Fűtőkör és épület', sec_power: 'Energiaforrások', sec_stats: 'Statisztikák',
-    mode: 'Működési mód (állapot-szöveg)', status: 'Állapot / alsóbb szintű állapot (szöveg)', compressor: 'Kompresszor üzemel (be/ki, vagy frekvencia / fordulatszám 0 felett)', defrost: 'Leolvasztás aktív (be/ki)', fan_speed: 'Ventillátor sebesség (rpm, vagy be/ki)', power: 'A hőszivattyú villamos teljesítménye (W vagy kW)',
+    mode: 'Működési mód (állapot-szöveg)', status: 'Állapot / alsóbb szintű állapot (szöveg)', compressor: 'Kompresszor üzemel (be/ki, vagy frekvencia / fordulatszám 0 felett)', defrost: 'Leolvasztás aktív (be/ki)', fan_speed: 'Ventilátor sebesség (rpm, vagy be/ki)', power: 'A hőszivattyú villamos teljesítménye (W vagy kW)',
     heat: 'Hőteljesítmény (kW vagy W)', system_pressure: 'A fűtési rendszer nyomása (bar), a hőszivattyú visszatérő ágán mérve', flow: 'Hőszivattyú előremenő hőmérséklete (°C)', return: 'Hőszivattyú visszatérő hőmérséklete (°C)', volume: 'A hőszivattyúkör térfogatárama (l/h vagy l/min, primer szivattyú)', primary_pump_state: 'Primer szivattyú megy (be/ki; alapértelmezett: az áramlási sebesség alapján)',
     boiler_state: 'Kazán üzemel (be/ki, vagy 0-nál nagyobb teljesítmény)', boiler_power: 'Kazán teljesítmény (W or kW)', boiler_flow: 'Kazán előremenő hőmérséklete(°C)',
     source_volume: 'A sóoldat vagy a kút-hurok térfogatárama (l/h vagy l/min; levegőre nem vonatkozik)', source_in: 'Forrásoldali belépő hőmérséklet (°C: levegő, sóoldat vagy kútvíz belépő hőmérséklete)', outdoor: 'Külső hőmérséklet (°C)',
     valve: 'Váltószelep a melegvíz irányába (be/ki, vagy például Tartály/Helyiség állapot)', bypass_valve: 'Soros puffer-megkerülő szelep (bekapcsolva = megkerülés; alapértelmezett: leolvasztás)',
     pv_boost: 'PV-többlet üzemmód (bekapcsolva, vagy 0-nál nagyobb teljesítmény)',
     sg_ready: 'SG-Ready / közüzemi korlátozási állapot (1–4 vagy szöveg)',
-    dhw_enabled: 'Melegvíz bekapcsolva (a „kikapcsolt” állapot felfüggeszti az előre beállított melegvíz-szabályozást)', dhw_once: 'Egyszeri melegvíz-felfűtés (be/ki)',
+    dhw_enabled: 'Melegvíz bekapcsolva (a „kikapcsolt” állapot felfüggeszti az előre beállított melegvíz-szabályozást)', dhw_once: 'Egyszeri melegvíz felfűtés (be/ki)',
     dhw_top: 'Használati melegvíz-tároló teteje (°C)', dhw_middle: 'Használati melegvíz-tároló közepe (°C)', dhw_bottom: 'Használati melegvíz-tároló alja (°C)', dhw_target: 'HMV célérték (°C)', dhw_mode: 'HMV-üzemmód (állapotfelirat)',
     circulation: 'Keringetőszivattyú működik (be/ki)', circulation_start: 'Megkezdődik a keringtetési ablak', circulation_end: 'Befejeződik a keringtetési ablak', circulation_schedule: 'Keringetési menetrend (következő változás)', dhw_loss_sensor: 'Használati melegvíz készenléti veszteségének mérése (°C)', buffer_top: 'Puffer teteje (°C)', buffer_middle: 'Puffer közepe (°C)', buffer_bottom: 'Puffer alja (°C)', buffer_mode: 'Puffer üzemmód (állapot-szöveg)',
     hc_flow: 'Kör-előremenő hőmérséklet (°C)', hc_return: 'Kör-visszatérő hőmérséklet (°C)', hc_setpoint: 'Kör áramlási cél hőfok(°C)',
@@ -4130,6 +4375,14 @@ const HFC_EDITOR = {
     env_energy: 'Környezeti energia összesen (kWh)', pv: 'PV-teljesítmény (W)', battery: 'Akku teljesítmény (W)', grid: 'Hálózati teljesítmény (W)',
     cop_heating_today: 'COP fűtés ma', cop_dhw_today: 'COP HMV ma', energy_today: 'Energia ma (kWh)',
     pv_share_today: 'PV arány ma (%)', starts_today: 'Kompresszor indulások ma',
+    storage_dhw_share: 'A meleg víz aránya a kombinált tárolóban (%)', primary_pump_name: 'Az elsődleges szivattyú neve',
+    hc_pump_name: '1. szivattyúkör megnevezése', hc2_pump_name: '2. szivattyúkör megnevezése', hc3_pump_name: '3. szivattyúkör megnevezése',
+    hc4_pump_name: '4. szivattyúkör megnevezése', hc5_pump_name: '5. szivattyúkör megnevezése', hc6_pump_name: '6. szivattyúkör megnevezése',
+    dhw_pump: 'Töltőszivattyú a melegvíz-előremenő ágon', dhw_pump_name: 'A töltőszivattyú megnevezése',
+    circulation_pump_name: 'A keringetőszivattyú megnevezése',
+    fan_speed_2: 'A második ventilátor sebessége (ford/perc, vagy be/ki; két ventilátorral ellátott egységek esetén)',
+    tray_heater: 'A kültéri egység kondenzvíz-tálca fűtése (be/ki, vagy 0-nál nagyobb teljesítmény)', tray_temp: 'Kondenzvíz-tálca hőmérséklete (°C)',
+    dhw_pump_state: 'Töltőszivattyú működik (be/ki; alapértelmezett: a tartály töltése közben)',
   },
 
   // Japanese
@@ -4141,7 +4394,7 @@ const HFC_EDITOR = {
     condenser: '凝縮器', condenser_water: 'ヒートポンプ内（貯湯タンクへの水配管）', condenser_tank: '複合タンク内（水配管なし）',
     hc_count: '暖房回路の数', hc2_type: '回路2の放熱器', hc3_type: '回路3の放熱器', hc4_type: '回路4の放熱器', hc5_type: '回路5の放熱器', hc6_type: '回路6の放熱器',
     unit_style: '室外機のイラスト', unit_auto: '自動（プリセットに従う）', unit_generic: '汎用（ファン）', unit_lambda: 'Lambda EU-L', unit_vaillant: 'Vaillant aroTHERM plus', unit_vaillant_pro: 'Vaillant aroTHERM pro', unit_panasonic: 'Panasonic Aquarea', unit_viessmann: 'Viessmann Vitocal', unit_bosch: 'Bosch Compress 5800i / 6800i AW', unit_bosch_cs8800i: 'Bosch Compress 8800i AW', unit_bosch_compact: 'Bosch Compress 3800i AW', unit_bosch_square: 'Bosch Compress 5000 AW', unit_bosch_tall: 'Bosch Compress 7001i AW', unit_bosch_tall_silent: 'Bosch Compress 7400i AW', unit_buderus: 'Buderus Logatherm WLW MB AR', unit_buderus_compact: 'Buderus Logatherm WLW166i', unit_buderus_tall: 'Buderus Logatherm WLW196i AR', unit_buderus_tall_indoor: 'Buderus Logatherm WLW196i IR', unit_buderus_tall_silent: 'Buderus Logatherm WLW196i AR S+', unit_nefit: 'Nefit EnviLine', unit_saunier: 'Saunier Duval GeniaAir', unit_samsung: 'Samsung EHS Mono', unit_wolf: 'Wolf CHA', unit_kronoterm: 'Kronoterm ADAPT', unit_alpha_innotec: 'Alpha Innotec Hybrox', unit_stiebel: 'Stiebel Eltron WPL-A',
-    unit_size: '室外機イラストのサイズ', size_pana_medium: 'ファン1基（3〜9 kW）', size_pana_large: 'ファン2基（T-CAP、12・16 kW）', size_compact_medium: 'ファン1基', size_compact_large: 'ファン2基', size_wide_medium: '4〜7 kW', size_wide_large: '10・12 kW', size_small: '3.5 / 5.5 kW（ファン1基、低床）', size_medium: '7.5 kW（ファン1基）', size_large: '10.5 / 12.5 kW（ファン2基）',
+    unit_size: '室外機イラストのサイズ', size_pana_medium: 'ファン1基（3〜9 kW）', size_pana_large: 'ファン2基（T-CAP、12・16 kW）', size_compact_medium: 'ファン1基', size_compact_large: 'ファン2基', size_vies_medium: 'ファン1基（4〜8 kW）', size_vies_large: 'ファン2基（10〜19 kW）', size_wide_medium: '4〜7 kW', size_wide_large: '10・12 kW', size_small: '3.5 / 5.5 kW（ファン1基、低床）', size_medium: '7.5 kW（ファン1基）', size_large: '10.5 / 12.5 kW（ファン2基）',
     timeline: '運転モードのタイムライン', timeline_hours: 'タイムラインの長さ（時間）', timeline_details: 'タイムライン下に運転の詳細を表示', timeline_marks: 'バッジ（Boost など）を追加のレーンとして表示',
     layout: 'レイアウト', layout_default: '標準', layout_compact: 'コンパクト（狭い列）', layout_wide: 'ワイド（配管図の横にタイル）', layout_wall: '壁掛け表示（大型、操作部はフェードアウト）',
     animations: 'アニメーション', animations_auto: '自動（視差効果を減らす設定に従う）', animations_always: '常に表示', animations_off: 'オフ',
@@ -4247,6 +4500,8 @@ const HFC_EDITOR = {
 
 // Heating circuits the card can draw; circuit 1 uses the plain hc_ keys, circuits 2 to 6 hc2_ to hc6_.
 const HFC_MAX_HC = 6;
+// The house lists at most six rows: one per heating circuit and one per further room (#392).
+const HFC_MAX_HOUSE_ROWS = 6;
 // Entities that make a preset match useful; the best match is the preset that finds most of them live (#143).
 const HFC_CORE_KEYS = ['mode', 'compressor', 'power', 'flow', 'return', 'dhw_top'];
 const hfcHcCount = (config) => Math.min(Math.max(Math.round(+config?.hc_count) || 1, 1), HFC_MAX_HC);
@@ -4380,6 +4635,9 @@ const HFC_PHYSICAL_UNITS = new Set(['temperature', 'power', 'energy', 'pressure'
 const HFC_BINARY_KEYS = Object.values(HFC_ENTITY_GROUPS).flat().filter((key) => HFC_KINDS[hfcKindOf(key)]?.onoff);
 // Climate and water heater entities keep their temperatures in attributes: the reading in `current_temperature`, the target in
 // `temperature`. Keys ending in _target or _setpoint read the target, so one thermostat can serve as dhw_top and dhw_target.
+// Temperature units: the spellings a sensor may use, and the way to and from °C, the scale the card calculates in.
+const hfcTempUnit = (unit) => String(unit || '').trim().toLowerCase().replace(/º/g, '°').replace('℃', '°c').replace('℉', '°f');
+const hfcToC = (v, unit) => (unit === '°f' ? (v - 32) * 5 / 9 : unit === 'k' ? v - 273.15 : v);
 const hfcTempAttr = (id, key) => (['climate', 'water_heater'].includes(String(id || '').split('.')[0])
   ? (/_(target|setpoint)$/.test(key || '') ? 'temperature' : 'current_temperature') : null);
 
@@ -4433,11 +4691,15 @@ const hfcValveSide = (v) => HFC_VALVE_SIDES[String(v ?? '').trim().toLowerCase()
 // Options that place or size labels of the schematic, listed in the diagnostic report (#395): scripts/report-fixture.mjs turns a
 // report into a test case.
 // Optional names under the pumps (a model, a terminal such as MA1); without one the pump stays unnamed.
+// Switch points of a hybrid installation (#493): outdoor temperatures below which the boiler helps or the heat pump stops, a
+// number in °C or the entity of the controller's setting.
+const HFC_SWITCH_POINTS = ['bivalence_heating', 'bivalence_dhw', 'alternative_point'];
 const HFC_PUMP_NAMES = ['primary_pump_name', 'hc_pump_name', 'hc2_pump_name', 'hc3_pump_name', 'hc4_pump_name', 'hc5_pump_name', 'hc6_pump_name',
   'dhw_pump_name', 'circulation_pump_name'];
 const HFC_DRAWING_KEYS = ['title', 'hc_type', 'hc2_type', 'hc3_type', 'hc4_type', 'hc5_type', 'hc6_type', 'hc_name', 'hc2_name', 'hc3_name', 'hc4_name',
   'hc5_name', 'hc6_name', 'unit_style', 'unit_size', 'source_spread', 'spread_unit', 'narrow_values', 'buffer_values', 'timeline', 'dhw_pump', ...HFC_PUMP_NAMES,
-  ...Array.from({ length: HFC_MAX_HC }, (_, n) => n ? `hc${n + 1}_pump_position` : 'hc_pump_position')];
+  ...Array.from({ length: HFC_MAX_HC }, (_, n) => n ? `hc${n + 1}_pump_position` : 'hc_pump_position'),
+  'hydraulic_separator', 'boiler_parallel', ...HFC_SWITCH_POINTS];
 // Value maps of a preset or the configuration, listed in the diagnostic report.
 const HFC_MAP_KEYS = ['valve_map', 'mode_map', 'dhw_mode_map', 'buffer_mode_map', 'hc_mode_map', 'program_map', 'sg_ready_map', 'heater_map'];
 // How the tap water is heated: a coil in the tank, a fresh-water station on the storage, or a tank in the combined storage.
@@ -4572,12 +4834,17 @@ const HFC_LOSS = { hours: 48, minWindow: 3, settle: 0.5, drawOff: 1.5, rise: 1.0
 const HFC_RUNS = { seriesGap: 60, dataGap: 2, dhwTail: 5 };
 // Least gap between two labels in schematic units, or they read as one text (#395; the same as LABEL_GAP of the drawing tests).
 const HFC_LABEL_GAP = 2;
+// Fitting a label to its width budget (_fitText): `near` is a type size that still reads as the same, `small` the smallest one before
+// words are lost, `line` the line height of a label in several lines.
+const HFC_FIT = { near: 0.9, small: 0.78, line: 1.12 };
 // Tiles counted from the recorder history (#407): the periods it keeps (about ten days by default), and the seconds after a defrost
 // in which a counter step still belongs to it (the counter can be published a moment after the defrost flag).
 const HFC_HISTORY_COUNT = { periods: ['today', 'yesterday', 'week'], grace: 60 };
 // Runs from fast signals (`run_signal`, #365): a unit of a cascade runs above `unitW` or its `power_threshold`; a dip below the threshold shorter than
 // `dip` minutes does not end a run, and a stretch above it shorter than `min` minutes is no run (a short spike without the compressor).
 const HFC_RUN_SIGNAL = { values: ['auto', 'units', 'power'], unitW: 50, dip: 2, min: 1 };
+// The comparison of heating runs looks back this many days when the timeline window holds fewer than two earlier runs (#616).
+const HFC_RUN_COMPARE = { days: 7 };
 
 /* ------------------------------------------------------------------ */
 /* Card                                                                */
@@ -4768,6 +5035,11 @@ class HeatpumpFlowCard extends HTMLElement {
       ...customLanguages.map((value) => ({ value, label: value }))];
     const keep = (name) => { const m = /^hc([2-6])_/.exec(name); return !m || +m[1] <= hcCount; };
     const groups = Object.entries(HFC_ENTITY_GROUPS).filter(([sec]) => keep(sec.replace('sec_', '') + '_'));
+    const roomsField = { name: 'rooms', selector: { object: { multiple: true, label_field: 'name', fields: {
+      name: { label: L.rooms_name, selector: { text: {} } },
+      temperature: { label: L.rooms_temperature, selector: { entity: { domain: 'sensor' } } },
+      humidity: { label: L.rooms_humidity, selector: { entity: { domain: 'sensor' } } },
+    } } } };
     const hcTypeSel = (name) => ({ name, selector: { select: { mode: 'dropdown', options: HFC_EMITTERS.map((value) => ({ value, label: L[`hc_${value}`] })) } } });
     // A YAML list (sum of several entities) keeps a picker for several entities. On/off keys offer the domains of their kind. With
     // opts.fits (the editor, #194) a measuring key offers the entities whose unit, device class or domain fits its kind, plus what
@@ -4839,6 +5111,12 @@ class HeatpumpFlowCard extends HTMLElement {
         // Core fields first, the further fields of a group in "More fields" (#193): open as soon as the configuration sets one of
         // them. Source fields of an air heat pump are left out unless the configuration sets them (so they can be cleared).
         ...groups.map(([sec, keys]) => {
+          // Further rooms (#392) stand below the room temperature of circuit 1; they are written to the top level of the configuration.
+          const withRooms = (list) => {
+            if (sec !== 'sec_hc' || hcCount >= HFC_MAX_HOUSE_ROWS) return list;
+            const at = list.findIndex((f) => f.name === 'room');
+            return [...list.slice(0, at < 0 ? list.length : at + 1), roomsField, ...list.slice(at < 0 ? list.length : at + 1)];
+          };
           const ownSet = (k) => { const v = config?.entities?.[k]; return v !== undefined && v !== null && v !== 'none' && v !== ''; };
           const air = (opts.sourceType || config?.source_type || 'air') === 'air';
           const shown = keys.filter((k) => !(air && HFC_SOURCE_KEYS.includes(k) && !ownSet(k)));
@@ -4846,7 +5124,7 @@ class HeatpumpFlowCard extends HTMLElement {
           const more = shown.filter((k) => !core.includes(k));
           return {
             type: 'expandable', name: 'entities', title: L[sec],
-            schema: core.length && more.length ? [...core.map(entitySchema), {
+            schema: core.length && more.length ? [...withRooms(core.map(entitySchema)), {
               type: 'expandable', name: `${sec}_more`, flatten: true, title: L.more_fields, expanded: more.some(ownSet), schema: more.flatMap((key) => {
                 const schema = [entitySchema(key)];
                 const match = /^(hc(?:[2-6])?)_volume_after$/.exec(key);
@@ -4855,7 +5133,7 @@ class HeatpumpFlowCard extends HTMLElement {
                 ] } } });
                 return schema;
               }),
-            }] : shown.map(entitySchema),
+            }] : withRooms(shown.map(entitySchema)),
           };
         }),
         {
@@ -4891,6 +5169,14 @@ class HeatpumpFlowCard extends HTMLElement {
               ...(combined ? [{ name: 'condenser', selector: { select: { mode: 'dropdown', options: HFC_CONDENSERS.map((v) => ({ value: v, label: L[`condenser_${v}`] })) } } }]
                 : [{ name: 'buffer', selector: { boolean: {} } }, { name: 'series_buffer', selector: { boolean: {} } }]),
               ...(config && config.series_buffer && !combined ? [{ name: 'series_bypass', selector: { boolean: {} } }] : []),
+              // The hydraulic separator is the other kind of hydraulic separation (#493): offered where no buffer is chosen.
+              ...(combined || (config && (config.buffer || config.series_buffer)) ? [] : [{ name: 'hydraulic_separator', selector: { boolean: {} } }]),
+              // A parallel boiler and the switch points need a boiler; a switch point given as an entity (YAML) keeps its value.
+              ...(config && ['boiler_state', 'boiler_power', 'boiler_flow'].some((k) => config.entities?.[k]) ? [
+                { name: 'boiler_parallel', selector: { boolean: {} } },
+                ...HFC_SWITCH_POINTS.filter((name) => typeof config[name] !== 'string')
+                  .map((name) => ({ name, selector: { number: { ...(opts.fahrenheit ? { min: -22, max: 86 } : { min: -30, max: 30 }), step: 1, mode: 'box', unit_of_measurement: opts.fahrenheit ? '°F' : '°C' } } })),
+              ] : []),
               ...['hc_name', 'hc2_name', 'hc3_name', 'hc4_name', 'hc5_name', 'hc6_name'].filter(keep).map((name) => ({ name, selector: { text: {} } })),
               { name: 'unit_style', selector: { select: { mode: 'dropdown', options: HFC_UNIT_STYLES.map((v) => ({ value: v, label: L[`unit_${v}`] })) } } },
               ...(config && (config.unit_style === 'vaillant' || ((!config.unit_style || config.unit_style === 'auto') && config.preset === 'vaillant'))
@@ -4898,6 +5184,10 @@ class HeatpumpFlowCard extends HTMLElement {
               // Panasonic: one or two fans; left empty, the HeishaMon preset takes the size from the model (#176).
               ...(config && (config.unit_style === 'panasonic' || ((!config.unit_style || config.unit_style === 'auto') && config.preset === 'heishamon'))
                 ? [{ name: 'unit_size', selector: { select: { mode: 'dropdown', options: ['medium', 'large'].map((v) => ({ value: v, label: L[`size_pana_${v}`] })) } } }] : []),
+              // Vitocal 250-A: one fan (types 251.A04 to A08), or two in the tall casing (251.A10 to A19), after the Viessmann data sheet 6195458.
+              // ViCare and Open3E do not report the type, so the size is set by hand.
+              ...(config && (config.unit_style === 'viessmann' || ((!config.unit_style || config.unit_style === 'auto') && ['vicare', 'open3e'].includes(config.preset)))
+                ? [{ name: 'unit_size', selector: { select: { mode: 'dropdown', options: ['medium', 'large'].map((v) => ({ value: v, label: L[`size_vies_${v}`] })) } } }] : []),
               ...(config && ['bosch_compact', 'buderus_compact', 'bosch', 'buderus'].includes(config.unit_style)
                 ? [{ name: 'unit_size', selector: { select: { mode: 'dropdown', options: ['medium', 'large'].map((v) => ({ value: v, label: L[`size_${config.unit_style.endsWith('_compact') ? 'compact' : 'wide'}_${v}`] || L[`size_pana_${v}`] })) } } }] : []),
               { name: 'primary_pump', selector: { boolean: {} } },
@@ -4918,10 +5208,10 @@ class HeatpumpFlowCard extends HTMLElement {
         },
       ],
       // Keys of circuits 2 to 6 reuse the labels of circuit 1 (hc2_flow → hc_flow, hc2_room → room).
-      computeLabel: (s) => {
-        return L[s.name] || L[String(s.name).replace(/^hc[2-6]_/, 'hc_')] || L[String(s.name).replace(/^hc[2-6]_/, '')]
-          || hfcBuiltin(HFC_I18N, langIn(HFC_I18N)).det[s.name] || s.name;
-      },
+      // A switch point is entered in the unit of the installation (#625), its label names that unit.
+      computeLabel: (s) => (HFC_SWITCH_POINTS.includes(s.name) && opts.fahrenheit && L[s.name] ? L[s.name].replace('°C', '°F') : null)
+        || L[s.name] || L[String(s.name).replace(/^hc[2-6]_/, 'hc_')] || L[String(s.name).replace(/^hc[2-6]_/, '')]
+        || hfcBuiltin(HFC_I18N, langIn(HFC_I18N)).det[s.name] || s.name,
       L,
     };
   }
@@ -5050,6 +5340,16 @@ class HeatpumpFlowCard extends HTMLElement {
     if (config.series_bypass !== undefined && config.series_bypass !== null && typeof config.series_bypass !== 'boolean') {
       throw new Error('series_bypass must be true or false');
     }
+    if (config.rooms !== undefined && config.rooms !== null) {
+      const text = (v) => v === undefined || v === null || typeof v === 'string';
+      const ok = Array.isArray(config.rooms) && config.rooms.every((r) => (typeof r === 'string' && r)
+        || (r && typeof r === 'object' && !Array.isArray(r) && ['name', 'temperature', 'humidity'].every((k) => text(r[k]))));
+      if (!ok) throw new Error('rooms must be a list of entity ids or of entries with name, temperature and humidity');
+      const circuits = hfcHcCount(config); const free = HFC_MAX_HOUSE_ROWS - circuits;
+      if (config.rooms.length > free) {
+        throw new Error(`rooms: at most ${free} further rooms with ${circuits} heating circuit${circuits > 1 ? 's' : ''} (${HFC_MAX_HOUSE_ROWS} rows in the house)`);
+      }
+    }
     if (config.storage !== undefined && config.storage !== null && !HFC_STORAGES.includes(config.storage)) {
       throw new Error(`storage must be one of: ${HFC_STORAGES.join(', ')}`);
     }
@@ -5079,6 +5379,18 @@ class HeatpumpFlowCard extends HTMLElement {
     }
     if (config.dhw_pump !== undefined && config.dhw_pump !== null && typeof config.dhw_pump !== 'boolean') {
       throw new Error('dhw_pump must be true or false');
+    }
+    for (const key of ['hydraulic_separator', 'boiler_parallel']) {
+      if (config[key] !== undefined && config[key] !== null && typeof config[key] !== 'boolean') throw new Error(`${key} must be true or false`);
+    }
+    if (config.hydraulic_separator && (config.storage === 'combined' || config.buffer || config.series_buffer)) {
+      throw new Error('hydraulic_separator cannot be used with a buffer, a series buffer or a combined storage');
+    }
+    for (const key of HFC_SWITCH_POINTS) {
+      const v = config[key];
+      if (v !== undefined && v !== null && !(typeof v === 'number' && Number.isFinite(v)) && !(typeof v === 'string' && /^[a-z_]+\.\S+$/.test(v))) {
+        throw new Error(`${key} must be a temperature in °C or an entity id`);
+      }
     }
     for (const key of HFC_PUMP_NAMES) {
       if (config[key] !== undefined && config[key] !== null && typeof config[key] !== 'string') throw new Error(`${key} must be a text`);
@@ -5906,25 +6218,24 @@ class HeatpumpFlowCard extends HTMLElement {
   _st(key) { const id = this._e[key]; return id && this._hass ? this._hass.states[id] : undefined; }
   _has(key) { return !!this._st(key); }
   _s(key) { return this._st(key)?.state; }
+  // The number of a key. Temperatures come in °C whatever unit the entity reports, so every calculation, threshold and colour reads
+  // one scale; _t and _tf write them in the unit of the installation.
   _n(key) {
     if (this._sums?.[key] && hfcMeanKey(key)) return this._mean(key);
     const attr = hfcTempAttr(this._e[key], key);
     const v = parseFloat(attr ? this._st(key)?.attributes?.[attr] : this._s(key));
-    return Number.isFinite(v) ? v : NaN;
+    return !Number.isFinite(v) ? NaN : hfcKindOf(key) === 'temperature' ? hfcToC(v, this._tempUnit(this._e[key])) : v;
   }
-  // Mean of a list of room sensors (#23): the members that report a number, each converted to the unit of the first member,
-  // so the key keeps that member's unit. Unknown only when no member reports a number.
+  // The unit a temperature entity reports. A climate entity's current_temperature has no unit of its own: it is in the unit of the
+  // Home Assistant installation, which also stands in for a sensor without one.
+  _tempUnit(id) { return hfcTempUnit(this._hass?.states[id]?.attributes?.unit_of_measurement) || hfcTempUnit(this._hass?.config?.unit_system?.temperature) || '°c'; }
+  // Mean of a list of room sensors (#23): the members that report a number, temperatures in °C. Unknown only when no member reports one.
   _mean(key) {
-    // A climate entity's current_temperature has no unit of its own: it is in the unit of the Home Assistant installation.
-    const unitOf = (id) => String(this._hass?.states[id]?.attributes?.unit_of_measurement
-      || (hfcTempAttr(id, key) ? this._hass?.config?.unit_system?.temperature : '') || '').trim().toLowerCase().replace(/º/g, '°').replace('℃', '°c').replace('℉', '°f');
-    const toC = (v, u) => (u === '°f' ? (v - 32) * 5 / 9 : u === 'k' ? v - 273.15 : v);
-    const fromC = (v, u) => (u === '°f' ? v * 9 / 5 + 32 : u === 'k' ? v + 273.15 : v);
-    const humidity = key.endsWith('_humidity'); const base = unitOf(this._e[key]);
+    const humidity = key.endsWith('_humidity');
     const values = this._sums[key].map((id) => {
       const st = this._hass?.states[id]; const attr = hfcTempAttr(id, key);
       const v = parseFloat(attr ? st?.attributes?.[attr] : st?.state);
-      return !Number.isFinite(v) || humidity ? v : fromC(toC(v, unitOf(id)), base);
+      return !Number.isFinite(v) || humidity ? v : hfcToC(v, this._tempUnit(id));
     }).filter(Number.isFinite);
     return values.length ? values.reduce((a, b) => a + b, 0) / values.length : NaN;
   }
@@ -5932,18 +6243,9 @@ class HeatpumpFlowCard extends HTMLElement {
   // with one of two units of a cascade missing, heat and power would not belong to the same machines (#23, #173).
   _sumComplete(key) { return !this._sums?.[key] || this._sums[key].every((id) => Number.isFinite(hfcPowerW(this._hass?.states[id]))); }
   _unit(key) { return String(this._st(key)?.attributes?.unit_of_measurement || '').toLowerCase(); }
-  // Absolute temperature normalized to Celsius. Most of the drawing uses the installation's native values, but physical
-  // calculations (dew point and its margin) need one common scale; a temperature difference in °F is not a kelvin difference.
-  _tempC(key) {
-    const value = this._n(key);
-    if (!Number.isFinite(value)) return NaN;
-    const unit = this._unit(key).trim().replace(/º/g, '°').replace('℃', '°c').replace('℉', '°f');
-    if (unit === '°f') return (value - 32) * 5 / 9;
-    if (unit === 'k') return value - 273.15;
-    return value;
-  }
   // Unit-aware readings: power in W, heat in kW, flow rates in l/h. A list of entities gives the sum of the members that report a number.
   _w(key) { return this._sumPower(key, 1); }
+  _kwh(key) { return this._n(key) * ({ wh: 0.001, mwh: 1000 }[this._unit(key).trim()] || 1); }
   _kw(key) { return this._sumPower(key, 1000); }
   _sumPower(key, divisor) {
     const read = (st) => hfcPowerW(st, divisor) / divisor;
@@ -5973,6 +6275,91 @@ class HeatpumpFlowCard extends HTMLElement {
       <text class="unit-val" id="t-ub-power" x="132" y="597" data-fit="150"></text>
       <text class="unit-val strong" id="t-ub-cop" x="132" y="618" data-fit="150"></text>
     </g>`;
+  }
+
+  // Boiler in parallel and hydraulic separator (#493). The parallel boiler takes the room below the heat pump block: only with an
+  // air source (a ground or groundwater loop runs there) and without a unit at the buffer (#173, same room); otherwise the
+  // boiler stays in series. The separator stands between the generators and the valve and replaces a buffer; with a boiler that
+  // stays in series it is not drawn, because both take the same stretch of the flow. A separator with boiler entities draws the
+  // boiler in parallel: through a separator the boiler cannot sit in series.
+  _hybridParts(buffer, condenser) {
+    const c = this._config;
+    const boiler = ['boiler_state', 'boiler_power', 'boiler_flow'].some((k) => this._has(k));
+    const room = this._sourceType === 'air' && !this._bufferUnitNo(buffer && !condenser && c.storage !== 'combined');
+    const boilerParallel = boiler && room && !condenser && (!!c.boiler_parallel || !!c.hydraulic_separator);
+    const separator = !!c.hydraulic_separator && !buffer && !c.series_buffer && !condenser && (!boiler || boilerParallel);
+    return { ...(boilerParallel ? { boilerParallel: true } : {}), ...(separator ? { separator: true } : {}) };
+  }
+  // A temperature of the configuration in °C: a number in the unit of the installation, as buffer_scale, or the state of an entity
+  // (a setting of the controller) in the unit it reports.
+  _cfgTemp(key) {
+    const v = this._config[key];
+    if (typeof v === 'number') return this._fahrenheit() ? hfcToC(v, '°f') : v;
+    return typeof v === 'string' ? hfcToC(parseFloat(this._hass?.states?.[v]?.state), this._tempUnit(v)) : NaN;
+  }
+  // Geometry of the generator column with a parallel boiler or a separator (#493): x of the boiler's tee on the flow, of the
+  // separator's left wall and of the primary pump. A drawn primary pump takes the heat pump's own stretch of flow, so the tee
+  // and the separator move right; the separator's right wall stays left of the valve column's return at x 380.
+  _hybridGeo() {
+    const pump = this._primaryPump();
+    // With a pump: pump 288-320, the heat pump's check valve 321-329, the tee clear of it at x 335, the separator a little narrower.
+    const tee = pump ? 335 : 318; const sep = pump ? 344 : 330; const sepW = pump ? 34 : 36;
+    return { pump, tee, sep, sepW, sepR: sep + sepW, pumpX: 308, cvX: pump ? 326 : 300 };
+  }
+
+  // Pipes, check valves and the separator of a hybrid installation (#493). Parallel boiler: the heat pump's own stretch of flow
+  // ends at the tee, where the boiler's flow rises from its block below the heat pump; the boiler's return branches off the
+  // heat pump's return at x 302 and runs down to the block. A check valve on each generator's flow before the tee, drawn inside
+  // the pipe: its triangle points the only way the water may pass. With a separator both generators feed its left side and the
+  // consumers draw from its right side.
+  _hybridSvg(pipePair, G) {
+    const P = this._parts; const i = this._i;
+    const out = [];
+    if (P.separator || P.boilerParallel) out.push(pipePair('vl-hp', `M290 250 H${P.boilerParallel ? G.tee : G.sep}`));
+    if (P.boilerParallel) {
+      out.push(pipePair('rl-com', `M${P.separator ? G.sep : 380} 380 H302`));
+      if (P.separator) out.push(pipePair('vl-com', `M${G.tee} 250 H${G.sep}`));
+      out.push(pipePair('boiler-rl', 'M302 380 V494 Q302 508 288 508 H280'));
+      out.push(pipePair('boiler-vl', `M280 534 H${G.tee - 14} Q${G.tee} 534 ${G.tee} 520 V288`));
+      out.push(pipePair('boiler-vl-top', `M${G.tee} 280 V250`));
+      out.push(`<g class="check-valve" id="cv-boiler" aria-hidden="true"><path class="cv-body" d="M${G.tee - 3.5} 288 L${G.tee + 3.5} 288 L${G.tee} 281 Z"/><path class="cv-seat" d="M${G.tee - 3.5} 280 H${G.tee + 3.5}"/></g>`);
+      out.push(`<g class="check-valve" id="cv-hp" aria-hidden="true"><path class="cv-body" d="M${G.cvX} 246.5 L${G.cvX} 253.5 L${G.cvX + 7} 250 Z"/><path class="cv-seat" d="M${G.cvX + 8} 246.5 V253.5"/></g>`);
+    }
+    if (P.separator) {
+      out.push(pipePair('rl-sec', `M380 380 H${G.sepR}`));
+      out.push(`<g class="separator" id="separator"><rect class="sep-box" x="${G.sep}" y="232" width="${G.sepW}" height="166" rx="${G.sepW / 2}" style="fill:url(#g-sep)"/>
+            <text class="sep-title" x="${G.sep + G.sepW / 2}" y="202" text-anchor="middle" data-fit="90">${this._esc(i.separator)}</text></g>`);
+    }
+    return out.join('');
+  }
+
+  // Flow, flow rate and return labels around the generator column with a parallel boiler or a separator (#493).
+  _hybridLabels(de, G, nf) {
+    const P = this._parts;
+    // Right of the heat pump box, above the primary pump or the separator; the separator title sits above it.
+    const vl = G.pump || P.separator ? 'x="294" y="226" text-anchor="start"' : 'x="338" y="236" text-anchor="middle"';
+    const vol = P.separator ? 'x="390" y="430" text-anchor="start"' : `x="${G.tee + 8}" y="304" text-anchor="start"`;
+    // Between the boiler riser and the circuit return there is no room for the larger type of a narrow card: the return label
+    // stands right of the circuit return.
+    const rl = 'x="390" y="406" text-anchor="start"';
+    return `<g class="tap" ${de('flow')}><text class="pipe-label${nf ? ' nf-big' : ''}${G.pump ? '' : ' no-pre'}" id="t-vl" ${vl}></text></g>
+          <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" ${vol}></text></g>
+          <g class="tap" ${de('return')}><text class="pipe-label${P.separator ? '' : ' no-pre'}" id="t-rl" ${rl}></text></g>`;
+  }
+
+  // The parallel boiler (#493): its own block below the heat pump, x 60–280, y 490–552. While it stands it shows its switch
+  // points (bivalence), one line each, else that it is off.
+  _boilerParallelSvg(de) {
+    const e = this._e; const i = this._i;
+    return `<g class="tap boiler parallel" id="boiler" ${de(e.boiler_state ? 'boiler_state' : (e.boiler_power ? 'boiler_power' : 'boiler_flow'))}>
+            <rect class="boiler-box" x="60" y="490" width="220" height="62" rx="12"/>
+            <path class="boiler-flame" transform="translate(-280 289)" d="M372 244 C360 237 365 226 373 222 C371 229 384 232 378 242 C377 244 375 245 372 244Z"/>
+            <text class="boiler-title" x="180" y="514" text-anchor="middle" data-fit="150">${this._esc(i.boiler)}</text>
+            <text class="boiler-value" id="t-boiler-power" x="150" y="538" text-anchor="middle" data-fit="90"></text>
+            <text class="small boiler-flow" id="t-boiler-flow" x="232" y="538" text-anchor="middle" data-fit="80"></text>
+            <text class="boiler-value boiler-biv" id="t-boiler-biv" x="192" y="537" text-anchor="middle" data-fit="174"></text>
+            <text class="boiler-value boiler-biv" id="t-boiler-biv2" x="192" y="545" text-anchor="middle" data-fit="174"></text>
+          </g>`;
   }
 
   _units() {
@@ -6013,7 +6400,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const v = this._n(key); const u = this._unit(key).replace(/\s/g, '');
     if (!Number.isFinite(v)) return NaN;
     if (u === 'pa') return v / 100000;
-    if (u === 'hpa') return v / 1000;
+    if (u === 'hpa' || u === 'mbar') return v / 1000;
     if (u === 'kpa') return v / 100;
     if (u === 'mpa') return v * 10;
     if (u === 'psi') return v * 0.0689476;
@@ -6163,7 +6550,16 @@ class HeatpumpFlowCard extends HTMLElement {
     const loc = this._hass?.locale?.language || this._lang;
     return Number.isFinite(v) ? v.toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
   }
-  _t(v) { return Number.isFinite(v) ? `${this._fmt(v)} °C` : '– °C'; }
+  // A temperature given in °C, written in the unit of the Home Assistant installation: °F there, °C everywhere else. _tf gives the
+  // number alone (d: decimals, or null for one only where it has one).
+  _fahrenheit() { return hfcTempUnit(this._hass?.config?.unit_system?.temperature) === '°f'; }
+  _degree() { return this._fahrenheit() ? '°F' : '°C'; }
+  _tf(v, d = 1) {
+    const shown = Math.round((this._fahrenheit() ? v * 9 / 5 + 32 : v) * 1e4) / 1e4;
+    return this._fmt(shown, d ?? (Number.isInteger(shown) ? 0 : 1));
+  }
+  _t(v) { return `${this._tf(v)} ${this._degree()}`; }
+  _degrees(v) { return Number.isFinite(v) ? this._t(v) : '–'; }
   _circulationKey() { return ['circulation', 'circulation_schedule', 'circulation_start', 'circulation_end'].find((key) => this._has(key)); }
   // One explicit daily window, or the next change of a Home Assistant schedule. Plain time states and local date-time states keep
   // their wall-clock value; timestamped values are formatted in the Home Assistant time zone.
@@ -6202,7 +6598,8 @@ class HeatpumpFlowCard extends HTMLElement {
     return `color-mix(in oklch, ${hfcVar(hot)} ${Math.round(f * 100)}%, ${hfcVar(cold)})`;
   }
   // Tank scale in four steps (cold, cool, warm, hot), each step mixed in oklch. `scale` is the [low, high] range of
-  // `buffer_scale` or `dhw_scale` (#545), 20 to 58 by default; it is read in the tank sensors' own unit, like the default.
+  // `buffer_scale` or `dhw_scale` (#545) in °C, 20 to 58 by default.
+  _tankScale(key) { const own = this._config[key]; return own ? own.map((v) => (this._fahrenheit() ? hfcToC(v, '°f') : v)) : HFC_TANK_SCALE; }
   _tankColor(t, scale = HFC_TANK_SCALE) {
     if (!Number.isFinite(t)) return 'var(--disabled-text-color, #9e9e9e)';
     const stops = ['tank-cold', 'tank-cool', 'tank-warm', 'tank-hot'];
@@ -6270,10 +6667,12 @@ class HeatpumpFlowCard extends HTMLElement {
     const part = Number.isFinite(shift) && shift !== 0 ? `${shift < 0 ? '−' : '+'} ${f(Math.abs(shift))} ${u}` : '';
     let texts = [''];
     if (Number.isFinite(set) && part) {
-      const head = `${i.target} ${f(set)} °C`; const curve = `${i.curve_offset} ${f(set - shift)} °C ${part}`;
+      // The shift is a difference in its own unit: 1.8 °F are 1 K.
+      const curve0 = set - (hfcTempUnit(unit) === '°f' ? shift / 1.8 : shift);
+      const head = `${i.target} ${this._tf(set, null)} ${this._degree()}`; const curve = `${i.curve_offset} ${this._tf(curve0, null)} ${this._degree()} ${part}`;
       texts = [`${head} (${curve} ${i.curve_shift})`, `${head} (${curve})`, head];
-    } else if (Number.isFinite(set)) texts = [`${i.target} ${f(set)} °C`];
-    else if (part) texts = [`${i.curve_shift} ${part}`];
+    } else if (Number.isFinite(set)) texts = [`${i.target} ${this._tf(set, null)} ${this._degree()}`];
+    else if (part) texts = [`${i.curve_shift} ${part}`, part];
     const key = `${texts[0]}|${getComputedStyle(el).fontSize}`;
     if (el._k === key) return;
     if (el.dataset.lines === '2') { el._k = this._hcTargetLines(el, texts) ? key : ''; return; }
@@ -6299,6 +6698,12 @@ class HeatpumpFlowCard extends HTMLElement {
     const NS = 'http://www.w3.org/2000/svg';
     el.textContent = '';
     const top = document.createElementNS(NS, 'tspan'); top.textContent = head; el.append(top);
+    // A shift without a target leaves its word out where that would take the room of the circuit title.
+    if (cut < 0 && texts[1]) {
+      let w = 0; try { w = top.getComputedTextLength(); } catch (err) { w = 0; }
+      if (!(w > 0)) return false;
+      if (w > 800 - (parseFloat(el.getAttribute('x')) || 648)) top.textContent = texts[1];
+    }
     const sub = document.createElementNS(NS, 'tspan'); sub.setAttribute('class', 'curve-part'); sub.setAttribute('x', el.getAttribute('x')); sub.setAttribute('dy', '17');
     el.append(sub);
     for (const p of parts) {
@@ -6321,7 +6726,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (this._has('outdoor')) parts.push(`${i.outdoor} ${this._t(this._n('outdoor'))}`);
     if (this._sourceType === 'air') parts.push(...srcParts);
     circuits.forEach(({ n, flow, set }) => {
-      const values = [Number.isFinite(flow) ? this._t(flow) : '', Number.isFinite(set) ? `${i.target} ${this._fmt(set)}` : ''].filter(Boolean);
+      const values = [Number.isFinite(flow) ? this._t(flow) : '', Number.isFinite(set) ? `${i.target} ${this._tf(set)}` : ''].filter(Boolean);
       if (!values.length) return;
       const name = this._config[n === 1 ? 'hc_name' : `hc${n}_name`] || (this._hcCount > 1 ? `${i.heating_circuit} ${n}` : i.heating_circuit);
       parts.push({ name, values: values.join(', ') });
@@ -6334,7 +6739,7 @@ class HeatpumpFlowCard extends HTMLElement {
         if (Number.isFinite(w)) parts.push(`${labels[key]} ${P.power === 'energy' ? '≈' : ''}${this._fmt(w, 0)} W`);
       });
     }
-    const humidity = P.house && this._hcCount === 1 ? this._roomHumidity(1) : NaN;
+    const humidity = P.house && !this._houseRows() ? this._roomHumidity(1) : NaN;
     if (Number.isFinite(humidity)) parts.push(`${i.humidity} ${this._fmt(humidity, 0)} %`);
     // A circuit entry may break between its name and its values, so a long hc_name does not run past a phone-sized card (Codex
     // review of #559); the values stay together, as every other entry does.
@@ -6345,6 +6750,14 @@ class HeatpumpFlowCard extends HTMLElement {
 
   // Room keys of circuit n: circuit 1 uses the room and target of the house, circuits 2 to 6 their own.
   _roomKey(n, key = 'room') { return n === 1 ? key : `hc${n}_${key}`; }
+  // Further rooms of the house (#392): information only, one row each below the rows of the circuits. A plain entity id is a
+  // temperature named after its entity; an entry without a sensor yet (just added in the editor) is left out.
+  _rooms() {
+    const list = Array.isArray(this._config?.rooms) ? this._config.rooms : [];
+    return list.map((r) => (typeof r === 'string' ? { temperature: r } : r || {})).filter((r) => r.temperature || r.humidity)
+      .slice(0, Math.max(HFC_MAX_HOUSE_ROWS - this._hcCount, 0))
+      .map((r, x) => ({ ...r, name: r.name || this._hass?.states?.[r.temperature || r.humidity]?.attributes?.friendly_name || `${this._i.room} ${x + 1}` }));
+  }
 
   // Dew point per circuit: an explicit sensor wins. Otherwise calculate it from room temperature and relative humidity with the
   // Magnus approximation (valid for normal indoor conditions). Missing or implausible values deliberately produce no warning.
@@ -6353,9 +6766,9 @@ class HeatpumpFlowCard extends HTMLElement {
     return Number.isFinite(value) && value > 0 && value <= 100 ? value : NaN;
   }
   _dewPoint(n) {
-    const explicit = this._tempC(this._roomKey(n, 'dew_point'));
+    const explicit = this._n(this._roomKey(n, 'dew_point'));
     if (Number.isFinite(explicit)) return explicit;
-    const temperature = this._tempC(this._roomKey(n)); const humidity = this._roomHumidity(n);
+    const temperature = this._n(this._roomKey(n)); const humidity = this._roomHumidity(n);
     if (!Number.isFinite(temperature) || !Number.isFinite(humidity)) return NaN;
     const a = 17.62; const b = 243.12;
     const gamma = Math.log(humidity / 100) + (a * temperature) / (b + temperature);
@@ -6383,37 +6796,114 @@ class HeatpumpFlowCard extends HTMLElement {
   }
   _txt(id, text) { const el = this._$(id); if (el && el.textContent !== text) el.textContent = text; }
   // Labels whose length depends on the language, a configured name or a value carry a width budget in schematic units
-  // (data-fit). After each update a label that is wider first leaves out its prefix (a value without "Brine out") and is then
-  // shortened with "…". Measured after layout, so the theme font and the larger type of a narrow schematic count.
+  // (data-fit). After each update a label that is wider takes the first of these steps that makes it fit (_fitText). Measured
+  // after layout, so the theme font and the larger type of a narrow schematic count.
   _fitLabels() {
     const svg = this._rendered && this._$('svg'); if (!svg) return;
-    for (const el of svg.querySelectorAll('text[data-fit]')) this._fitText(el, parseFloat(el.dataset.fit));
+    for (const el of svg.querySelectorAll('text[data-fit]')) {
+      // The name column of the room overview is as wide as its clip, which depends on the layout (data-fit="clip").
+      const clip = el.dataset.fit === 'clip' && /^polygon\([^,]+, ([\d.]+)px /.exec(getComputedStyle(el).clipPath);
+      const max = clip ? Number(clip[1]) : parseFloat(el.dataset.fit);
+      if (max > 0) this._fitText(el, max);
+    }
   }
+  // 1. slightly smaller type; 2. its other place with more room (data-wide: "x anchor width"); 3. several lines (data-wrap: up, down or
+  // middle, the side they grow to from the label's place), also in slightly smaller type; 4. smaller type down to HFC_FIT.small;
+  // 5. without its prefix (a value without "Brine out"); 6. shortened with "…". In no language may the card's own words come to 5 and 6
+  // (test/topology.html, checkFits, names the two exceptions); these are for names a user wrote. A prefix marked data-fit-pre="optional" goes first.
   _fitText(el, max) {
-    const pre = el.querySelector('.pre, .fit-pre');
+    const fit = el._fit;
+    // What a former fit set would be measured as the label's own.
+    if (fit?.size) el.style.fontSize = '';
     // Size, weight and family: a theme that changes only the font family is measured again.
     const cs = getComputedStyle(el);
     const font = `${cs.fontSize} ${cs.fontWeight} ${cs.fontFamily}`;
-    const text = el.textContent;
-    // A plain label that still shows its last fitted text keeps it; an update that wrote the full text again is fitted again. A label
+    const text = el.textContent; const same = !!fit && text === fit.shown;
+    // A label that still shows its last fitted text keeps it; an update that wrote the full text again is fitted again. A label
     // with a prefix is rebuilt by _txtPre and measured each time.
-    if (!pre && el._fit && el._fit.font === font && el._fit.max === max && text === el._fit.shown) return;
-    const full = el._fit && text === el._fit.shown ? el._fit.full : text;
+    if (same && fit.font === font && fit.max === max && !el.querySelector('.pre, .fit-pre')) { if (fit.size) el.style.fontSize = fit.size; return; }
+    this._unfitText(el);
+    const full = el.textContent;
+    const pre = el.querySelector('.pre, .fit-pre');
     const width = () => { try { return el.getComputedTextLength(); } catch (err) { return 0; } };
-    if (pre) pre.classList.remove('fit-off'); else if (text !== full) el.textContent = full;
     let w = width();
-    if (!(w > 0)) { el._fit = null; return; }
-    if (w > max && pre) { pre.classList.add('fit-off'); w = width(); }
-    if (w > max && !el.children.length) {
-      let lo = 0; let hi = full.length;
-      while (lo < hi) {
-        const mid = Math.ceil((lo + hi) / 2);
-        el.textContent = `${full.slice(0, mid).trimEnd()}…`;
-        if (width() <= max) lo = mid; else hi = mid - 1;
+    if (!(w > 0)) return;
+    const next = { font, max };
+    const own = parseFloat(cs.fontSize);
+    const smaller = (scale) => { if (scale < 1) { next.size = `${(own * scale).toFixed(2)}px`; el.style.fontSize = next.size; } };
+    const optional = pre && el.dataset.fitPre === 'optional';
+    if (w > max && optional) { pre.classList.add('fit-off'); w = width(); }
+    if (w > max) {
+      // A little air below the exact ratio: glyph widths do not scale quite linearly with hinted fonts.
+      const scale = (room) => Math.min(1, (room / w) * 0.995);
+      const wide = el.dataset.wide?.split(/\s+/); const room = wide ? parseFloat(wide[2]) : 0;
+      const move = () => {
+        next.home = { x: el.getAttribute('x'), anchor: el.getAttribute('text-anchor') || 'start' };
+        el.setAttribute('x', wide[0]); el.setAttribute('text-anchor', wide[1]);
+      };
+      let lines;
+      if (scale(max) >= HFC_FIT.near) smaller(scale(max));
+      else if (scale(room) >= HFC_FIT.near) { move(); smaller(scale(room)); }
+      else if ((lines = this._fitLines(el, max))) this._putLines(el, lines, next, smaller);
+      else if (wide && (lines = this._fitLines(el, room))) { move(); this._putLines(el, lines, next, smaller); }
+      else if (scale(max) >= HFC_FIT.small) smaller(scale(max));
+      else if (scale(room) >= HFC_FIT.small) { move(); smaller(scale(room)); }
+      else {
+        if (pre && !optional) { pre.classList.add('fit-off'); w = width(); }
+        if (w > max) smaller(Math.max(scale(max), HFC_FIT.small));
+        if (width() > max && !el.children.length) {
+          // The value at the end of a label (data-keep: " · Target 50 °C") stays, the words before it are shortened.
+          const keep = el.dataset.keep && full.endsWith(el.dataset.keep) ? el.dataset.keep : ''; const head = full.slice(0, full.length - keep.length);
+          const cut = (n) => { el.textContent = `${head.slice(0, n).trimEnd()}…${keep}`; };
+          let lo = 0; let hi = head.length;
+          while (lo < hi) {
+            const mid = Math.ceil((lo + hi) / 2);
+            cut(mid);
+            if (width() <= max) lo = mid; else hi = mid - 1;
+          }
+          cut(Math.max(lo, 1));
+        }
       }
-      el.textContent = `${full.slice(0, Math.max(lo, 1)).trimEnd()}…`;
     }
-    el._fit = { font, max, full, shown: el.textContent };
+    el._fit = { ...next, full, shown: el.textContent };
+  }
+  // Takes a fit back: the full text in one line, in its own type size and place.
+  _unfitText(el) {
+    const fit = el._fit; if (!fit) return;
+    if (el.textContent === fit.shown) { if (fit.nodes) el.replaceChildren(...fit.nodes); else if (fit.shown !== fit.full) el.textContent = fit.full; }
+    if (fit.size) el.style.fontSize = '';
+    if (fit.home) { el.setAttribute('x', fit.home.x); el.setAttribute('text-anchor', fit.home.anchor); }
+    el.querySelector('.pre, .fit-pre')?.classList.remove('fit-off');
+    el._fit = null;
+  }
+  // The visible text of a label in lines of at most `max`, broken between words: { rows, ratio } with the type size the longest line
+  // needs, or null when a line would need less than HFC_FIT.small. A number stays with its unit and "Circuit 2" in one piece.
+  _fitLines(el, max) {
+    if (!el.dataset.wrap) return null;
+    const shown = [...el.childNodes].filter((n) => !(n instanceof Element) || getComputedStyle(n).display !== 'none').map((n) => n.textContent).join('').trim();
+    const words = shown.split(/ (?!\d+$)(?<!\d (?=\D))/);
+    if (words.length < 2) return null;
+    const widthOf = (text) => { const at = shown.indexOf(text); try { return el.getSubStringLength(at, text.length); } catch (err) { return Infinity; } };
+    // The longest word sets the type size; at that size the words fill the lines one after another.
+    const ratio = Math.min(1, (max / Math.max(...words.map(widthOf))) * 0.99);
+    if (ratio < HFC_FIT.small) return null;
+    const rows = [];
+    for (const word of words) {
+      const joined = rows.length ? `${rows[rows.length - 1]} ${word}` : word;
+      if (rows.length && widthOf(joined) * ratio <= max) rows[rows.length - 1] = joined; else rows.push(word);
+    }
+    return rows.length > 1 && rows.length <= (parseInt(el.dataset.rows, 10) || 2) ? { rows, ratio, height: parseFloat(getComputedStyle(el).fontSize) * ratio * HFC_FIT.line } : null;
+  }
+  // Draws the lines; the label's own content is kept for the next fit.
+  _putLines(el, { rows, ratio, height }, next, smaller) {
+    next.nodes = [...el.childNodes];
+    smaller(ratio);
+    const first = { up: -(rows.length - 1), down: 0, middle: -(rows.length - 1) / 2 }[el.dataset.wrap] * height;
+    el.replaceChildren(...rows.map((row, n) => {
+      const span = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+      span.setAttribute('x', el.getAttribute('x')); span.setAttribute('dy', (n ? height : first).toFixed(1)); span.textContent = row;
+      return span;
+    }));
   }
   // Layout step (#395, stage 3): instead of a fixed coordinate a label can name places to go (data-alt) and the parts it must keep
   // clear of (data-avoid: ids of labels or pipes in the drawing). After the widths are fitted the card measures it at its own place
@@ -6553,11 +7043,11 @@ class HeatpumpFlowCard extends HTMLElement {
       // A label inside a tank or the heat pump belongs to it; on its edge it does not fit.
       && bodies.every((o) => !hit(b, o, 1) || (b.l >= o.l && b.r <= o.r && b.t >= o.t && b.b <= o.b));
     list.sort((a, b) => a.dataset.rank - b.dataset.rank).forEach((el) => {
+      // A label with a width budget stands in full or not at all.
+      this._unfitText(el);
       const home = el._roomHome || (el._roomHome = { x: el.getAttribute('x'), anchor: el.getAttribute('text-anchor') || 'start' });
       const places = [home, ...(el.dataset.places || '').split(';').map((s) => s.trim().split(/\s+/)).filter((p) => p[0]).map(([x, anchor]) => ({ x, anchor: anchor || home.anchor }))];
       el.classList.add('room');
-      // A label with a width budget stands in full or not at all.
-      if (el._fit && el.textContent === el._fit.shown) { el.textContent = el._fit.full; el._fit = null; }
       let wide = 0; try { wide = el.dataset.fit ? el.getComputedTextLength() - parseFloat(el.dataset.fit) : 0; } catch (err) { /* not laid out */ }
       const at = wide > 0 ? -1 : places.findIndex((p) => {
         if (places.length > 1) { el.setAttribute('x', p.x); el.setAttribute('text-anchor', p.anchor); }
@@ -6603,7 +7093,8 @@ class HeatpumpFlowCard extends HTMLElement {
     const condenser = stored.condenser === 'tank' && !['boiler_state', 'boiler_power', 'boiler_flow'].some((k) => this._has(k));
     const dhw = combined || station || ['dhw_top', 'dhw_middle', 'dhw_bottom', 'dhw_mode'].some((k) => this._has(k));
     // The house is drawn with a room value of any circuit; the circulation loop ends in it.
-    const house = Array.from({ length: this._hcCount }, (_, n) => ['room', 'room_target', 'room_humidity'].some((key) => this._has(this._roomKey(n + 1, key)))).some(Boolean);
+    const rooms = this._rooms();
+    const house = rooms.length > 0 || Array.from({ length: this._hcCount }, (_, n) => ['room', 'room_target', 'room_humidity'].some((key) => this._has(this._roomKey(n + 1, key)))).some(Boolean);
     const parts = {
       combined,
       configuredBuffer,
@@ -6622,6 +7113,8 @@ class HeatpumpFlowCard extends HTMLElement {
       // it shows as its flow), or on the heat pump's flow and return in a direct system.
       hc: this._has('hc_flow') || this._has('hc_mode') || this._has('hc_pump') || buffer || this._has('flow') || this._has('return'),
       house,
+      // Further rooms below the circuits (#392): their names, only with the option.
+      ...(rooms.length ? { rooms: rooms.map((r) => r.name).join('|') } : {}),
       circ: ['circulation', 'circulation_start', 'circulation_end', 'circulation_schedule'].some((key) => this._has(key)),
       // A charging pump on the hot-water flow: switched on in the configuration, or by its own state entity.
       dhwPump: dhw && !station && (!!this._config.dhw_pump || this._has('dhw_pump_state')),
@@ -6640,6 +7133,8 @@ class HeatpumpFlowCard extends HTMLElement {
       boiler: ['boiler_state', 'boiler_power', 'boiler_flow'].some((k) => this._has(k)),
       // A unit of a cascade that feeds the parallel buffer directly (#173): its number, only with the variant.
       ...(this._bufferUnitNo(buffer && !combined && !condenser) ? { unitBuf: this._bufferUnitNo(true) } : {}),
+      // Boiler in parallel and hydraulic separator (#493), fixed slots of the generator column, only with the variant.
+      ...this._hybridParts(buffer, condenser),
       heaters: ['heater', ...HFC_TANK_HEATERS].map((k) => (this._has(k) ? 1 : 0)).join(''),
       middle: [this._has('dhw_middle') ? 1 : 0, this._has('buffer_middle') ? 1 : 0].join(''),
       // The gradient of a combined storage has one stop per sensor present: a sensor that appears later rebuilds it.
@@ -6721,6 +7216,11 @@ class HeatpumpFlowCard extends HTMLElement {
     const U = this._sourceType === 'air' ? this._unitArt() : null;
     // A unit at the buffer (#173) stands under the heat pump and needs 90 units more below the buffer.
     const H = Math.max(560 + (showHc ? this._circuitOffset(this._hcCount) + (this._mixedCircuit(this._hcCount) ? (this._pumpAfterMixer(this._hcCount) ? 48 : 24) : 0) : 0), P.unitBuf ? 650 : 0);
+    // Boiler in series on the flow pipe, or in parallel with its own block below the heat pump (#493); the geometry of the
+    // parallel boiler and the separator comes from _hybridGeo.
+    const inlineBoiler = P.boiler && !P.boilerParallel;
+    const HG = P.boilerParallel || P.separator ? this._hybridGeo() : null;
+    const pumpX = inlineBoiler ? 316 : HG ? HG.pumpX : 340;
     const equalBuffer = this._config.buffer_values === 'equal';
     // A combined storage is one tank: with equal buffer values its hot-water zone shows its readings in the same size too (#393).
     const equalDhw = equalBuffer && P.combined ? ' buffer-value' : '';
@@ -6767,6 +7267,7 @@ class HeatpumpFlowCard extends HTMLElement {
             <linearGradient id="g-dhw" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" id="g-dhw-top"/>${this._has('dhw_middle') ? '<stop offset="50%" id="g-dhw-middle"/>' : ''}<stop offset="100%" id="g-dhw-bottom"/></linearGradient>
             <linearGradient id="g-buf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" id="g-buf-top"/>${this._has('buffer_middle') ? '<stop offset="50%" id="g-buf-middle"/>' : ''}<stop offset="100%" id="g-buf-bottom"/></linearGradient>
             ${P.combined ? `<linearGradient id="g-cs" x1="0" y1="0" x2="0" y2="1">${this._combinedSensors().map(([k, y]) => `<stop offset="${(((y - 40) / 480) * 100).toFixed(1)}%" id="g-cs-${k}"/>`).join('') || `<stop offset="0%" stop-color="${this._tankColor(NaN)}"/>`}</linearGradient>` : ''}
+            ${P.separator ? '<linearGradient id="g-sep" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" id="g-sep-top"/><stop offset="100%" id="g-sep-bottom"/></linearGradient>' : ''}
             <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
           </defs>
 
@@ -6783,8 +7284,9 @@ class HeatpumpFlowCard extends HTMLElement {
           ${/* The unit at the buffer (#173) under the heat pump: its return leaves the buffer bottom at x 560, its flow enters at
             x 600, both below every other pipe of the generator column. */ ''}
           ${P.unitBuf ? `${pipePair('ub-rl', 'M560 520 V552 Q560 572 540 572 H290')}${pipePair('ub-vl', 'M290 602 H580 Q600 602 600 582 V520')}` : ''}
-          ${pipePair('rl', 'M380 380 H290')}
-          ${pipePair('vl', P.dhw && !P.station ? 'M290 250 H402' : 'M290 250 H400 Q420 250 420 270 V338 Q420 360 442 360 H520')}
+          ${pipePair('rl', P.boilerParallel ? 'M302 380 H290' : P.separator ? `M${HG.sep} 380 H290` : 'M380 380 H290')}
+          ${HG ? this._hybridSvg(pipePair, HG) : ''}
+          ${pipePair('vl', `M${P.separator ? HG.sepR : P.boilerParallel ? HG.tee : 290} 250 ${P.dhw && !P.station ? 'H402' : 'H400 Q420 250 420 270 V338 Q420 360 442 360 H520'}`)}
           ${pipePair('vl-dhw', 'M420 232 V102 Q420 80 442 80 H520', P.dhw && !P.station)}
           ${P.dhwPump ? `<g class="tap" ${de(e.dhw_pump_state ? 'dhw_pump_state' : 'dhw_top')}><circle class="pump" cx="420" cy="160" r="16"/>
             <g class="impeller" id="impeller-dhw" style="transform-origin:420px 160px"><path d="M420 148 L426 160 L414 160Z M420 172 L414 160 L426 160Z" class="imp"/></g>
@@ -6807,11 +7309,11 @@ class HeatpumpFlowCard extends HTMLElement {
           ${this._sourceSvg()}
 
           ${this._primaryPump() ? `<g class="tap" ${de(e.volume ? 'volume' : 'mode')}>
-            <circle class="pump" cx="${P.boiler ? 316 : 340}" cy="250" r="16"/>
-            <g class="impeller" id="impeller-primary" style="transform-origin:${P.boiler ? 316 : 340}px 250px"><path d="M${P.boiler ? 316 : 340} 238 L${P.boiler ? 322 : 346} 250 L${P.boiler ? 310 : 334} 250Z M${P.boiler ? 316 : 340} 262 L${P.boiler ? 310 : 334} 250 L${P.boiler ? 322 : 346} 250Z" class="imp"/></g>
-            ${this._pumpName('primary_pump_name', 300, P.boiler ? 342 : 300, 'start', 110)}
+            <circle class="pump" cx="${pumpX}" cy="250" r="16"/>
+            <g class="impeller" id="impeller-primary" style="transform-origin:${pumpX}px 250px"><path d="M${pumpX} 238 L${pumpX + 6} 250 L${pumpX - 6} 250Z M${pumpX} 262 L${pumpX - 6} 250 L${pumpX + 6} 250Z" class="imp"/></g>
+            ${HG ? this._pumpName('primary_pump_name', 294, 300, 'start', 36) : this._pumpName('primary_pump_name', 300, inlineBoiler ? 342 : 300, 'start', 110)}
           </g>` : ''}
-          ${P.condenser ? '' : `${P.boiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"></text></g>`}
+          ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${P.boiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"></text></g>`}
           <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" x="${P.boiler ? 336 : (this._primaryPump() ? 340 : 346)}" y="${P.boiler ? 324 : this._primaryPump() ? 284 : 275}" text-anchor="middle"></text></g>
           <g class="tap" ${de('return')}><text class="pipe-label" id="t-rl" x="335" y="406" text-anchor="middle"></text></g>`}
           ${this._gaugeSvg()}
@@ -6829,11 +7331,12 @@ class HeatpumpFlowCard extends HTMLElement {
             <text class="unit-val strong" id="t-hp-cop" x="170" y="412" text-anchor="middle"></text>
             ${nf ? '<text class="unit-val" id="t-hp-heat" x="170" y="374" text-anchor="middle"></text>' : ''}
           </g>
-          ${this._sourceType === 'air' ? `<g class="tap" ${de(e.source_in ? 'source_in' : 'source_volume')}><text class="small${nf ? ' nf-moved' : ''}" id="t-src-in" x="170" y="450" text-anchor="middle" data-fit="330"></text></g>${this._has('outdoor') ? `<g class="tap" ${de('outdoor')}><text class="small" id="t-outdoor-hp" x="170" y="472" text-anchor="middle"></text></g>` : ''}` : ''}
+          ${this._sourceType === 'air' ? `<g class="tap" ${de(e.source_in ? 'source_in' : 'source_volume')}><text class="small${nf ? ' nf-moved' : ''}" id="t-src-in" x="170" y="450" text-anchor="middle" data-fit="${P.boilerParallel ? 226 : 330}"></text></g>${this._has('outdoor') ? `<g class="tap" ${de('outdoor')}><text class="small" id="t-outdoor-hp" x="170" y="472" text-anchor="middle"${P.boilerParallel ? ' data-fit="226" data-fit-pre="optional"' : ''}></text></g>` : ''}` : ''}
           ${P.unitBuf ? this._bufferUnitSvg() : ''}
           ${this._heaterSvg('heater', 'inline')}
           ${this._traySvg()}
-          ${P.boiler ? `<g class="tap boiler" id="boiler" ${de(e.boiler_state ? 'boiler_state' : (e.boiler_power ? 'boiler_power' : 'boiler_flow'))}>
+          ${P.boilerParallel ? this._boilerParallelSvg(de) : ''}
+          ${inlineBoiler ? `<g class="tap boiler" id="boiler" ${de(e.boiler_state ? 'boiler_state' : (e.boiler_power ? 'boiler_power' : 'boiler_flow'))}>
             <text class="boiler-title" x="372" y="207" text-anchor="middle">${this._esc(i.boiler)}</text>
             <rect class="boiler-box" x="348" y="216" width="48" height="68" rx="8"/>
             <path class="boiler-water" d="M348 250 H396"/>
@@ -6844,7 +7347,7 @@ class HeatpumpFlowCard extends HTMLElement {
           </g>` : ''}
           ${/* With a boiler the flow label ends in front of the boiler box and grows to the left over the heat pump block; drawn
             after the block, so its halo keeps it readable instead of the block covering it (forum, 13 November). */ ''}
-          ${P.boiler ? `<g class="tap" ${de('flow')}><text class="pipe-label no-pre" id="t-vl" x="344" y="${(this._primaryPump() ? 226 : 236) + 2}" text-anchor="end"></text></g>` : ''}
+          ${inlineBoiler ? `<g class="tap" ${de('flow')}><text class="pipe-label no-pre" id="t-vl" x="344" y="${(this._primaryPump() ? 226 : 236) + 2}" text-anchor="end"></text></g>` : ''}
 
           ${P.station ? this._stationSvg() : ''}
           ${P.solar ? this._solarPipes() : ''}
@@ -6855,7 +7358,7 @@ class HeatpumpFlowCard extends HTMLElement {
               <text class="small" id="t-valve" x="432" y="198" data-prio="room" data-rank="6"${rlDhw + 22 < 210 ? ' data-avoid="p-rl-dhw" data-alt="412 end"' : ''}></text>
             </g>`}
             <g class="tap" ${de(['dhw_top', 'dhw_middle', 'dhw_bottom'].find((k) => e[k]) || 'dhw_top')}>
-              ${P.combined ? `<text class="tank-title" x="580" y="30" text-anchor="middle" data-fit="220">${this._esc(i.combined_tank)}</text>
+              ${P.combined ? `<text class="tank-title" x="580" y="30" text-anchor="middle" data-fit="270">${this._esc(i.combined_tank)}</text>
               <rect class="tank" id="cs-tank" x="520" y="40" width="120" height="480" rx="26" fill="url(#g-cs)"/>
               <path class="zone-line" d="M528 ${CZ.z} H632"/>
               <text class="small zone-title on-tank" x="580" y="62" text-anchor="middle">${this._esc(i.dhw)}</text>`
@@ -6866,7 +7369,7 @@ class HeatpumpFlowCard extends HTMLElement {
               ${P.dhwType === 'fresh_water' ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H654`)}${pipePair('fws-b', `M640 ${HFC_STATION_PORTS.return} H654`)}${this._stationArt(652, HFC_STATION_PORTS.flow - 10, 56, HFC_STATION_PORTS.return - HFC_STATION_PORTS.flow + 20)}` : ''}
               ${P.condenser ? '<path class="coil" id="coil-cond" d="M520 336 H546 L528 354 H546 L528 372 H546 L528 390 H546 L528 408 H546 L528 426 H546 L528 444 H546 L528 462 H546 L528 480 H520"/>' : ''}
               <text class="tank-temp${equalDhw}" id="t-dhw-top" x="580" y="${CZ.y(112)}" text-anchor="middle"></text>
-              <text class="small${P.combined ? ' on-tank' : ''}" id="t-dhw-mode" x="580" y="${CZ.y(262)}" text-anchor="middle" data-fit="164" data-prio="room" data-rank="3"></text>
+              <text class="small${P.combined ? ' on-tank' : ''}" id="t-dhw-mode" x="580" y="${CZ.y(262)}" text-anchor="middle" data-fit="164"${P.combined || (P.circ && this._config.circulation_pump_name) ? '' : ' data-wide="508 start 240"'} data-prio="room" data-rank="3"></text>
             </g>
             ${this._has('dhw_middle') ? `<g class="tap" ${de('dhw_middle')}><text class="tank-sub${equalDhw}" id="t-dhw-middle" x="580" y="${CZ.y(166)}" text-anchor="middle" data-prio="room" data-rank="4"${CZ.y(166) - 112 < 32 ? ' data-tight=""' : ''}${this._rodBeside('dhw_heater_middle')}></text></g>` : ''}
             <g class="tap" ${de('dhw_bottom')}><text class="tank-sub${equalDhw}" id="t-dhw-bottom" x="580" y="${CZ.y(222)}" text-anchor="middle" data-prio="room" data-rank="2"${this._rodBeside('dhw_heater_bottom')}></text></g>
@@ -6876,7 +7379,7 @@ class HeatpumpFlowCard extends HTMLElement {
           ${P.buffer ? `
             <g class="tap" ${de(P.combined ? (['buffer_top', 'buffer_middle', 'buffer_bottom', 'buffer_mode'].find((k) => e[k]) || 'buffer_top') : 'buffer_top')}>
               ${P.combined ? `<text class="small zone-title on-tank" x="580" y="${CZ.z + 24}" text-anchor="middle">${this._esc(i.heating_zone)}</text>`
-    : `<text class="tank-title" x="${P.station ? 512 : 580}" y="310" text-anchor="${P.station ? 'end' : 'middle'}" data-fit="${P.station ? 84 : 128}">${this._esc(i.buffer)}</text>
+    : `<text class="tank-title" x="${P.station ? 512 : 580}" y="310" text-anchor="${P.station ? 'end' : 'middle'}" data-fit="${P.station ? 84 : 128}" data-wrap="up"${P.station ? ' data-wide="628 start 132"' : ''}>${this._esc(i.buffer)}</text>
               <rect class="tank" x="520" y="320" width="120" height="200" rx="26" fill="url(#g-buf)"/>`}
               <text class="tank-temp${equalBuffer ? ' buffer-value' : ''}" id="t-buf-top" x="580" y="${bufferY.buffer_top ?? 392}" text-anchor="middle"></text>
               <text class="small" id="t-buf-mode" x="580" y="542" text-anchor="middle"></text>
@@ -7602,11 +8105,11 @@ class HeatpumpFlowCard extends HTMLElement {
     return { now: lowest(start, Infinity), prev: lowest(prev, start) };
   }
 
-  // "−2.4 °C · 14 Jan": the temperature in the sensor's own scale, as the drawing shows it, and the day in the Home Assistant time zone.
+  // "−2.4 °C · 14 Jan": the temperature (its statistics are in the unit of the sensor) as the drawing shows it, and the day in the Home Assistant time zone.
   _brineMinText(low) {
     let tz; try { tz = this._hass.config?.time_zone; new Intl.DateTimeFormat('en', { timeZone: tz }); } catch (err) { tz = undefined; }
     const day = new Intl.DateTimeFormat(this._lang, { day: 'numeric', month: 'short', timeZone: tz }).format(low.t);
-    return `${this._t(low.v)} · ${day}`;
+    return `${this._t(hfcToC(low.v, this._tempUnit(this._e.source_in)))} · ${day}`;
   }
 
   _tileText(key, period, src, spec) {
@@ -7673,7 +8176,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (hc) {
       const on = (L.circuits || []).find((c) => c.n === hc)?.on;
       // In °C, so a spread of sensors in °F is still a kelvin difference.
-      return [on ? f(this._tempC(this._hk(hc, 'flow')) - this._tempC(this._hk(hc, 'return')), 1, this._spreadUnit()) : '–', this._e[this._hk(hc, 'flow')]];
+      return [on ? f(this._n(this._hk(hc, 'flow')) - this._n(this._hk(hc, 'return')), 1, this._spreadUnit()) : '–', this._e[this._hk(hc, 'flow')]];
     }
     switch (key) {
       case 'cop_live': return [Number.isFinite(L.cop) ? `${L.heatEstimated ? '≈' : ''}${this._fmt(L.cop, 1)}` : '–', this._e.heat || this._e.power];
@@ -7810,7 +8313,7 @@ class HeatpumpFlowCard extends HTMLElement {
       case 'hc_mixer': return f(this._n(key), 0, '%');
       case 'hc_mixer_opening': return onOff(this._on(key) || parseFloat(this._s(key)) > 0);
       case 'room_humidity': return f(this._roomHumidity(hc), 0, '%');
-      case 'dew_point': return known || read(this._roomKey(hc)) ? f(this._dewPoint(hc), 1, '°C') : '–';
+      case 'dew_point': return known || read(this._roomKey(hc)) ? this._degrees(this._dewPoint(hc)) : '–';
       case 'hc_curve_offset': return known ? `${this._n(key) > 0 ? '+' : ''}${f(this._n(key), Number.isInteger(this._n(key)) ? 0 : 1, ['', '°c', 'k'].includes(this._unit(key)) ? 'K' : this._st(key).attributes.unit_of_measurement)}` : '–';
       case 'circulation_start': case 'circulation_end': return this._timeText(this._s(key)) || '–';
       case 'circulation_schedule': return known ? this._circulationProgram() || (this._on(key) ? i.run_on : i.run_off) : '–';
@@ -7820,7 +8323,7 @@ class HeatpumpFlowCard extends HTMLElement {
       default:
     }
     const kind = hfcKindOf(key);
-    if (kind === 'temperature') return read(key) ? f(this._n(key), 1, '°C') : '–';
+    if (kind === 'temperature') return read(key) ? this._degrees(this._n(key)) : '–';
     // Heater rods: the measured power where the entity reports one, else on/off with the stage.
     if (kind === 'onoff_power') {
       if (watts) return power(this._w(key));
@@ -7987,7 +8490,10 @@ class HeatpumpFlowCard extends HTMLElement {
     let unit = spec?.unit ?? st.attributes.unit_of_measurement ?? '';
     // Energy counters in Wh (e.g. Lambda) read better in kWh.
     if (!spec?.unit && unit === 'Wh' && Math.abs(v) >= 1000) { v /= 1000; unit = 'kWh'; }
-    const d = spec?.decimals ?? (Number.isInteger(v) || Math.abs(v) >= 100 ? 0 : 1);
+    // Less than one MWh would show as 0.0 (today's energy of a counter in MWh).
+    if (!spec?.unit && unit === 'MWh' && Math.abs(v) < 1) { v *= 1000; unit = 'kWh'; }
+    // One decimal of a MPa is a whole bar.
+    const d = spec?.decimals ?? (Number.isInteger(v) || Math.abs(v) >= 100 ? 0 : unit === 'MPa' ? 2 : 1);
     return `${this._fmt(v, d)} ${unit}`.trim();
   }
 
@@ -8146,13 +8652,13 @@ class HeatpumpFlowCard extends HTMLElement {
     if (this._noBypass()) {
       return `${pp('byp-vl', 'M520 360 H600')}${pp('sb-vl', 'M600 360 H640')}${pp('sb-b', 'M640 495 H582')}${pp('byp-rl', 'M582 495 H520')}
       <rect class="tank" id="sb-tank" x="450" y="452" width="116" height="86" rx="20"/>
-      <text class="small series-title" x="508" y="499" text-anchor="middle" data-fit="98">${this._esc(i.series_tank)}</text>`;
+      <text class="small series-title" x="508" y="499" text-anchor="middle" data-fit="98" data-wrap="middle" data-rows="3">${this._esc(i.series_tank)}</text>`;
     }
     // The branches leave the flow line under its end, so the round cap of the idle branch does not cover the flowing pipe.
     return `${pp('sb-a', 'M600 360 V477')}${pp('sb-vl', 'M600 360 H640')}${pp('byp-vl', 'M520 360 H600')}${pp('sb-b', 'M640 495 H618')}${pp('byp-rl', 'M582 495 H520')}
       <g class="tap" ${de(e.bypass_valve ? 'bypass_valve' : 'defrost')}>
         <rect class="tank" id="sb-tank" x="450" y="452" width="116" height="86" rx="20"/>
-        <text class="small series-title" x="508" y="499" text-anchor="middle" data-fit="98">${this._esc(i.series_tank)}</text>
+        <text class="small series-title" x="508" y="499" text-anchor="middle" data-fit="98" data-wrap="middle" data-rows="3">${this._esc(i.series_tank)}</text>
         <circle class="valve" cx="600" cy="495" r="18"/>
         <path class="valve-arrow" id="sb-arrow" d="M614 495 H586 M593 488 L586 495 L593 502"/>
         <text class="small" id="t-bypass" x="600" y="534" text-anchor="middle"></text>
@@ -8161,10 +8667,11 @@ class HeatpumpFlowCard extends HTMLElement {
 
   // One circuit keeps the established large room display. With several circuits, the house becomes a compact overview: one
   // independently tappable row per circuit, with its configured name, actual/target temperatures and comfort dot (#140).
+  // Further rooms (#392) add a row each below the circuits, with name, temperature and humidity only.
   _houseSvg() {
     const i = this._i; const e = this._e;
     const de = (key) => (e[key] ? `data-entity="${this._esc(e[key])}"` : '');
-    if (this._hcCount === 1) {
+    if (!this._houseRows()) {
       const entityKey = ['room', 'room_target', 'room_humidity'].find((key) => e[key]);
       return `<g class="tap" ${de(entityKey)}>
         <path class="house" d="M720 130 L830 50 L940 130 V240 H720 Z"/>
@@ -8175,22 +8682,32 @@ class HeatpumpFlowCard extends HTMLElement {
       </g>`;
     }
     // narrow_focus with up to three circuits: each row takes two lines on a narrow schematic, the name above a larger value.
-    const twoLines = this._narrowFocus() && this._hcCount <= 3 ? ' nf-two' : '';
+    const rooms = this._rooms();
+    const twoLines = this._narrowFocus() && this._hcCount + rooms.length <= 3 ? ' nf-two' : '';
     const rows = Array.from({ length: this._hcCount }, (_, x) => {
       const n = x + 1; const s = n === 1 ? '' : String(n); const key = this._roomKey(n);
       const target = this._roomKey(n, 'room_target'); const humidity = this._roomKey(n, 'room_humidity');
       const entityKey = [key, target, humidity].find((candidate) => e[candidate]);
-      const name = this._config[n === 1 ? 'hc_name' : `hc${n}_name`] || `${i.heating_circuit} ${n}`;
+      // A circuit without a name keeps its number where the words do not fit, so the rows can be told apart.
+      const own = this._config[n === 1 ? 'hc_name' : `hc${n}_name`]; const name = own || (this._hcCount > 1 ? `${i.heating_circuit} ${n}` : i.heating_circuit);
       const y = 118 + x * 21.5;
       return `<g class="tap house-row${twoLines}" id="house-row${s}" ${de(entityKey)} data-name="${this._esc(name)}">
         <circle class="house-comfort unknown" id="house-comfort${s}" cx="734" cy="${y - 4}" r="5"/>
-        <text class="house-row-name" x="746" y="${y}">${this._esc(name)}</text>
+        <text class="house-row-name" x="746" y="${y}" data-fit="clip"${own || this._hcCount < 2 ? '' : ` data-keep=" ${n}"`}>${this._esc(name)}</text>
         <text class="house-row-value" id="t-house-room${s}" x="950" y="${y}" text-anchor="end"></text>
+      </g>`;
+    }).join('');
+    // A further room has no target and no comfort dot; its name starts where the names of the circuits start.
+    const further = rooms.map((room, x) => {
+      const pos = this._hcCount + x + 1; const y = 118 + (pos - 1) * 21.5;
+      return `<g class="tap house-row house-xrow${twoLines}${twoLines && pos > 1 ? ` nf-r${pos}` : ''}" id="house-xrow${x + 1}" data-entity="${this._esc(room.temperature || room.humidity)}" data-name="${this._esc(room.name)}">
+        <text class="house-row-name" x="746" y="${y}">${this._esc(room.name)}</text>
+        <text class="house-row-value" id="t-house-xroom${x + 1}" x="950" y="${y}" text-anchor="end"></text>
       </g>`;
     }).join('');
     return `<path class="house" d="M720 110 L842.5 25 L965 110 V262 H720 Z"/>
       <text class="tank-title" x="842.5" y="91" text-anchor="middle">${this._esc(i.house)}</text>
-      ${rows}
+      ${rows}${further}
       ${this._sourceType === 'air' ? '' : `<g class="tap" ${de('outdoor')}><text class="small" id="t-outdoor" x="842.5" y="252" text-anchor="middle"></text></g>`}`;
   }
 
@@ -8396,8 +8913,8 @@ class HeatpumpFlowCard extends HTMLElement {
     const own = this._config[key];
     return own ? `<text class="pump-name" x="${x}" y="${y}" text-anchor="${anchor}" data-fit="${fit}"${layout}>${this._esc(own)}</text>` : '';
   }
-  // The house lists one row per circuit; it reaches down to y 262 instead of 240.
-  _houseRows() { return this._hcCount > 1; }
+  // The house lists one row per circuit and per further room; it reaches down to y 262 instead of 240.
+  _houseRows() { return this._hcCount > 1 || this._rooms().length > 0; }
   _circuitPump(n) { return this._pumpAfterMixer(n) || !(n === 1 && this._hcCount === 1 && this._primaryPump() && !this._parts.buffer && (!this._e.hc_pump || this._sharedPump())); }
 
   // Drawing of the outdoor unit inside the heat pump block (air source only; brine and water keep the loop symbol).
@@ -8409,8 +8926,9 @@ class HeatpumpFlowCard extends HTMLElement {
       : (HFC_UNIT_STYLES.includes(found) && found !== 'auto' ? found : (this._preset?.unit_style || 'generic'));
     if (style === 'vaillant') return `vaillant-${this._config.unit_size || 'medium'}`;
     // The Bosch/Buderus casings with two sizes: the compact one has two grilles, the wide ones are squarer for 10 and 12 kW.
-    // unit_size wins; the size the preset reads from the installation only goes with the drawing it found.
-    if (['bosch_compact', 'buderus_compact', 'bosch', 'buderus'].includes(style)) {
+    // The Vitocal 250-A: one fan, or the tall casing with two fans. unit_size wins; the size the preset reads from the
+    // installation only goes with the drawing it found.
+    if (['bosch_compact', 'buderus_compact', 'bosch', 'buderus', 'viessmann'].includes(style)) {
       return (this._config.unit_size || (style === found ? this._presetDefaults().unit_size : undefined)) === 'large' ? `${style}-large` : style;
     }
     // Panasonic: one fan, or two for the large units; without unit_size the preset may tell the size from the model (#176).
@@ -8443,6 +8961,7 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   // { below, fans: [[cx, cy, r, class]], above, snows: [[cx, cy, r]] } in card coordinates. Parts are drawn relative to the block (50, 190).
+  // Every drawing stays between y 36 and 156 of the block: the title above it is drawn first and would be covered (#612), the status follows below.
   _unitArt() {
     const key = this._unitKey();
     const T = (s) => (s ? `<g transform="translate(50 190)">${s}</g>` : '');
@@ -8475,7 +8994,7 @@ class HeatpumpFlowCard extends HTMLElement {
     }
     if (key.startsWith('vaillant')) {
       // Sizes from the data sheets (width 1100 mm): 765 mm (3.5 / 5.5 kW), 965 mm (7.5 kW), about 1480 mm with two fans (10.5 / 12.5 kW).
-      const size = { 'vaillant-small': [60, 68, 120, 82, 1], 'vaillant-large': [77, 34, 86, 116, 2] }[key] || [60, 45, 120, 105, 1];
+      const size = { 'vaillant-small': [60, 68, 120, 82, 1], 'vaillant-large': [77, 36, 86, 114, 2] }[key] || [60, 45, 120, 105, 1];
       const [x, y, w, h, n] = size;
       const pw = Math.round(w * 0.6);
       const grilles = n === 1
@@ -8494,8 +9013,8 @@ class HeatpumpFlowCard extends HTMLElement {
       if (key === 'panasonic-large') {
         // T-CAP and the larger units (bi-bloc 1340 x 900 mm, monobloc 1410 mm high): a tall pale casing with two fans one above
         // the other on the left and the service panel on the right (#176).
-        const x = 66; const y = 32; const w = 112; const h = 118;
-        const grilles = [[107, y + 32, 25], [107, y + 86, 25]];
+        const x = 66; const y = 36; const w = 112; const h = 114;
+        const grilles = [[107, y + 31, 24], [107, y + 83, 24]];
         return {
           below: T(`<rect class="pana-foot" x="${x + 10}" y="${y + h}" width="15" height="6" rx="1.5"/><rect class="pana-foot" x="${x + w - 25}" y="${y + h}" width="15" height="6" rx="1.5"/><rect class="pana-body" x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/><path class="pana-top" d="M${x + 3} ${y + 5} H${x + w - 3}"/>${grilles.map(([cx, cy, r]) => ring(cx, cy, r)).join('')}`),
           fans: grilles.map(([cx, cy, r]) => [...abs(cx, cy), +(r * 0.82).toFixed(1), 'pana-fan']),
@@ -8515,15 +9034,30 @@ class HeatpumpFlowCard extends HTMLElement {
         snows: [[...abs(cx, cy), 18]],
       };
     }
-    if (key === 'viessmann') {
-      // Vitocal 250-A: tall graphite body with a softly rounded, full-height horizontal-louvre front.
-      const x = 78; const y = 28; const w = 84; const h = 124; const cx = 120; const cy = 88; const r = 32;
-      const slats = Array.from({ length: 17 }, (_, n) => `<path class="vies-slat" d="M${x + 9} ${y + 12 + n * 6} H${x + w - 9}"/>`).join('');
+    if (key.startsWith('viessmann')) {
+      // Vitocal 250-A / 252-A outdoor unit on its design floor console, after the product photos: an anthracite casing whose front is
+      // a black panel of fine vertical ribs, the fan faintly behind it on the left, a faint vertical seam right of the fan module and
+      // a plain grey console below. Sizes from the data sheet (width 1144 mm): 841 mm high with one fan (medium, about 1.36 : 1),
+      // 1382 mm high with two fans one above the other on the left (large, about 0.83 : 1), where a horizontal seam splits the front.
+      // The console adds about a quarter of the height of the large unit. A small dark plate with a grey bar, top centre on the ribs,
+      // stands for the maker's badge (no logo).
+      const large = key === 'viessmann-large';
+      const [x, y, w, h, ph] = large ? [78, 37, 84, 94, 22] : [60, 38, 116, 85, 30];
+      const fx = x + Math.round(w * 0.31); const seam = x + Math.round(w * 0.58);
+      const grilles = large ? [[fx, y + h * 0.26, 19], [fx, y + h * 0.74, 19]] : [[fx, y + h / 2 + 1, 26]];
+      const panels = large ? [[y + 4, y + h / 2 - 1], [y + h / 2 + 1, y + h - 2]] : [[y + 4, y + h - 2]];
+      const n = Math.floor((w - 8) / 3.2);
+      const step = (w - 8) / n;
+      const pw = large ? 10 : 13; const px = x + w / 2 - pw / 2; const py = y + 5;
+      const ribs = panels.map(([a, b]) => Array.from({ length: n + 1 }, (_, m) => `M${(x + 4 + m * step).toFixed(1)} ${a} V${b}`).join(' ')).join(' ');
       return {
-        below: T(`<rect class="vies-foot" x="${x + 9}" y="${y + h}" width="14" height="5" rx="1.5"/><rect class="vies-foot" x="${x + w - 23}" y="${y + h}" width="14" height="5" rx="1.5"/><rect class="vies-body" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/><circle class="vies-well" cx="${cx}" cy="${cy}" r="${r + 3}"/>`),
-        fans: [[...abs(cx, cy), r, 'vies-fan']],
-        above: T(`<g>${slats}</g><rect class="vies-rim" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>`),
-        snows: [[...abs(cx, cy), 18]],
+        below: T(`<rect class="vies-plinth" x="${x}" y="${y + h}" width="${w}" height="${ph}" rx="1"/><rect class="vies-body" x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"/>`
+          + `<rect class="vies-front" x="${x + 3}" y="${y + 3}" width="${w - 6}" height="${h - 4}" rx="1"/>${grilles.map(([cx, cy, r]) => `<circle class="vies-well" cx="${cx}" cy="${cy}" r="${r + 2}"/>`).join('')}`),
+        fans: grilles.map(([cx, cy, r]) => [...abs(cx, cy), r, 'vies-fan', 4, 'wide']),
+        above: T(`<path class="vies-rib" d="${ribs}"/><path class="vies-seam" d="M${seam} ${y + 4} V${y + h - 2}${large ? ` M${x + 3} ${y + h / 2} H${x + w - 3}` : ''}"/>`
+          + `<rect class="vies-plate" x="${px}" y="${py}" width="${pw}" height="4" rx="0.5"/><rect class="vies-mark" x="${px + 2}" y="${py + 1.5}" width="${pw - 4}" height="1" rx="0.5"/>`
+          + `<path class="vies-lid" d="M${x + 1} ${y + 1} H${x + w - 1}"/><path class="vies-seam" d="M${x} ${y + h} H${x + w}"/><rect class="vies-rim" x="${x}" y="${y}" width="${w}" height="${h + ph}" rx="1.5"/>`),
+        snows: grilles.map(([cx, cy]) => [...abs(cx, cy), large ? 15 : 18]),
       };
     }
     if (['bosch', 'bosch-large', 'buderus', 'buderus-large'].includes(key)) {
@@ -8621,7 +9155,7 @@ class HeatpumpFlowCard extends HTMLElement {
       // Logatherm WLW196i AR (about 0.68 : 1) in silver grey under an overhanging cap. Narrow side strips frame a dark upper panel
       // with a large round shroud, lighter on its lower right, a fan of five broad sickle blades behind a round wire grille and a
       // large hub; below the seam a plain silver panel.
-      const x = 81; const y = 36; const w = 78; const h = 114; const cx = x + w / 2; const cy = y + 43;
+      const x = 81; const y = 38; const w = 78; const h = 112; const cx = x + w / 2; const cy = y + 43;
       const shroud = 27; const hole = 23;
       const pt = (deg, rr) => { const a = (deg * Math.PI) / 180; return `${(cx + Math.cos(a) * rr).toFixed(1)} ${(cy + Math.sin(a) * rr).toFixed(1)}`; };
       const wires = [9.5, 13, 16.5, 20].map((rr) => `<circle class="nef-wire" cx="${cx}" cy="${cy}" r="${rr}"/>`).join('');
@@ -8651,7 +9185,7 @@ class HeatpumpFlowCard extends HTMLElement {
       const feet = (c) => `<rect class="${c}" x="${x + 6}" y="${y + h}" width="14" height="5" rx="1.5"/><rect class="${c}" x="${x + w - 20}" y="${y + h}" width="14" height="5" rx="1.5"/>`;
       // White casings: a silver cap with rounded ends and two narrow side panels.
       const shell = `${feet('bosch-foot')}<rect class="bosch-body" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
-      const trim = `<path class="bosch-seam" d="M${x + 6} ${y + 8} V${y + h - 3} M${x + w - 6} ${y + 8} V${y + h - 3}"/><rect class="boscht-cap" x="${x - 1}" y="${y - 1}" width="${w + 2}" height="7" rx="3.5"/>`;
+      const trim = `<path class="bosch-seam" d="M${x + 6} ${y + 8} V${y + h - 3} M${x + w - 6} ${y + 8} V${y + h - 3}"/><rect class="boscht-cap" x="${x - 1}" y="${y}" width="${w + 2}" height="7" rx="3.5"/>`;
       if (key === 'buderus_tall_indoor') {
         const cy = y + 40; const s = 64; const ox = cx - s / 2; const oy = cy - s / 2;
         const grid = [...Array.from({ length: 7 }, (_, n) => `M${ox + 8 + n * 8} ${oy + 2} V${oy + s - 2}`), ...Array.from({ length: 7 }, (_, n) => `M${ox + 2} ${oy + 8 + n * 8} H${ox + s - 2}`)].join(' ');
@@ -8783,7 +9317,7 @@ class HeatpumpFlowCard extends HTMLElement {
       const st = this._hass?.states[el.dataset.entity];
       if (!st) return '';
       const attr = hfcTempAttr(el.dataset.entity);
-      if (attr) return `${st.attributes?.friendly_name || el.dataset.entity}: ${this._t(parseFloat(st.attributes?.[attr]))}`;
+      if (attr) return `${st.attributes?.friendly_name || el.dataset.entity}: ${this._t(hfcToC(parseFloat(st.attributes?.[attr]), this._tempUnit(el.dataset.entity)))}`;
       const u = st.attributes?.unit_of_measurement;
       return `${st.attributes?.friendly_name || el.dataset.entity}: ${st.state}${u ? ` ${u}` : ''}`;
     };
@@ -8925,7 +9459,7 @@ class HeatpumpFlowCard extends HTMLElement {
       if (!list.length || list[0].t > start) busy.push([start, list.length ? list[0].t : end]);
       list.forEach((e, n) => { if (!off(e.s)) busy.push([e.t, (list[n + 1]?.t ?? end) + settle]); });
     });
-    const series = ids.temps.map((id) => (hist[id] || []).map((e) => ({ t: e.t, v: parseFloat(e.s) })));
+    const series = ids.temps.map((id) => (hist[id] || []).map((e) => ({ t: e.t, v: hfcToC(parseFloat(e.s), this._tempUnit(id)) })));
     series.forEach((list) => {
       if (!list.length || list[0].t > start) busy.push([start, list.length ? list[0].t : end]);
       let j = 0;
@@ -9639,11 +10173,13 @@ class HeatpumpFlowCard extends HTMLElement {
         .filter((e) => Number.isFinite(e.t)).sort((a, b) => a.t - b.t);
     };
     // Numbers of a key in °C for temperatures and l/h for flow rates; a negative flow rate is a marker, not a value (#312).
-    const unit = (key) => this._unit(key).trim().replace(/º/g, '°').replace('℃', '°c').replace('℉', '°f').replace('³', '3');
+    const unit = (key) => this._unit(key).trim().replace('³', '3');
     const scale = (key) => {
       const u = unit(key);
       if (key === 'volume') return (v) => (v < 0 ? NaN : u === 'm3/h' ? v * 1000 : u === 'l/min' ? v * 60 : v);
-      return u === '°f' ? (v) => (v - 32) * 5 / 9 : u === 'k' && key !== 'compressor_speed' ? (v) => v - 273.15 : (v) => v;
+      if (hfcKindOf(key) !== 'temperature') return (v) => v;
+      const temp = this._tempUnit(this._e[key]);
+      return (v) => hfcToC(v, temp);
     };
     // An invalid sample (unavailable, a negative flow-rate marker) stays in the list as NaN: it ends the valid value before it,
     // so a mean leaves the gap out instead of carrying that value across it.
@@ -9713,7 +10249,7 @@ class HeatpumpFlowCard extends HTMLElement {
       });
       const target = at(nums('dhw_target'), run.to);
       if (Number.isFinite(target) && Number.isFinite(b)) {
-        rows.push([`${i.target} ${this._fmt(target)} °C${tanks.length > 1 ? ` (${label(targetKey)})` : ''}`, this._esc(b >= target - 0.5 ? i.run_reached : i.run_missed.replace('{d}', this._fmt(target - b)))]);
+        rows.push([`${i.target} ${this._t(target)}${tanks.length > 1 ? ` (${label(targetKey)})` : ''}`, this._esc(b >= target - 0.5 ? i.run_reached : i.run_missed.replace('{d}', this._fmt(target - b)))]);
       }
       const rods = rodKeys.filter((k) => keys.includes(k)).map(onTime).filter((r) => r.known);
       if (rods.length) {
@@ -9724,7 +10260,7 @@ class HeatpumpFlowCard extends HTMLElement {
       const flow = mean(nums('flow'));
       values.flow = flow;
       const set = mean(nums('hc_setpoint'));
-      if (Number.isFinite(flow)) rows.push([`${i.run_flow} Ø`, `${this._esc(this._t(flow))}${Number.isFinite(set) ? ` <span class="m">(${this._esc(`${i.target} ${this._fmt(set)}`)})</span>` : ''}`]);
+      if (Number.isFinite(flow)) rows.push([`${i.run_flow} Ø`, `${this._esc(this._t(flow))}${Number.isFinite(set) ? ` <span class="m">(${this._esc(`${i.target} ${this._tf(set)}`)})</span>` : ''}`]);
       const spread = keys.includes('return') ? diff('flow', 'return') : NaN;
       const circuit = keys.includes('hc_flow') && keys.includes('hc_return') ? diff('hc_flow', 'hc_return') : NaN;
       if (Number.isFinite(spread) || Number.isFinite(circuit)) {
@@ -9816,7 +10352,28 @@ class HeatpumpFlowCard extends HTMLElement {
       </div>`;
   }
 
-  // Comparison of a heating run with up to two earlier complete heating runs of the timeline window (#482): one column per run,
+  // The runs of the last HFC_RUN_COMPARE.days days for the comparison (#616): one query of the timeline's entities without the marks,
+  // made only while a comparison finds fewer than two earlier runs in the window. { runs, edges }; undefined while it loads, null
+  // without entities or on an error.
+  _runsBack() {
+    const { ids, now } = this._timelineQuery();
+    const idList = ids ? [...new Set(Object.values(ids).flat().filter(Boolean))] : [];
+    if (!idList.length) return null;
+    const from = now - HFC_RUN_COMPARE.days * 86400000;
+    const res = this._wsCached(`runs-back|${idList.join(',')}`, {
+      type: 'history/history_during_period', start_time: new Date(from).toISOString(), entity_ids: idList,
+      minimal_response: true, ...(!this._timelineNeedsAttributes(ids) ? { no_attributes: true } : {}), significant_changes_only: false,
+    }, (r) => ({ hist: this._timelineHistory(r, idList), from }));
+    if (!res) return res;
+    const memo = Math.floor(now / 60000);
+    if (this._backMemo?.res === res && this._backMemo.key === memo) return this._backMemo.v;
+    const segs = this._timelineSegments(res.hist, ids, res.from, now);
+    const v = { runs: this._timelineRuns(res.hist, ids, segs, res.from, now), edges: this._runDataEdges(res.hist, ids, segs) };
+    this._backMemo = { res, key: memo, v };
+    return v;
+  }
+
+  // Comparison of a heating run with up to two earlier complete heating runs of the timeline window (#482), or of the last days (#616): one column per run,
   // the selected one first. Each column uses the values of its own run window from _runFigures, so measurement interval and units
   // are the same in every column. A run that still goes on or began before the window has an open length (≥); a heating period
   // after a hot-water charge of the same compressor run has no pause of its own, since a change of mode is no start. A value without
@@ -9825,9 +10382,22 @@ class HeatpumpFlowCard extends HTMLElement {
     const i = this._i;
     const minMs = HFC_RUN_SIGNAL.min * 60000;
     // As for the last run: an earlier run whose start or end lies at missing data has a length that is not known.
-    const earlier = runs.filter((r) => r.kind === 'heat' && !r.partial && !r.ongoing && r.to <= run.from && r.to - r.from >= minMs
-      && !edges.has(r.from) && !edges.has(r.to)).slice(-2).reverse();
-    if (!earlier.length) return `<p class="tl-cmp-none">${this._esc(i.run_cmp_none)}</p>`;
+    const pick = (list, gaps) => list.filter((r) => r.kind === 'heat' && !r.partial && !r.ongoing && r.to <= run.from && r.to - r.from >= minMs
+      && !gaps.has(r.from) && !gaps.has(r.to)).slice(-2).reverse();
+    let earlier = pick(runs, edges);
+    // Long runs leave few earlier ones in the window (#616): the runs of the last days fill up the two columns. The window's runs
+    // stay: its history can be newer than the cached days, which may still see a run as going on that has ended (Codex on #629).
+    let back;
+    if (earlier.length < 2) {
+      back = this._runsBack();
+      const more = back ? pick(back.runs, back.edges).filter((b) => !earlier.some((w) => b.from < w.to && b.to > w.from)) : [];
+      earlier = [...earlier, ...more].sort((x, y) => y.from - x.from).slice(0, 2);
+    }
+    if (!earlier.length) {
+      // While the runs of the last days load, the panel says so: three dots alone told nothing (14 December).
+      if (back === undefined) return `<p class="tl-cmp-none tl-cmp-load" role="status"><span class="tl-cmp-spin" aria-hidden="true"></span>${this._esc(i.run_cmp_loading.replace('{d}', HFC_RUN_COMPARE.days))}</p>`;
+      return `<p class="tl-cmp-none">${this._esc(back ? i.run_cmp_none_days.replace('{d}', HFC_RUN_COMPARE.days) : i.run_cmp_none)}</p>`;
+    }
     const cols = [run, ...earlier];
     const figs = cols.map((r) => this._runFigures(r) || {});
     const dash = '–';
@@ -9956,9 +10526,12 @@ class HeatpumpFlowCard extends HTMLElement {
   // Condensate tray heater of an air outdoor unit (discussion #423): a heating element along the bottom edge of the heat pump block,
   // where the tray sits, grey like the block's edge and glowing like the backup heater while it is on. On the edge, not inside the
   // block, where power and COP reach down (two status lines, narrow focus), nor under it, where the air inlet line grows on a narrow card.
+  // A line alone was hard to make out on a phone (discussion #423): its right end carries a small heating element like the backup
+  // heater, a plate with a heating wire across the edge, right of the COP and the air inlet line and left of the box's rounded corner.
   _traySvg() {
     if (!this._has('tray_heater') || this._sourceType !== 'air') return '';
-    return `<g class="tap heater tray" id="heater-tray" data-entity="${this._esc(this._e.tray_heater)}"><path class="heater-el" d="M96 425 H244"/></g>`;
+    return `<g class="tap heater tray" id="heater-tray" data-entity="${this._esc(this._e.tray_heater)}"><path class="heater-el tray-line" d="M96 425 H236"/>`
+      + '<rect class="heater-box tray-box" x="236" y="417" width="32" height="14" rx="4"/><path class="heater-el tray-wire" d="M240 425 l2 -3 l4 6 l4 -6 l4 6 l4 -6 l4 6 l2 -3"/></g>';
   }
 
   // A tank value beside a heater rod at its height may move left on a narrow card, where wider fonts reach the rod (Firefox on Linux).
@@ -9989,9 +10562,21 @@ class HeatpumpFlowCard extends HTMLElement {
   _gaugeSvg() {
     // Without a water line from the heat pump (condenser in the storage) the pressure stands at circuit 1.
     if (!this._e.system_pressure || this._parts?.condenser) return '';
-    return `<g class="tap pressure" id="pressure-system" data-entity="${this._esc(this._e.system_pressure)}">
-      <path class="gauge-stem" d="M308 376 V368"/><circle class="gauge" cx="308" cy="359" r="9"/><path class="gauge-hand" d="M308 359 L313 354"/>
-      <text class="pressure-label" id="t-system-pressure" x="322" y="364" text-anchor="start" data-fit="88"></text></g>`;
+    const P = this._parts || {};
+    const gauge = (x, stem, cy, label) => `<g class="tap pressure" id="pressure-system" data-entity="${this._esc(this._e.system_pressure)}">
+      <path class="gauge-stem" d="M${x} ${stem}"/><circle class="gauge" cx="${x}" cy="${cy}" r="9"/><path class="gauge-hand" d="M${x} ${cy} L${x + 5} ${cy - 5}"/>
+      <text class="pressure-label" id="t-system-pressure" ${label}></text></g>`;
+    // A hybrid generator column (#493) takes the stretch of the return beside the heat pump: the separator stands there, and the
+    // boiler's flow rises through it (#609). With a separator the gauge stands on the consumers' return before it, on the stretch
+    // along the bottom; with a parallel boiler on the common return right of the boiler's riser.
+    if (P.separator) return gauge(430, '491 V483', 474, 'x="444" y="479" text-anchor="start" data-fit="70"');
+    if (P.boilerParallel) {
+      // Between the riser and the flow down to the circuits at x 420 a value beside the dial does not fit the larger type of a
+      // narrow card: it stands above the dial, from just right of the riser.
+      const tee = this._hybridGeo().tee;
+      return gauge(tee + 22, '376 V368', 359, `x="${tee + 10}" y="343" text-anchor="start" data-fit="${414 - tee - 10}"`);
+    }
+    return gauge(308, '376 V368', 359, 'x="322" y="364" text-anchor="start" data-fit="88"');
   }
 
   // Solar thermal loop into the right side of the DHW tank. Drawn before the tank, so the tank covers the pipe ends; at the
@@ -10321,9 +10906,9 @@ class HeatpumpFlowCard extends HTMLElement {
     // Without a bypass valve (series_bypass: false) the circuits keep running in defrost.
     const bypass = !!P.series && !this._noBypass() && (this._has('bypass_valve') ? this._on('bypass_valve') : defrost);
 
-    const shared = !P.buffer;
+    const shared = !P.buffer && !P.separator;
     const heatClosed = flowDhw || (!!P.dhw && valveDhw);
-    const supplyBlocked = bypass || (shared && heatClosed);
+    const supplyBlocked = bypass || ((shared || P.separator) && heatClosed);
     // Circuits follow their own pump or mode when available, otherwise the heating side.
     const showHc = P.hc || this._hcCount > 1;
     const demand = showHc ? Array.from({ length: this._hcCount }, (_, x) => {
@@ -10350,7 +10935,24 @@ class HeatpumpFlowCard extends HTMLElement {
       vl: flowLoop || pumped, rl: flowLoop || pumped, 'vl-dhw': flowDhw, 'rl-dhw': flowDhw,
       'vl-buf': heatLoop, 'rl-buf': heatLoop, 'byp-vl': heatLoop, 'byp-rl': heatLoop,
     };
-    if (P.boiler) pipes.boiler = flowLoop || pumped;
+    if (P.separator) {
+      // Primary side: each generator moves its own water into the separator while it runs. Secondary side: the consumers draw
+      // from it, as from a parallel buffer, also while both generators stand and a circuit pump runs.
+      const hpPrimary = running || circ;
+      const secHeat = heatLoop || (!heatClosed && !bypass && demand.some((c) => c.own === true));
+      Object.assign(pipes, { 'vl-hp': hpPrimary, rl: hpPrimary, vl: flowDhw || secHeat, 'rl-sec': flowDhw || secHeat,
+        'vl-buf': secHeat, 'rl-buf': secHeat, 'byp-vl': secHeat, 'byp-rl': secHeat });
+      if (P.boilerParallel) {
+        Object.assign(pipes, { 'boiler-vl': boilerRunning, 'boiler-vl-top': boilerRunning, 'boiler-rl': boilerRunning,
+          'vl-com': hpPrimary || boilerRunning, 'rl-com': hpPrimary || boilerRunning });
+      }
+    } else if (P.boilerParallel) {
+      // A parallel boiler moves its water through its own pipes only; the heat pump's stretch stands while the boiler runs alone.
+      const common = flowLoop || pumped;
+      const hpLoop = common && generatorMode !== 'boiler_only';
+      Object.assign(pipes, { 'vl-hp': hpLoop, rl: hpLoop, 'rl-com': common, 'boiler-vl': common && boilerRunning,
+        'boiler-vl-top': common && boilerRunning, 'boiler-rl': common && boilerRunning });
+    } else if (P.boiler) pipes.boiler = flowLoop || pumped;
     if (P.series) Object.assign(pipes, { 'sb-vl': heatLoop && !bypass, 'sb-a': heatLoop && bypass, 'sb-b': heatLoop && !bypass });
     // A fresh-water station on the buffer has no diverter valve: hot-water operation heats the buffer along the heating path.
     // Its own pipes do not animate, because the card does not know when water is drawn.
@@ -10362,7 +10964,7 @@ class HeatpumpFlowCard extends HTMLElement {
       const n = x + 1; const s = n === 1 ? '' : String(n);
       const afterPump = this._pumpAfterMixer(n);
       const pump = (!bypass || (!!mix && afterPump)) && (own ?? (heatLoop || bufferUnit));
-      let on = !shared ? pump : !bypass && heatLoop && (own !== false || passive);
+      let on = !shared ? pump && !(P.separator && heatClosed) : !bypass && heatLoop && (own !== false || passive);
       let feedOn = on;
       if (mix) {
         // A downstream circulator can recirculate while the supply is closed. Its impeller follows the pump state.
@@ -10379,6 +10981,11 @@ class HeatpumpFlowCard extends HTMLElement {
       [`hc-vl${s}`, `hc-body${s}`, `hc-rl${s}`].forEach((id) => { pipes[id] = on; });
       return { n, mode, on, pump, feedOn, mix };
     });
+    // Behind a separator the consumer side flows while a circuit draws from it (#493).
+    if (P.separator && circuits.length) {
+      const sec = circuits.some((c) => c.feedOn);
+      Object.assign(pipes, { vl: flowDhw || sec, 'rl-sec': flowDhw || sec, 'vl-buf': sec, 'rl-buf': sec, 'byp-vl': sec, 'byp-rl': sec });
+    }
     // Riser segment n feeds circuit n and every circuit below it, so it flows when any of them flows (#302).
     circuits.slice(1).forEach(({ n }) => { pipes[`hc-up${n}`] = pipes[`hc-down${n}`] = circuits.slice(n - 1).some((c) => c.feedOn); });
     // With several circuits the first metres of flow and return feed all of them: they flow when any circuit flows.
@@ -10478,7 +11085,7 @@ class HeatpumpFlowCard extends HTMLElement {
     // so it keeps the heat pump's speed. Risers and the trunk carry the circuits below them: the sum of their flow rates.
     const byFlow = (v) => Math.min(Math.max(1000 / v, 0.4), 30);
     const hcVol = (n) => { const v = this._lh(this._hk(n, 'volume')); return Number.isFinite(v) && v > 0 ? v : NaN; };
-    const ownLoop = !!this._parts.buffer;
+    const ownLoop = !!this._parts.buffer || !!this._parts.separator;
     const groupDur = (list) => {
       const flowing = list.filter((c) => c.feedOn);
       const vols = flowing.map((c) => c.mix ? c.mix.before : hcVol(c.n));
@@ -10516,9 +11123,32 @@ class HeatpumpFlowCard extends HTMLElement {
     const cRet = this._rlColor(tRet);
     const stroke = (id, c) => { const el = this._$(`p-${id}`); if (el) el.style.setProperty('--pc', c); };
     ['vl', 'vl-dhw', 'vl-buf', 'byp-vl'].forEach((id) => stroke(id, cFlow));
-    ['rl', 'rl-dhw', 'rl-buf', 'byp-rl'].forEach((id) => stroke(id, cRet));
+    ['rl', 'rl-dhw', 'rl-buf', 'byp-rl', 'boiler-rl', 'rl-sec', 'rl-com'].forEach((id) => stroke(id, cRet));
+    if (P.separator || P.boilerParallel) {
+      // Each generator's own flow pipe shows its own flow temperature, the common stretch the mixed one.
+      stroke('vl-hp', defrost || cooling ? hfcVar('defrost') : this._vlColor(tFlow));
+      stroke('vl-com', cFlow);
+      const cBoiler = this._vlColor(Number.isFinite(tBoiler) ? tBoiler : tCommonFlow);
+      stroke('boiler-vl', cBoiler);
+      // A standing boiler's pipes still hold water: the return shows the common return, the riser above the check valve the
+      // common flow. Only the dashes say that water moves.
+      stroke('boiler-vl-top', boilerRunning ? cBoiler : cFlow);
+    }
+    if (P.separator) {
+      // Warm at the top and cool at the bottom while water moves through it; standing, it fades like an idle pipe.
+      const sepOn = ['vl-hp', 'boiler-vl', 'vl', 'rl-sec'].some((id) => F.pipes[id]);
+      const idle = 'color-mix(in srgb, var(--hfc-muted) 22%, var(--card-background-color, #fff))';
+      this._$('g-sep-top')?.setAttribute('stop-color', sepOn ? this._vlColor(tCommonFlow) : idle);
+      this._$('g-sep-bottom')?.setAttribute('stop-color', sepOn ? cRet : idle);
+    }
     const pipe = (id, on) => { this._cls(`p-${id}`, on); this._cls(`f-${id}`, on); };
     Object.entries(F.pipes).forEach(([id, on]) => pipe(id, on));
+    if (P.boilerParallel) {
+      // Coloured but still: the pipe holds water while its dashes stay off.
+      // Each joins the others at a tee: it is coloured while water moves through that tee.
+      this._cls('p-boiler-rl', !!F.pipes['boiler-rl'] || !!F.pipes.rl || !!F.pipes['rl-com']);
+      this._cls('p-boiler-vl-top', !!F.pipes['boiler-vl-top'] || !!F.pipes['vl-hp'] || !!F.pipes[P.separator ? 'vl-com' : 'vl']);
+    }
     // The primary pump's speed follows the flow rate, so a sniffing pump with a few l/h turns slowly.
     this._cls('impeller-primary', F.primaryPump);
     if (P.dhwPump) this._cls('impeller-dhw', F.dhwPump);
@@ -10604,7 +11234,7 @@ class HeatpumpFlowCard extends HTMLElement {
         const ownFlow = this._e[k('flow')];
         // A configured circuit sensor that is unavailable is unknown, not a license to assess condensation from the warmer
         // buffer/common trunk. Only a direct first circuit with no own sensor inherits the heat-pump flow for this calculation.
-        const dewFlow = ownFlow ? this._tempC(k('flow')) : (n === 1 && !P.buffer ? this._tempC('flow') : NaN);
+        const dewFlow = ownFlow ? this._n(k('flow')) : (n === 1 && !P.buffer ? this._n('flow') : NaN);
         const dew = this._dewPoint(n); const circuitCooling = cooling || cMode === 'cooling';
         const dewKnown = circuitCooling && Number.isFinite(dewFlow) && Number.isFinite(dew);
         const dewMargin = dewKnown ? dewFlow - dew : NaN;
@@ -10633,9 +11263,9 @@ class HeatpumpFlowCard extends HTMLElement {
             label.setAttribute('text-anchor', dewKnown ? 'start' : 'middle');
           }
           this._txt(`t-hc${s}`, dewKnown ? `${i.flow_short} ${this._t(dewFlow)} · ${i.dew_point} ${this._t(dew)}`
-            : showFlow ? `${this._t(tHc)}${Number.isFinite(set) ? ` · ${i.target} ${this._fmt(set)}` : ''}`
+            : showFlow ? `${this._t(tHc)}${Number.isFinite(set) ? ` · ${i.target} ${this._tf(set)}` : ''}`
               // Without a flow value (hc_flow_label: false, or no sensor such as an Aira zone reading 0.0 °C, #417) the target stands alone.
-              : Number.isFinite(set) ? `${i.target} ${this._fmt(set)}` : '');
+              : Number.isFinite(set) ? `${i.target} ${this._tf(set)}` : '');
         }
         [`t-hc${s}`, `t-hc-now${s}`].forEach((id) => {
           const label = this._$(id); if (!label) return;
@@ -10680,8 +11310,18 @@ class HeatpumpFlowCard extends HTMLElement {
       const boilerPower = this._w('boiler_power');
       this._txt('t-boiler-power', boilerRunning
         ? (Number.isFinite(boilerPower) && boilerPower > 0 ? `${this._fmt(boilerPower >= 1000 ? boilerPower / 1000 : boilerPower, boilerPower >= 1000 ? 1 : 0)} ${boilerPower >= 1000 ? 'kW' : 'W'}` : i.running)
-        : i.boiler_off);
-      this._txt('t-boiler-flow', this._has('boiler_flow') ? this._t(tBoiler) : '');
+        : (P.boilerParallel ? '' : i.boiler_off));
+      this._txt('t-boiler-flow', this._has('boiler_flow') && (boilerRunning || !P.boilerParallel) ? this._t(tBoiler) : '');
+      if (P.boilerParallel) {
+        // A standing boiler shows below which outdoor temperatures it helps (bivalence points), one line each, else that it is
+        // off. Two points take two lines: in one line they do not fit the block in every language.
+        const points = [['bivalence_heating', i.modes.heating], ['bivalence_dhw', i.dhw]]
+          .map(([key, label]) => [this._cfgTemp(key), label]).filter(([v]) => Number.isFinite(v)).map(([v, label]) => `${label} < ${this._tf(v, 0)} ${this._degree()}`);
+        const lines = boilerRunning ? [] : (points.length ? points : [i.boiler_off]);
+        this._txt('t-boiler-biv', lines[0] || '');
+        this._txt('t-boiler-biv2', lines[1] || '');
+        this._$('t-boiler-biv')?.setAttribute('y', lines.length > 1 ? '531' : '537');
+      }
       const boiler = this._$('boiler');
       if (boiler) {
         const state = { hp_only: `${i.heat_pump}: ${i.running}; ${i.boiler_off}`, boiler_only: `${i.heat_pump}: ${i.compressor_off}; ${i.boiler}: ${i.running}`, both: `${i.heat_pump}: ${i.running}; ${i.boiler}: ${i.running}`, idle: `${i.compressor_off}; ${i.boiler_off}` }[generatorMode];
@@ -10708,8 +11348,11 @@ class HeatpumpFlowCard extends HTMLElement {
     const shownMode = toDhw && ['heating', 'idle', ''].includes(hp) ? 'dhw' : hp;
     const modeTxt = this._modeLabel(shownMode, rawMode);
     const sl = (this._statusLabels[this._lang] || this._statusLabels.en || {})[status];
-    const unitsOn = units ? units.filter((u) => u.running).length : 0;
-    this._hpStatus(`${modeTxt}${running && sl ? ` · ${sl}` : ''}${unitsOn ? ` · ${i.units_running.replace('{n}', unitsOn).replace('{m}', units.length)}` : ''}`);
+    // The box shows the units at the valve (#173): a unit at the buffer has its own box and is not counted here; a single unit at
+    // the valve needs no count.
+    const countUnits = bu ? (boxUnits.length > 1 ? boxUnits : null) : units;
+    const unitsOn = countUnits ? countUnits.filter((u) => u.running).length : 0;
+    this._hpStatus(`${modeTxt}${running && sl ? ` · ${sl}` : ''}${unitsOn ? ` · ${i.units_running.replace('{n}', unitsOn).replace('{m}', countUnits.length)}` : ''}`);
     const heatTxt = Number.isFinite(heat) ? `${heatEstimated ? '≈' : ''}${this._fmt(heat, 1)} kW` : '';
     this._txt('t-hp-power', running
       ? (Number.isFinite(hpPower) ? `${this._fmt(hpPower, 0)} W${heatTxt ? ` → ${heatTxt}` : ''}` : (heatTxt || i.running))
@@ -10770,7 +11413,7 @@ class HeatpumpFlowCard extends HTMLElement {
       // A lower sensor says nothing reliable about the water above it. Keep an unmeasured upper zone neutral instead of
       // painting the whole tank with a cool middle/bottom value (#215). With a measured top, the old two-point fallback stays.
       const bot = this._has('dhw_bottom') ? this._n('dhw_bottom') : Number.isFinite(middle) ? middle : top - 5;
-      const dhwScale = this._config.dhw_scale || HFC_TANK_SCALE;
+      const dhwScale = this._tankScale('dhw_scale');
       this._$('g-dhw-top').setAttribute('stop-color', this._tankColor(top, dhwScale));
       if (this._has('dhw_middle')) this._$('g-dhw-middle')?.setAttribute('stop-color', this._tankColor(middle, dhwScale));
       this._$('g-dhw-bottom').setAttribute('stop-color', this._tankColor(bot, dhwScale));
@@ -10781,15 +11424,16 @@ class HeatpumpFlowCard extends HTMLElement {
       const tgt = this._n('dhw_target');
       const parts = [];
       if (this._has('dhw_mode')) parts.push(this._modeLabel(dhwMode, this._s('dhw_mode')));
-      if (Number.isFinite(tgt)) parts.push(`${i.target} ${this._fmt(tgt, 0)} °C`);
+      if (Number.isFinite(tgt)) parts.push(`${i.target} ${this._tf(tgt, 0)} ${this._degree()}`);
       this._txt('t-dhw-mode', parts.join(' · '));
+      if (parts.length > 1 && Number.isFinite(tgt)) this._$('t-dhw-mode').dataset.keep = ` · ${parts[parts.length - 1]}`;
       const circProgram = this._circulationProgram();
       this._txt('t-circ', P.circ ? `↻ ${i.circulation}${circProgram ? ` ${circProgram}` : ''}` : '');
       this._cls('t-circ', this._on('circulation'));
     }
     if (P.buffer) {
       const top = this._n('buffer_top'); const bot = this._has('buffer_bottom') ? this._n('buffer_bottom') : top - 5;
-      const bufScale = this._config.buffer_scale || HFC_TANK_SCALE;
+      const bufScale = this._tankScale('buffer_scale');
       this._$('g-buf-top').setAttribute('stop-color', this._tankColor(top, bufScale));
       if (this._has('buffer_middle')) this._$('g-buf-middle')?.setAttribute('stop-color', this._tankColor(this._n('buffer_middle'), bufScale));
       this._$('g-buf-bottom').setAttribute('stop-color', this._tankColor(bot, bufScale));
@@ -10813,9 +11457,9 @@ class HeatpumpFlowCard extends HTMLElement {
 
     // house
     if (P.house) {
-      if (this._hcCount === 1) {
+      if (!this._houseRows()) {
         const rt = this._n('room_target'); const r = this._n('room');
-        const tgt = Number.isFinite(rt) ? `${i.target} ${this._fmt(rt)} °C` : '';
+        const tgt = Number.isFinite(rt) ? `${i.target} ${this._t(rt)}` : '';
         const humidity = this._roomHumidity(1); const humidityText = Number.isFinite(humidity) ? `${i.humidity} ${this._fmt(humidity, 0)} %` : '';
         // Room sensor missing or unknown: promote the target to the big line.
         this._txt('t-room', Number.isFinite(r) ? this._t(r) : tgt);
@@ -10824,10 +11468,10 @@ class HeatpumpFlowCard extends HTMLElement {
       } else {
         for (let n = 1; n <= this._hcCount; n++) {
           const s = n === 1 ? '' : String(n); const key = this._roomKey(n); const targetKey = this._roomKey(n, 'room_target');
-          const r = this._n(key); const rt = this._n(targetKey); const value = (x) => (Number.isFinite(x) ? this._fmt(x) : '–');
+          const r = this._n(key); const rt = this._n(targetKey); const value = (x) => (Number.isFinite(x) ? this._tf(x) : '–'); const deg = this._degree();
           const hasRoom = !!this._e[key]; const hasTarget = !!this._e[targetKey];
           const humidity = this._roomHumidity(n); const humidityText = Number.isFinite(humidity) ? `${this._fmt(humidity, 0)} %` : '';
-          const temperatures = hasRoom && hasTarget ? `${value(r)} / ${value(rt)} °C` : hasRoom ? `${value(r)} °C` : hasTarget ? `${i.target} ${value(rt)} °C` : '';
+          const temperatures = hasRoom && hasTarget ? `${value(r)} / ${value(rt)} ${deg}` : hasRoom ? `${value(r)} ${deg}` : hasTarget ? `${i.target} ${value(rt)} ${deg}` : '';
           if (temperatures || !humidityText) this._txtTail(`t-house-room${s}`, temperatures || '–', humidityText ? ` · ${humidityText}` : '');
           else this._txtTail(`t-house-room${s}`, '', humidityText);
           const state = Number.isFinite(r) && Number.isFinite(rt) ? (r < rt - 0.5 ? 'below' : r > rt + 0.5 ? 'above' : 'on') : 'unknown';
@@ -10835,13 +11479,35 @@ class HeatpumpFlowCard extends HTMLElement {
           if (dot) dot.setAttribute('class', `house-comfort ${state}`);
           if (row) {
             const comfort = state === 'unknown' ? '' : i[`comfort_${state}`];
-            row.dataset.a11y = `${row.dataset.name}: ${hasRoom ? `${i.room} ${value(r)} °C` : ''}${hasRoom && hasTarget ? ', ' : ''}${hasTarget ? `${i.target} ${value(rt)} °C` : ''}${humidityText ? `${hasRoom || hasTarget ? ', ' : ''}${i.humidity} ${humidityText}` : ''}${comfort ? `; ${comfort}` : ''}`;
+            row.dataset.a11y = `${row.dataset.name}: ${hasRoom ? `${i.room} ${value(r)} ${deg}` : ''}${hasRoom && hasTarget ? ', ' : ''}${hasTarget ? `${i.target} ${value(rt)} ${deg}` : ''}${humidityText ? `${hasRoom || hasTarget ? ', ' : ''}${i.humidity} ${humidityText}` : ''}${comfort ? `; ${comfort}` : ''}`;
           }
         }
+        // Further rooms (#392): temperature and humidity straight from their entities, no target. A climate entity, as the circuit
+        // rooms take it, keeps them in `current_temperature` and `current_humidity`.
+        const read = (id, attr) => {
+          const st = id && this._hass?.states?.[id]; if (!st) return NaN;
+          return parseFloat(hfcTempAttr(id, 'room') ? st.attributes?.[attr] : st.state);
+        };
+        this._rooms().forEach((room, x) => {
+          // In °C like every temperature of the card (#625), written in the unit of the installation.
+          const t = hfcToC(read(room.temperature, 'current_temperature'), this._tempUnit(room.temperature)); const h = read(room.humidity, 'current_humidity');
+          const humidityText = Number.isFinite(h) ? `${this._fmt(h, 0)} %` : '';
+          const temperature = room.temperature ? (Number.isFinite(t) ? this._t(t) : `– ${this._degree()}`) : '';
+          if (temperature || !humidityText) this._txtTail(`t-house-xroom${x + 1}`, temperature || '–', humidityText ? ` · ${humidityText}` : '');
+          else this._txtTail(`t-house-xroom${x + 1}`, '', humidityText);
+          const row = this._$(`house-xrow${x + 1}`);
+          if (row) row.dataset.a11y = `${room.name}: ${[temperature ? `${i.room} ${temperature}` : '', humidityText ? `${i.humidity} ${humidityText}` : ''].filter(Boolean).join(', ')}`;
+        });
       }
     }
     const outTxt = this._has('outdoor') ? `${i.outdoor} ${this._t(this._n('outdoor'))}` : '';
-    this._txt('t-outdoor', outTxt); this._txt('t-outdoor-hp', outTxt);
+    // Alternative point (#493): below this outdoor temperature the heat pump stops and the second heat generator works alone.
+    const alt = this._cfgTemp('alternative_point');
+    this._txt('t-outdoor', outTxt);
+    const altTxt = Number.isFinite(alt) ? i.hp_off_below.replace('{t}', `${this._tf(alt, 0)} ${this._degree()}`) : '';
+    // Beside a parallel boiler the line has the width of the heat pump; a narrow card leaves "Outdoor" out before it shortens the values.
+    if (this._parts.boilerParallel && this._has('outdoor')) this._txtPre('t-outdoor-hp', i.outdoor, [this._t(this._n('outdoor')), altTxt].filter(Boolean).join(' · '));
+    else this._txt('t-outdoor-hp', [outTxt, altTxt].filter(Boolean).join(' · '));
 
     // power sources
     if (P.power) {
@@ -10903,7 +11569,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const add = (key, label, value) => { if (!custom && this._has(key)) tiles.push([this._statLabel(key, label), value, this._e[key]]); };
     add('cop_heating_today', i.stat_cop_heating, this._fmt(this._n('cop_heating_today'), 2));
     add('cop_dhw_today', i.stat_cop_dhw, this._fmt(this._n('cop_dhw_today'), 2));
-    add('energy_today', i.stat_energy, `${this._fmt(this._n('energy_today'), 1)} kWh${Number.isFinite(share) ? ` · ${this._fmt(share, 0)} % ${i.pv_share}` : ''}`);
+    add('energy_today', i.stat_energy, `${this._fmt(this._kwh('energy_today'), 1)} kWh${Number.isFinite(share) ? ` · ${this._fmt(share, 0)} % ${i.pv_share}` : ''}`);
     add('starts_today', i.stat_starts, this._fmt(this._n('starts_today'), 0));
     if (!custom && this._has('flow') && this._has('return')) tiles.push([i.stat_spread, loop && Number.isFinite(spread) ? `${this._fmt(spread, 1)} ${this._spreadUnit()}` : '–', this._e.flow]);
     add('volume', i.stat_volume, flowLoop && Number.isFinite(vol) ? this._flowText(vol) : '–');
@@ -11111,7 +11777,7 @@ HeatpumpFlowCard.styles = `
   .heater-flange, .heater-box { fill: var(--secondary-background-color, rgba(127,127,127,.15)); stroke: var(--divider-color, rgba(127,127,127,.5)); stroke-width: 1.5; }
   .heater.on .heater-el { stroke: ${hfcVar('heat')}; filter: url(#glow); }
   /* The tray heater is a straight line: a filter region from its bounding box (height 0) would hide it, so it glows by its width. */
-  .heater.tray .heater-el { stroke-width: 3.5; } .heater.tray.on .heater-el { filter: none; stroke-width: 5; }
+  .heater.tray .tray-line { stroke-width: 3.5; } .heater.tray.on .tray-line { filter: none; stroke-width: 5; } .heater.tray .tray-wire { stroke-width: 2; }
   .heater.on.stage2 .heater-el { stroke: ${hfcVar('hot')}; }
   .rod-val { font-size: calc(13px * var(--k2, 1)); font-weight: 600; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.45); stroke-width: 3px; }
   .rod-val:not(.room), .heater-val:not(.room) { display: none; }
@@ -11127,6 +11793,14 @@ HeatpumpFlowCard.styles = `
   .boiler.on .boiler-box { stroke: ${hfcVar('heat')}; }
   .boiler.on .boiler-water { stroke: ${hfcVar('heat')}; }
   .boiler.on .boiler-flame { fill: ${hfcVar('hot')}; filter: url(#glow); }
+  .boiler.parallel .boiler-title { font-size: 15px; }
+  .boiler.parallel .boiler-value, .boiler.parallel .boiler-flow { font-size: 13px; }
+  .boiler.parallel .boiler-biv { font-size: 11px; }
+  .boiler.parallel .boiler-box { stroke-width: 2.5; }
+  .sep-box { stroke: var(--divider-color, rgba(127,127,127,.5)); stroke-width: 2; }
+  .sep-title { font-size: 12px; font-weight: 600; fill: var(--secondary-text-color, #727272); }
+  .check-valve .cv-body { fill: var(--hfc-check-valve, var(--primary-text-color, #1e293b)); }
+  .check-valve .cv-seat { stroke: var(--hfc-check-valve, var(--primary-text-color, #1e293b)); stroke-width: 2; }
   .ground { fill: none; stroke: ${hfcVar('ground')}; stroke-width: 3; stroke-dasharray: 10 5; opacity: .7; }
   .well { fill: none; stroke: var(--divider-color, rgba(127,127,127,.5)); stroke-width: 2; }
   .water { fill: none; stroke: ${hfcVar('cool')}; stroke-width: 2; }
@@ -11214,10 +11888,16 @@ HeatpumpFlowCard.styles = `
   .pana-gr.thin { stroke-width: 1; opacity: .88; }
   .pana-top, .pana-seam, .pana-vents { fill: none; stroke: color-mix(in srgb, ${hfcVar('casing')} 62%, #64748b); stroke-width: 1.25; }
   .pana-vents { stroke-width: 1.5; stroke-linecap: round; }
-  .vies-body { fill: ${hfcVar('anthracite')}; stroke: color-mix(in srgb, ${hfcVar('anthracite')} 76%, #000); stroke-width: 1.5; }
+  .vies-body { fill: ${hfcVar('anthracite')}; stroke: color-mix(in srgb, ${hfcVar('anthracite')} 76%, #000); stroke-width: 1.2; }
+  .vies-front { fill: color-mix(in srgb, ${hfcVar('anthracite')} 40%, #000); }
+  .vies-plinth { fill: color-mix(in srgb, ${hfcVar('anthracite')} 85%, #94a3b8); stroke: color-mix(in srgb, ${hfcVar('anthracite')} 76%, #000); stroke-width: 1.2; }
   .vies-foot, .sam-foot { fill: color-mix(in srgb, ${hfcVar('anthracite')} 55%, #000); }
-  .vies-well { fill: color-mix(in srgb, ${hfcVar('anthracite')} 35%, #000); opacity: .8; }
-  .vies-slat { fill: none; stroke: color-mix(in srgb, ${hfcVar('anthracite')} 62%, #000); stroke-width: 2.3; stroke-linecap: round; }
+  .vies-well { fill: color-mix(in srgb, ${hfcVar('anthracite')} 25%, #000); opacity: .8; }
+  .vies-rib { fill: none; stroke: color-mix(in srgb, ${hfcVar('anthracite')} 70%, #94a3b8); stroke-width: 1; opacity: .85; }
+  .vies-seam { fill: none; stroke: color-mix(in srgb, ${hfcVar('anthracite')} 30%, #000); stroke-width: 1; }
+  .vies-plate { fill: color-mix(in srgb, ${hfcVar('anthracite')} 25%, #000); stroke: color-mix(in srgb, ${hfcVar('anthracite')} 60%, #94a3b8); stroke-width: .4; }
+  .vies-mark { fill: color-mix(in srgb, ${hfcVar('casing')} 70%, #94a3b8); opacity: .8; }
+  .vies-lid { fill: none; stroke: color-mix(in srgb, ${hfcVar('anthracite')} 45%, #cbd5e1); stroke-width: 1.4; }
   .vies-rim { fill: none; stroke: color-mix(in srgb, var(--primary-text-color, #1f2937) 42%, transparent); stroke-width: 1.2; }
   .bosch-body, .sd-body { fill: ${hfcVar('casing')}; stroke: color-mix(in srgb, ${hfcVar('casing')} 76%, #64748b); stroke-width: 1.5; }
   .bosch-foot, .sd-foot, .bud-foot { fill: color-mix(in srgb, ${hfcVar('anthracite')} 58%, #000); }
@@ -11374,6 +12054,8 @@ HeatpumpFlowCard.styles = `
   .tl-cmp thead th { color: var(--hfc-muted); border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
   .tl-cmp thead th.sel, .tl-cmp td.sel { font-weight: 600; color: inherit; }
   .tl-cmp-note, .tl-cmp-none { color: var(--hfc-muted); margin: 4px 0 0; }
+  .tl-cmp-load { display: flex; align-items: center; gap: 6px; }
+  .tl-cmp-spin { flex: none; width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: hfc-spin .9s linear infinite; }
   .tl-mark { position: relative; height: 7px; margin-top: 4px; border-radius: 4px; background: color-mix(in srgb, var(--hfc-muted) 10%, transparent); }
   .tl-mark .mseg { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 4px; cursor: pointer; background: ${hfcVar('badge')}; }
   .tl-mark .mseg::before { content: ''; position: absolute; inset: -6px 0; }
@@ -11405,13 +12087,17 @@ HeatpumpFlowCard.styles = `
     .narrow-focus #t-hp-heat.off { font-size: 22px; font-weight: 600; fill: var(--hfc-muted); }
     .narrow-focus #t-hp-cop { font-size: 32px; }
     .narrow-focus #t-vl.nf-big { font-size: 30px; transform: translate(7px, -31px); }
+    /* The large flow temperature takes the place of the separator title (#493); the separator shape stays. */
+    .narrow-focus .sep-title { display: none; }
     .narrow-focus #t-rl { font-size: 30px; text-anchor: start; transform: translate(57px, 14px); }
     .narrow-focus #t-room-target { font-size: 28px; transform: translateY(6px); }
     .narrow-focus .house-row-value { font-size: 20px; }
     .narrow-focus .house-row-name { clip-path: polygon(0 0, 72px 0, 72px 100%, 0 100%); }
     .narrow-focus .nf-two .house-row-name { font-size: 18px; clip-path: polygon(0 0, 200px 0, 200px 100%, 0 100%); }
     .narrow-focus .nf-two .house-row-value { font-size: 26px; text-anchor: start; transform: translate(-204px, 27px); }
-    .narrow-focus #house-row2.nf-two { transform: translateY(24.5px); } .narrow-focus #house-row3.nf-two { transform: translateY(49px); }
+    /* Each two-line row takes 48.5 units, so a value keeps the label gap from the name below it; further rooms (#392) use nf-r2/nf-r3. */
+    .narrow-focus #house-row2.nf-two, .narrow-focus .nf-two.nf-r2 { transform: translateY(27px); }
+    .narrow-focus #house-row3.nf-two, .narrow-focus .nf-two.nf-r3 { transform: translateY(54px); }
     .narrow-focus .focus-line:not(:empty) { display: block; }
     .narrow-focus .vol-label[data-prio="room"].room { font-size: 22px; font-weight: 600; fill: var(--primary-text-color); }
   }
@@ -11457,10 +12143,10 @@ HeatpumpFlowCard.styles = `
   @keyframes hfc-pulse { 50% { opacity: .35; } }
   @keyframes hfc-rise { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px); } }
   @keyframes hfc-vapour { 0% { opacity: 0; transform: translateY(6px) scale(.9); } 35% { opacity: .9; } 100% { opacity: 0; transform: translateY(-12px) scale(1.08); } }
-  .motion-off .flow.on, .motion-off .eflow.on, .motion-off .fan.on, .motion-off .impeller.on, .motion-off .coil.on, .motion-off .snow.on, .motion-off .vapour.on .vapour-puff, .motion-off .waves.on .wave { animation: none !important; }
+  .motion-off .flow.on, .motion-off .eflow.on, .motion-off .fan.on, .motion-off .impeller.on, .motion-off .coil.on, .motion-off .snow.on, .motion-off .vapour.on .vapour-puff, .motion-off .waves.on .wave, .motion-off .tl-cmp-spin { animation: none !important; }
   .motion-off .vapour.on .vapour-puff { opacity: .65; }
   .motion-off .waves.on .wave { opacity: .7; }
-  @media (prefers-reduced-motion: reduce) { .motion-auto .flow.on, .motion-auto .eflow.on, .motion-auto .fan.on, .motion-auto .impeller.on, .motion-auto .coil.on, .motion-auto .snow.on, .motion-auto .vapour.on .vapour-puff, .motion-auto .waves.on .wave { animation: none; } .motion-auto .vapour.on .vapour-puff { opacity: .65; } .motion-auto .waves.on .wave { opacity: .7; } }
+  @media (prefers-reduced-motion: reduce) { .motion-auto .flow.on, .motion-auto .eflow.on, .motion-auto .fan.on, .motion-auto .impeller.on, .motion-auto .coil.on, .motion-auto .snow.on, .motion-auto .vapour.on .vapour-puff, .motion-auto .waves.on .wave, .motion-auto .tl-cmp-spin { animation: none; } .motion-auto .vapour.on .vapour-puff { opacity: .65; } .motion-auto .waves.on .wave { opacity: .7; } }
 `;
 
 // Card editor: the same form as getConfigForm, but entity pickers show what the preset found,
@@ -11654,7 +12340,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._storedDefaults = defaults;
     const { schema, computeLabel, L } = HeatpumpFlowCard._formSchema(this._config, tiles,
       { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant,
-        storage: stored, sourceType: HeatpumpFlowCard._sourceTypeOf(this._config, this._hass, r.entities) });
+        storage: stored, sourceType: HeatpumpFlowCard._sourceTypeOf(this._config, this._hass, r.entities),
+        fahrenheit: hfcTempUnit(this._hass?.config?.unit_system?.temperature) === '°f' });
     const found = Object.keys(this._fromPreset).length;
     // Core entities the card needs; warn about what is missing (not while a preset is not detected, its field says so).
     const has = (k) => { const id = r.entities[k]; return !!(id && this._hass.states[id]); };
@@ -11734,7 +12421,9 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     };
     const custom = Array.isArray(this._config.tiles);
     const controls = r.controls.map((c) => (typeof c === 'string' ? c : c?.entity)).filter(Boolean);
-    const data = { ...this._config, entities: shown, controls, timeline_marks: !!this._config.timeline_marks, timeline_details: this._config.timeline_details !== false,
+    // Further rooms (#392) are edited beside the room temperature, inside the entities; a plain entity id becomes an entry.
+    const roomRows = Array.isArray(this._config.rooms) ? this._config.rooms.map((r) => (typeof r === 'string' ? { temperature: r } : r)) : undefined;
+    const data = { ...this._config, entities: roomRows ? { ...shown, rooms: roomRows } : shown, controls, timeline_marks: !!this._config.timeline_marks, timeline_details: this._config.timeline_details !== false,
       errors: this._config.errors !== undefined ? this._config.errors : this._presetErrors,
       error_ok_text: (this._config.error_ok !== undefined ? this._config.error_ok : this._presetErrorOk).join(', '), tiles_custom: custom,
       flow_rate_unit: String(this._config.flow_rate_unit || 'l/h').replace('m3/h', 'm³/h'), spread_unit: this._config.spread_unit || 'K',
@@ -11778,7 +12467,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     if (!!value.all_entities !== !!this._allEntities) { this._allEntities = !!value.all_entities; this._render(); return; }
     const own = this._config.entities || {};
     const shownBefore = { ...this._fromPreset, ...Object.fromEntries(Object.entries(own).filter(([, v]) => v)) };
-    const next = value.entities || {};
+    const { rooms: roomList, ...next } = value.entities || {};
     const ents = {};
     new Set([...Object.keys(next), ...Object.keys(own), ...Object.keys(this._fromPreset)]).forEach((k) => {
       const v = next[k];
@@ -11790,6 +12479,11 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       }
     });
     const config = { ...value };
+    // Further rooms (#392) come from the entities section of the form but belong to the top level; empty fields are left out.
+    if (roomList !== undefined) {
+      const rooms = (Array.isArray(roomList) ? roomList : []).map((r) => Object.fromEntries(Object.entries(r || {}).filter(([, v]) => v)));
+      if (rooms.length) config.rooms = rooms; else delete config.rooms;
+    }
     // Nested translations are YAML-only; ha-form does not render them and therefore may omit them from value-changed.
     if (this._config.texts && value.texts === undefined) config.texts = this._config.texts;
     if (this._config.tile_sources && value.tile_sources === undefined) config.tile_sources = this._config.tile_sources;
@@ -11866,6 +12560,9 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     if (!value.buffer && !(value.buffer === false && keepFalse && stored.storage !== 'combined')) delete config.buffer;
     // series_bypass only matters as false next to a series buffer; the switch's default (true) is not written.
     if (!config.series_buffer || value.series_bypass !== false) delete config.series_bypass;
+    // A buffer replaces the separator (#493): both are the hydraulic separation, and the card rejects the two together.
+    if (!value.hydraulic_separator || stored.storage === 'combined' || config.buffer || config.series_buffer) delete config.hydraulic_separator;
+    if (!value.boiler_parallel) delete config.boiler_parallel;
     if (!value.dhw_type || value.dhw_type === HeatpumpFlowCard._storageOf({ ...config, dhw_type: undefined }, found).dhw || (value.dhw_type === storedBefore.dhw && this._config.dhw_type === undefined)
       || (value.dhw_type === 'tank_in_tank' && stored.storage !== 'combined')) delete config.dhw_type;
     const errorOk = String(value.error_ok_text || '').split(',').map((state) => state.trim()).filter(Boolean);

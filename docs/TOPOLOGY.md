@@ -26,7 +26,7 @@ When extending a column, identify which parts compete for the same space. Includ
 
 These checks cover label bounds, selected appliance bodies, heater flanges, pipe endpoints, visible pipe strokes (a pipe under an appliance is hidden and does not count) and the condensate tray line on the edge of the heat pump box, which labels keep the label gap from. A pipe stroke is sampled every 4 units; the points of each path are taken from the browser once and reused, since the topology test draws the same pipes thousands of times. The hydraulic continuity checks cover connections. Decorative artwork still requires visual review.
 
-The snapshot runs in English with short values. A second pass draws every demo and combination again with the longest translation of each text over all built-in languages, wide values (`-13.3 °C`, `1,444 l/h`, kW) and long circuit names, and runs the collision checks only (#395). A label whose length depends on the language, a name or a value carries a width budget in schematic units (`data-fit`): wider text first leaves out its prefix, then ends in "…". In English every label must fit its budget without shortening, so the budgets stay honest; a label marked `data-fit-pre="optional"` stands where even English leaves its prefix out by design (the heating pressure next to a mixer or a radiator). `test/topology.html?only=<regular expression>` draws only the matching cases and leaves them on the page.
+The snapshot runs in English with short values. A second pass draws every demo and combination again with the longest translation of each text over all built-in languages, wide values (`-13.3 °C`, `1,444 l/h`, kW) and long circuit names, and runs the collision checks only (#395). A label whose length depends on the language, a name or a value carries a width budget in schematic units (`data-fit`): wider text gets slightly smaller type, a second place with more room (`data-wide`) or several lines (`data-wrap`, `data-rows`), then type down to 78 %, and only then leaves out its prefix and ends in "…". The card's own words must fit without being shortened in every language (section 6 of the test); only names a user wrote may end in "…". The one exception are the two temperatures beside the source pipe, which show the value alone where a translation is too long. A label marked `data-fit-pre="optional"` stands where even English leaves its prefix out by design (the heating pressure next to a mixer or a radiator). `test/topology.html?only=<regular expression>` draws only the matching cases and leaves them on the page.
 
 The test keeps up with new parts and languages by choosing cases, not by counting them (#395):
 
@@ -187,7 +187,8 @@ Not every combination exists, and that is intended: a storage strategy is one ch
 | Solar thermal | into DHW tank | into DHW tank | into DHW tank | into the lower zone | target follows the storage |
 | Wood stove | – | yes | – | yes | needs thermal separation and volume; series buffers are too small |
 | Boiler in series (hybrid) | yes | yes | yes | yes | sits on the flow pipe before the valve |
-| Boiler in parallel (bivalent) | – | yes | – | yes | needs a store as hydraulic separation |
+| Boiler in parallel (bivalent, `boiler_parallel`) | yes | yes | yes | yes | fixed slot under the heat pump (x 60–280, y 490–552), its flow and return joined to the heat pump's by tees with a check valve on each flow; air source only, not with a second outdoor unit at the buffer, which uses the same room (#493) |
+| Hydraulic separator (`hydraulic_separator`) | yes | – | – | – | fixed slot on the flow and return between the heat pump and the diverter valve (x 330–380); the circuits run their own loop behind it; with or without a parallel boiler; left out where the boiler stays in series (#493) |
 | Second outdoor unit at the buffer (`units[].target: buffer`) | – | yes | – | – | fixed slot under the heat pump (x 50–290, y 548–626), its pipes into the buffer bottom at x 560 and 600; the drawing grows to 650 units (#173) |
 | Cooling | yes | yes, if the buffer is a cooling buffer | yes | bypasses the storage | a combined tank holds hot water and is never cooled |
 | Heating circuits 1–6 | yes | yes | yes | yes | |
@@ -284,7 +285,7 @@ Shipped separately as the tile `dhw_loss` (cool-down in K/h from verified standb
 | 3 | Phase 1 combined storage and `dhw_type` as fixed slots – **done** ([#133](https://github.com/Sturmi77/heatpump-hydraulic-card/pull/133), 0.14.0) | next minor | step 2 |
 | 4 | Phase 3a boiler in series as a fixed slot – **done for 0.17** | 0.17 after the guided setup | step 2; manual contract first |
 | 5 | Decision point: fixed slots or component refactor (0c/0d) for the tail – **decided for 0.22: fixed slots** (#493 second part, #173), see above | – | requests after steps 3–4 |
-| 6 | Phase 2 wood stove, boiler in parallel | following minors | step 5 |
+| 6 | Phase 2 wood stove, boiler in parallel – **boiler in parallel and hydraulic separator built as fixed slots** (#493 second part); the wood stove remains | following minors | step 5 |
 
 Steps 3 and 4 are independent of each other; whichever has its input first goes first.
 

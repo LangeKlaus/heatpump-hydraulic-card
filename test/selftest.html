@@ -8078,7 +8078,7 @@
   }
 
 
-  // Mixed circuit measuring points: independent pump placement, measured labels and estimated animation only.
+  // Mixed circuit: pump placement, flow animation and shared supply colours.
   {
     const setup = setups.find((s) => s.name === 'Mixed underfloor circuit');
     const make = async (extra = {}, readings = {}, entities = {}) => {
@@ -8224,41 +8224,37 @@
       let rejected = false; try { const c = new C(); c.setConfig({ [key]: 'sideways' }); } catch { rejected = true; }
       check(rejected, `mixed circuit: invalid ${key} is rejected`);
     }
-  }
-
-  // Shared buffer supply colour follows a buffer top reading, else the first valid unmixed circuit.
-  {
-    const setup = setups.find((s) => s.name === 'Mixed underfloor circuit');
+    // Shared buffer supply colour follows a buffer top reading, else the first valid unmixed circuit.
     const base = setup.states('heat');
-    const make = async (config = {}, states = {}, entities = {}) => {
+    const makeColour = async (config = {}, states = {}, entities = {}) => {
       const card = mount({ ...setup.config, ...config, entities: { ...setup.config.entities, buffer_top: 'sensor.buffer_top_test', ...entities } },
         hassOf(toStates({ ...base, ...states })));
       await wait(20); return card;
     };
     const colour = (card, id) => card.shadowRoot.getElementById(`p-${id}`).style.getPropertyValue('--pc');
-    let card = await make({}, { 'sensor.buffer_top_test': 'unavailable' });
-    const direct = card._vlColor(36); const mixed = card._vlColor(27.4);
+    card = await makeColour({}, { 'sensor.buffer_top_test': 'unavailable' });
+    const direct = card._vlColor(36); const mixedColour = card._vlColor(27.4);
     check(colour(card, 'hc-trunk-vl') === direct && colour(card, 'hc-up2') === direct
       && colour(card, 'hc-feed2') === direct && colour(card, 'hc-vl') === direct,
     'shared buffer supply: the direct circuit colours the trunk, riser and mixer supply when the buffer reading is unavailable');
-    check(colour(card, 'hc-vl2') === mixed && colour(card, 'hc-vl2') !== colour(card, 'hc-feed2'),
+    check(colour(card, 'hc-vl2') === mixedColour && colour(card, 'hc-vl2') !== colour(card, 'hc-feed2'),
       'shared buffer supply: the mixed circuit keeps its own measured temperature after the mixer');
     card.remove();
-    card = await make({}, { 'sensor.buffer_top_test': ['40', '°C'] });
+    card = await makeColour({}, { 'sensor.buffer_top_test': ['40', '°C'] });
     check(colour(card, 'hc-trunk-vl') === card._vlColor(40) && colour(card, 'hc-feed2') === card._vlColor(40),
       'shared buffer supply: a valid buffer top reading takes precedence over direct circuits');
     card.remove();
-    card = await make({ hc_count: 3 }, { 'sensor.buffer_top_test': 'unavailable', 'sensor.mc_direct3': ['32', '°C'] },
+    card = await makeColour({ hc_count: 3 }, { 'sensor.buffer_top_test': 'unavailable', 'sensor.mc_direct3': ['32', '°C'] },
       { hc_flow: null, hc3_flow: 'sensor.mc_direct3' });
     check(colour(card, 'hc-trunk-vl') === card._vlColor(32) && colour(card, 'hc-up2') === card._vlColor(32)
       && colour(card, 'hc-up3') === card._vlColor(32),
     'shared buffer supply: the first available unmixed circuit can follow a mixed circuit');
     card.remove();
-    card = await make({}, { 'sensor.buffer_top_test': 'unknown', 'sensor.mc_mixed_flow': ['27.4', '°C'] }, { hc_flow: null });
+    card = await makeColour({}, { 'sensor.buffer_top_test': 'unknown', 'sensor.mc_mixed_flow': ['27.4', '°C'] }, { hc_flow: null });
     check(colour(card, 'hc-trunk-vl') === card._vlColor(NaN) && colour(card, 'hc-feed2') === card._vlColor(NaN),
       'shared buffer supply: no valid unmixed reading keeps the unknown colour, without using the mixed or heat pump flow');
     card.remove();
-    card = await make({}, { 'sensor.buffer_top_test': 'unknown' }, { hc_flow: null, hc2_mixer: 'sensor.missing' });
+    card = await makeColour({}, { 'sensor.buffer_top_test': 'unknown' }, { hc_flow: null, hc2_mixer: 'sensor.missing' });
     check(colour(card, 'hc-trunk-vl') === card._vlColor(NaN),
       'shared buffer supply: a mapped mixer with a missing state cannot make its mixed circuit a direct circuit');
     card.remove();

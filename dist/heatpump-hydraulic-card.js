@@ -7127,7 +7127,7 @@ class HeatpumpFlowCard extends HTMLElement {
       hcType: this._hcType,
       hcs: this._hcCount > 1 ? this._hcTypes.slice(0, this._hcCount).join() : '',
       mixers: Array.from({ length: this._hcCount }, (_, n) => (this._hasMixer(n + 1) ? 1 : 0)).join(''),
-      ...(Array.from({ length: this._hcCount }, (_, n) => this._mixedCircuit(n + 1)).some(Boolean) ? { mixedCircuits: Array.from({ length: this._hcCount }, (_, x) => [this._pumpAfterMixer(x + 1), this._has(this._hk(x + 1, 'volume_after'))]) } : {}),
+      ...(Array.from({ length: this._hcCount }, (_, n) => this._mixedCircuit(n + 1)).some(Boolean) ? { mixedCircuits: Array.from({ length: this._hcCount }, (_, x) => [this._pumpAfterMixer(x + 1), !!this._e[this._hk(x + 1, 'volume_after')]]) } : {}),
       src: this._sourceType,
       unit: this._unitKey(),
       boiler: ['boiler_state', 'boiler_power', 'boiler_flow'].some((k) => this._has(k)),
@@ -8838,7 +8838,7 @@ class HeatpumpFlowCard extends HTMLElement {
   // without position feedback, so opening and closing are motor pulses and hc_mixer is shown as reported, not read as a position.
   _hasMixer(n) { return ['mixer', 'mixer_opening', 'mixer_closing'].some((key) => this._has(this._hk(n, key))); }
   _pumpAfterMixer(n) { return this._hasMixer(n) && this._config[this._hk(n, 'pump_position')] === 'after_mixer'; }
-  _mixedCircuit(n) { return this._hasMixer(n); }
+  _mixedCircuit(n) { return this._hasMixer(n) && (this._pumpAfterMixer(n) || !!this._e[this._hk(n, 'volume_after')]); }
   _circuitOffset(n) {
     return (n - 1) * HFC_CIRCUIT_PITCH + Array.from({ length: n - 1 }, (_, x) => this._mixedCircuit(x + 1) ? (this._pumpAfterMixer(x + 1) ? 48 : 24) : 0).reduce((a, b) => a + b, 0);
   }
@@ -11192,7 +11192,10 @@ class HeatpumpFlowCard extends HTMLElement {
         const mixerMapped = ['mixer', 'mixer_opening', 'mixer_closing'].some((key) => this._e[this._hk(n, key)]);
         return mixerMapped ? NaN : this._n(this._hk(n, 'flow'));
       });
-      const sharedFlow = P.buffer ? pick(this._n('buffer_top'), ...directFlow) : tCommonFlow;
+      const splitCircuits = F.circuits.some(({ n }) => this._mixedCircuit(n) ||
+        (['mixer', 'mixer_opening', 'mixer_closing'].some((key) => this._e[this._hk(n, key)]) &&
+          (this._config[this._hk(n, 'pump_position')] === 'after_mixer' || this._e[this._hk(n, 'volume_after')])));
+      const sharedFlow = P.buffer && splitCircuits ? pick(this._n('buffer_top'), ...directFlow) : measuredBuffer ? pick(this._n('buffer_top'), tCommonFlow) : NaN;
       // Without a buffer the circuits carry the heat pump's water: while it defrosts, the trunk and a circuit without a mixer keep the
       // colour of the flow instead of jumping back to the temperature of their sensor (#524). A buffer or a mixer can still deliver
       // warmer water, so they keep their own colour.
@@ -11208,7 +11211,7 @@ class HeatpumpFlowCard extends HTMLElement {
         stroke(`hc-vl${s}`, cHc); stroke(`hc-body${s}`, cHc); stroke(`hc-rl${s}`, this._rlColor(tHcR));
         const split = this._mixedCircuit(n);
         const cFeed = thawing ? cFlow : P.buffer ? this._vlColor(sharedFlow) : split ? this._vlColor(tCommonFlow) : cHc;
-        if (n > 1) { stroke(`hc-up${s}`, cFeed); stroke(`hc-down${s}`, this._rlColor(tHcR)); }
+        if (n > 1) { stroke(`hc-up${s}`, splitCircuits ? cFeed : cHc); stroke(`hc-down${s}`, this._rlColor(tHcR)); }
         if (split) {
           stroke(`hc-feed${s}`, cFeed);
           stroke(`hc-feed-rl${s}`, this._rlColor(tHcR));

@@ -8122,10 +8122,16 @@
     card = await make({ hc2_pump_position: 'before_mixer' }, {
       'sensor.mc_floor_volume': ['500', 'l/h'], 'sensor.mc_mixer': ['50', '%'],
     }, { hc2_volume: 'sensor.mc_floor_volume', hc2_volume_after: null });
-    check(near(card._flowModel().circuits[1].mix.after, 1000) && near(dur(card, 'hc-feed2'), 2) && near(dur(card, 'hc-body2'), 1),
+    check(near(card._flowModel().circuits[1].mix.after, 1000) && near(dur(card, 'hc-body2'), 1),
       'mixed circuit: upstream measurement can estimate the downstream animation');
-    check(q(card, 't-hc-vol2').getAttribute('x') === '720' && q(card, 't-hc-vol2').textContent.includes('500'),
-      'mixed circuit: upstream measurement stays before the mixer');
+    check(!q(card, 'p-hc-feed2') && q(card, 't-hc-vol2').getAttribute('x') === '720'
+      && q(card, 't-hc-vol2').getAttribute('y') === '394' && q(card, 't-hc-vol2').textContent.includes('500')
+      && card._circuitOffset(2) === HFC_CIRCUIT_PITCH,
+      'mixed circuit: existing configuration keeps its original pipe, label and circuit spacing');
+    card.remove();
+    card = await make({ hc2_pump_position: 'before_mixer' }, {}, { hc2_volume_after: 'sensor.missing_flow' });
+    check(card._mixedCircuit(2) && !!q(card, 'p-hc-feed2') && q(card, 'impeller2').previousElementSibling.getAttribute('cx') === '720',
+      'mixed circuit: a configured downstream meter enables the split even if its entity is missing');
     card.remove();
 
     for (const [value, unit] of [['6.65', 'l/min'], ['0.399', 'm³/h'], ['399', 'L/h']]) {

@@ -10394,8 +10394,8 @@
     check(offered(cfg).join() === 'building_loss,building_limit,building_load' && !offered({ tile_sources: { heat_heating: 'sensor.hh' } }).length,
       `#427: the editor offers the building tiles only with a heat counter and an outdoor temperature (${offered(cfg)})`);
     const names = (c) => C._formSchema(c, { options: [], names: [] }).schema.flatMap(function k(n) { return n.schema ? n.schema.flatMap(k) : [n.name]; });
-    check(names({ ...cfg, tiles: ['building_load'] }).includes('design_outdoor_temperature') && !names({ ...cfg, tiles: ['spread'] }).includes('design_outdoor_temperature')
-      && names({ ...cfg, tiles: [] }).includes('heating_limit'), '#427: the editor asks the design temperature with a building tile, and the heating limit with the circuit');
+    check(names({ ...cfg, tiles: ['building_load'] }).includes('design_outdoor_temperature') && names({ ...cfg, tiles: ['spread'] }).includes('design_outdoor_temperature')
+      && names({ ...cfg, tiles: [] }).includes('heating_limit'), '#427: the editor asks the design temperature and the heating limit with the building, whichever tiles are chosen');
     let refused = ''; try { new C().setConfig({ design_outdoor_temperature: 'cold' }); } catch (err) { refused = err.message; }
     check(/design_outdoor_temperature must be/.test(refused), `#427: a design temperature must be a number or an entity (${refused})`);
 
@@ -10418,8 +10418,8 @@
     check(scatterKey && tiles[scatterKey] === '–' && Object.keys(tiles).some((k) => /^Heating limit · days scatter/.test(k)) && Object.keys(tiles).some((k) => /^Heating load · days scatter/.test(k)),
       `#427 A5: below R² 0.7 the tiles show no value and say that the days scatter (${JSON.stringify(tiles)})`);
     card.remove();
-    check(names({ ...cfg, tiles: ['building_loss'] }).includes('building_start') && !names({ ...cfg, tiles: ['spread'] }).includes('building_start')
-      && names({ ...cfg, tiles: ['spread'], building_start: '2026-11-16' }).includes('building_start'), '#427 A5: the editor asks the start with a building tile, or once it is set');
+    check(names({ ...cfg, tiles: ['building_loss'] }).includes('building_start') && names({ ...cfg, tiles: ['spread'] }).includes('building_start')
+      && names({ ...cfg, tiles: ['spread'], building_start: '2026-11-16' }).includes('building_start'), '#427 A5: the editor asks the start with the building, whichever tiles are chosen');
     refused = ''; try { new C().setConfig({ building_start: '16.11.2026' }); } catch (err) { refused = err.message; }
     let accepted = true; try { new C().setConfig({ building_start: '2026-11-16' }); } catch (err) { accepted = !/building_start/.test(err.message); }
     check(/building_start must be a date/.test(refused) && accepted, `#427 A5: building_start must be a date (${refused})`);
@@ -10695,10 +10695,52 @@
     const keysOf = (n) => (n.schema ? n.schema.flatMap(keysOf) : [n.name]);
     const names = (cfg, tiles) => C._formSchema(cfg, tiles).schema.flatMap(keysOf);
     check(names({ tiles: ['building_loss'] }, { options: [], names: [] }).includes('building_start') && names({ building_start: '2026-11-16' }).includes('building_start')
-      && !names({}).includes('building_start'),
+      && names({}).includes('building_start'),
       '0.23.1: the editor asks the building start with a building tile, and shows a set start with the default tiles too');
     // The run comparison loads: lt and hu name the number of days.
     check(/\{d\}/.test(HFC_I18N.lt.run_cmp_loading) && /\{d\}/.test(HFC_I18N.hu.run_cmp_loading), `0.23.1: lt and hu name the days of the run comparison (${HFC_I18N.lt.run_cmp_loading} / ${HFC_I18N.hu.run_cmp_loading})`);
+  }
+
+  // 55. Usability: the editor groups its options by topic instead of one long "Advanced" list: installation and drawing, heating
+  // circuits, the sensors, tiles and quick controls, building and costs, timeline and details, display, expert settings. The building
+  // (design outdoor temperature, start, heating limit of each circuit) and the price stand in one section, whichever tiles are chosen.
+  {
+    const C = customElements.get('heatpump-hydraulic-card');
+    const tilesArg = { options: [], names: [] };
+    const top = (config) => C._formSchema(config, tilesArg).schema;
+    const leaves = (n) => (n.schema ? n.schema.flatMap(leaves) : [n.name]);
+    const sectionOf = (config, field) => top(config).find((n) => leaves(n).includes(field))?.name;
+    const order = top({ hc_count: 2, tiles: ['spread'] }).filter((n) => n.type === 'expandable').map((n) => n.name);
+    const expected = ['sec_system', 'sec_circuits', 'entities', 'tiles_section', 'analysis', 'sec_timeline', 'sec_display', 'sec_advanced'];
+    check(JSON.stringify([...new Set(order)]) === JSON.stringify(expected) && order[order.length - 1] === 'sec_advanced',
+      `usability: the editor sections follow the topics (${[...new Set(order)].join(', ')})`);
+    const where = { storage: 'sec_system', buffer: 'sec_system', unit_style: 'sec_system', primary_pump: 'sec_system', source_type: 'sec_system',
+      hc_type: 'sec_circuits', hc2_name: 'sec_circuits', hc2_pump_name: 'sec_circuits', hc_flow_label: 'sec_circuits',
+      controls: 'tiles_section', tiles_custom: 'tiles_section', tiles: 'tiles_section',
+      price_fixed: 'analysis', price_entity: 'analysis', design_outdoor_temperature: 'analysis', building_start: 'analysis', heating_limit: 'analysis', hc2_heating_limit: 'analysis',
+      timeline: 'sec_timeline', details_open: 'sec_timeline', language: 'sec_display', narrow_focus: 'sec_display', flow_rate_unit: 'sec_display',
+      prefix: 'sec_advanced', power_threshold: 'sec_advanced', errors: 'sec_advanced', diagnostic: 'sec_advanced', brine_pressure_min: 'sec_advanced',
+      hc_count: '', layout: '', theme: '', title: '' };
+    const misplaced = Object.entries(where).filter(([field, sec]) => sectionOf({ hc_count: 2, tiles: ['spread'] }, field) !== sec).map(([f]) => `${f} in ${sectionOf({ hc_count: 2, tiles: ['spread'] }, f)}`);
+    check(misplaced.length === 0, `usability: each option stands in its section (${misplaced.join(', ')})`);
+    const entityGroups = top({ hc_count: 2 }).filter((n) => n.name === 'entities').flatMap(leaves);
+    check(!entityGroups.includes('heating_limit') && !entityGroups.includes('hc2_heating_limit') && entityGroups.includes('hc_flow') && entityGroups.includes('room'),
+      'usability: the heating limit is with the building, not among the sensors of the circuit');
+    check(['design_outdoor_temperature', 'building_start', 'price_fixed', 'heating_limit'].every((f) => top({}).flatMap(leaves).includes(f)),
+      'usability: building and costs are offered without an own tile selection');
+    const analysis = top({ hc_count: 2 }).find((n) => n.name === 'analysis');
+    check(analysis.schema.some((n) => n.name === 'entities' && leaves(n).join() === 'heating_limit,hc2_heating_limit'), 'usability: the heating limits are written under entities, one per circuit');
+    const L = C._formSchema({}).L;
+    check(L.sec_analysis === 'Building and costs' && L.sec_advanced === 'Expert settings' && /365 days/.test(L.building_start_help), 'usability: the sections and the building fields are named and explained');
+    // The editor writes the price and the heating limit without an own tile selection.
+    const ed = document.createElement('heatpump-flow-card-editor'); let out;
+    ed.addEventListener('config-changed', (ev) => { out = ev.detail.config; });
+    const h = hassOf(toStates({ 'sensor.out': ['3', '°C'], 'number.limit': ['15', '°C'] }));
+    ed.setConfig({ entities: { outdoor: 'sensor.out' } }); ed.hass = h; await wait(10);
+    ed._changed({ ...ed._form.data, price_fixed: 0.3, design_outdoor_temperature: -14, building_start: '2026-11-16', entities: { ...ed._form.data.entities, heating_limit: 'number.limit' } });
+    check(out.price === 0.3 && out.design_outdoor_temperature === -14 && out.building_start === '2026-11-16' && out.entities.heating_limit === 'number.limit' && !('tiles' in out),
+      `usability: the editor writes price, design temperature, start and heating limit with the default tiles (${JSON.stringify(out)})`);
+    ed.remove();
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

@@ -3040,7 +3040,11 @@ const HFC_EDITOR = {
     controls: 'Quick controls (switch, button, select, number …)', details_open: 'Details open by default',
     from_preset: 'Found by the preset', more_fields: 'More fields',
     sum_help: 'Sum of these entities',
-    sec_advanced: 'Advanced',
+    sec_advanced: 'Expert settings',
+    sec_system: 'Installation and drawing', sec_circuits: 'Heating circuits', sec_tiles: 'Tiles and quick controls',
+    sec_analysis: 'Building and costs', sec_timeline: 'Timeline and details', sec_display: 'Display',
+    design_help: 'From the national tables for the location (DIN/TS 12831-1, ÖNORM B 8110-5, SIA 2028). It sets where the tile "Heating load" reads the line; without it, at the coldest day.',
+    building_start_help: 'First day after a new heat pump, its commissioning or a new heating curve; days before it are left out of the energy signature. Empty: the last 365 days.',
     tiles_custom: 'Own tile selection', tiles: 'Tiles (drag to sort)',
     tiles_custom_help: 'Off: default tiles. On: pick tiles and periods from what this installation provides; an empty list hides the row.',
     tiles_yaml: 'Some tiles have their own name, entity, price or action: edit them in YAML.',
@@ -3150,7 +3154,11 @@ const HFC_EDITOR = {
     controls: 'Schnellbedienung (Schalter, Taste, Auswahl, Zahl …)', details_open: 'Details standardmäßig offen',
     from_preset: 'Von der Voreinstellung gefunden', more_fields: 'Weitere Felder',
     sum_help: 'Summe dieser Entitäten',
-    sec_advanced: 'Erweitert',
+    sec_advanced: 'Experteneinstellungen',
+    sec_system: 'Anlage und Zeichnung', sec_circuits: 'Heizkreise', sec_tiles: 'Kacheln und Schnellbedienung',
+    sec_analysis: 'Gebäude und Kosten', sec_timeline: 'Zeitleiste und Details', sec_display: 'Anzeige',
+    design_help: 'Aus den Normtabellen für den Standort (DIN/TS 12831-1, ÖNORM B 8110-5, SIA 2028). Hier liest die Kachel „Heizlast“ die Gerade ab; ohne Wert am kältesten Tag.',
+    building_start_help: 'Erster Tag nach neuer Wärmepumpe, Inbetriebnahme oder neuer Heizkurve; frühere Tage bleiben aus der Energiesignatur. Leer: die letzten 365 Tage.',
     tiles_custom: 'Eigene Kachelauswahl', tiles: 'Kacheln (zum Sortieren ziehen)',
     tiles_custom_help: 'Aus: Standardkacheln. An: Kacheln und Zeiträume aus dem wählen, was diese Anlage liefert; eine leere Liste blendet die Zeile aus.',
     tiles_yaml: 'Einige Kacheln haben einen eigenen Namen, eine eigene Entität, einen Preis oder eine Aktion: im YAML bearbeiten.',
@@ -4862,6 +4870,8 @@ const HFC_LOSS = { hours: 48, minWindow: 3, settle: 0.5, drawOff: 1.5, rise: 1.0
 const HFC_RUNS = { seriesGap: 60, dataGap: 2, dhwTail: 5 };
 // Least gap between two labels in schematic units, or they read as one text (#395; the same as LABEL_GAP of the drawing tests).
 const HFC_LABEL_GAP = 2;
+// The heating limit set in the controller of each circuit (#427); the editor shows these keys with the building, not with the circuits.
+const HFC_HEATING_LIMITS = ['heating_limit', 'hc2_heating_limit', 'hc3_heating_limit', 'hc4_heating_limit', 'hc5_heating_limit', 'hc6_heating_limit'];
 // Fitting a label to its width budget (_fitText): `near` is a type size that still reads as the same, `small` the smallest one before
 // words are lost, `line` the line height of a label in several lines.
 const HFC_FIT = { near: 0.9, small: 0.78, line: 1.12 };
@@ -5139,6 +5149,8 @@ class HeatpumpFlowCard extends HTMLElement {
       temperature: { label: L.rooms_temperature, selector: { entity: { domain: 'sensor' } } },
       humidity: { label: L.rooms_humidity, selector: { entity: { domain: 'sensor' } } },
     } } } };
+    // A section of options by topic: collapsed, its fields in a grid, written to the top level of the configuration.
+    const section = (name, schema) => ({ type: 'expandable', name, flatten: true, title: L[name], schema: [{ type: 'grid', name: '', schema }] });
     const hcTypeSel = (name) => ({ name, selector: { select: { mode: 'dropdown', options: HFC_EMITTERS.map((value) => ({ value, label: L[`hc_${value}`] })) } } });
     // A YAML list (sum of several entities) keeps a picker for several entities. On/off keys offer the domains of their kind. With
     // opts.fits (the editor, #194) a measuring key offers the entities whose unit, device class or domain fits its kind, plus what
@@ -5174,95 +5186,15 @@ class HeatpumpFlowCard extends HTMLElement {
         {
           type: 'grid', name: '', schema: [
             { name: 'title', selector: { text: {} } },
-            hcTypeSel('hc_type'),
             { name: 'hc_count', selector: { number: { min: 1, max: HFC_MAX_HC, step: 1, mode: 'box' } } },
             { name: 'layout', selector: { select: { mode: 'dropdown', options: HFC_LAYOUTS.map((v) => ({ value: v, label: L[`layout_${v}`] })) } } },
-             { name: 'theme', selector: { select: { mode: 'dropdown', options: HFC_THEMES.map((v) => ({ value: v, label: L[`theme_${v}`] })) } } },
-            ...['hc2_type', 'hc3_type', 'hc4_type', 'hc5_type', 'hc6_type'].filter(keep).map(hcTypeSel),
+            { name: 'theme', selector: { select: { mode: 'dropdown', options: HFC_THEMES.map((v) => ({ value: v, label: L[`theme_${v}`] })) } } },
           ],
         },
-        {
-          name: 'controls',
-          selector: { entity: { multiple: true, domain: HFC_CONTROL_DOMAINS } },
-        },
-        // Tile selection (editor only): a sortable list of the tiles this installation can fill.
-        ...(tiles ? [{ name: 'tiles_custom', selector: { boolean: {} } }] : []),
-        ...(tiles && Array.isArray(config.tiles)
-          ? [{ name: 'tiles', selector: { select: { multiple: true, reorder: true, mode: 'dropdown', options: tiles.choices || tiles.options } } },
-            // Second step (#481): the period of a chosen statistic; 7 and 30 days add the trend.
-            ...(tiles.steps?.length ? [{ type: 'grid', name: '', schema: [
-              { name: 'tile_pick', selector: { select: { mode: 'dropdown', options: tiles.steps.map((s) => ({ value: s.value, label: s.label })) } } },
-              { name: 'tile_period', selector: { select: { mode: 'dropdown', options: (tiles.periodWords[tiles.focus?.key] || [])
-                .map((p) => ({ value: p.value, label: HFC_ROLLING[p.value] ? `${p.word} · ${L.period_trend}` : p.word })) } } },
-            ] }] : []),
-            { name: 'tile_entity', selector: { entity: {} } },
-            // Names of the tiles that show an entity or a card value (#481).
-            ...(tiles.names.length ? [{ type: 'expandable', name: 'tile_names', flatten: true, title: L.tile_names,
-              schema: tiles.names.map((t) => ({ name: t.field, selector: { text: {} } })) }] : [])] : []),
-        // Price for the cost tile: a fixed number or an entity (both write `price`).
-        ...(tiles && Array.isArray(config.tiles) ? [{
-          type: 'grid', name: '', schema: [
-            { name: 'price_fixed', selector: { number: { min: 0, max: 10, step: 0.001, mode: 'box' } } },
-            { name: 'price_entity', selector: { entity: { domain: ['sensor', 'input_number', 'number'] } } },
-          ],
-        }] : []),
-        // The design outdoor temperature, once a tile of the building is chosen (#427); an entity (YAML) keeps its value.
-        ...(tiles && Array.isArray(config.tiles) && typeof config.design_outdoor_temperature !== 'string'
-          && config.tiles.some((t) => /^building_/.test(HeatpumpFlowCard._tileSpec(t)?.key || '')) ? [{ name: 'design_outdoor_temperature',
-          selector: { number: { ...(opts.fahrenheit ? { min: -40, max: 50 } : { min: -40, max: 10 }), step: 1, mode: 'box', unit_of_measurement: opts.fahrenheit ? '°F' : '°C' } } }] : []),
-        // The first day of the energy signature (A5), with the building tiles or once it is set.
-        // Shown once it is set, also with the default tiles, so a cutoff that applies can be changed or cleared (Codex review of #670).
-        ...(config?.building_start || (tiles && Array.isArray(config.tiles) && config.tiles.some((t) => /^building_/.test(HeatpumpFlowCard._tileSpec(t)?.key || '')))
-          ? [{ name: 'building_start', selector: { date: {} } }] : []),
-        ...(opts.fits ? [{ name: 'all_entities', selector: { boolean: {} } }] : []),
-        // Core fields first, the further fields of a group in "More fields" (#193): open as soon as the configuration sets one of
-        // them. Source fields of an air heat pump are left out unless the configuration sets them (so they can be cleared).
-        ...groups.map(([sec, keys]) => {
-          // Further rooms (#392) stand below the room temperature of circuit 1; they are written to the top level of the configuration.
-          const withRooms = (list) => {
-            if (sec !== 'sec_hc' || hcCount >= HFC_MAX_HOUSE_ROWS) return list;
-            const at = list.findIndex((f) => f.name === 'room');
-            return [...list.slice(0, at < 0 ? list.length : at + 1), roomsField, ...list.slice(at < 0 ? list.length : at + 1)];
-          };
-          const ownSet = (k) => { const v = config?.entities?.[k]; return v !== undefined && v !== null && v !== 'none' && v !== ''; };
-          const air = (opts.sourceType || config?.source_type || 'air') === 'air';
-          const shown = keys.filter((k) => !(air && HFC_SOURCE_KEYS.includes(k) && !ownSet(k)));
-          const core = shown.filter((k) => HFC_CORE_FIELDS.includes(k.replace(/^hc[2-6]_/, 'hc_').replace(/^hc_room/, 'room')));
-          const more = shown.filter((k) => !core.includes(k));
-          return {
-            type: 'expandable', name: 'entities', title: L[sec],
-            schema: core.length && more.length ? [...withRooms(core.map(entitySchema)), {
-              type: 'expandable', name: `${sec}_more`, flatten: true, title: L.more_fields, expanded: more.some(ownSet), schema: more.map(entitySchema),
-            }] : withRooms(shown.map(entitySchema)),
-          };
-        }),
-        {
-          type: 'expandable', name: 'advanced', flatten: true, title: L.sec_advanced, schema: [{
-            type: 'grid', name: '', schema: [
-              { name: 'prefix', selector: { text: {} } },
-              { name: 'device', selector: { device: {} } },
-              { name: 'source_type', selector: { select: { mode: 'dropdown', options: HFC_SOURCES.map((v) => ({ value: v, label: L[`src_${v}`] })) } } },
-              { name: 'power_sources', selector: { select: { mode: 'dropdown', options: [{ value: 'auto', label: L.ps_auto }, { value: 'manual', label: L.ps_manual }] } } },
-              { name: 'errors', selector: { entity: { multiple: true } } },
-              { name: 'error_ok_text', selector: { text: {} } },
-              ...(opts.valve ? [{ name: 'valve_dhw_text', selector: { text: {} } }, { name: 'valve_heating_text', selector: { text: {} } }] : []),
-              { name: 'power_threshold', selector: { number: { min: 0, max: 2000, step: 10, mode: 'box', unit_of_measurement: 'W' } } },
-              { name: 'animations', selector: { select: { mode: 'dropdown', options: HFC_ANIMATIONS.map((v) => ({ value: v, label: L[`animations_${v}`] })) } } },
-              { name: 'flow_speed', selector: { number: { min: 0.2, max: 3, step: 0.1, mode: 'slider' } } },
-              { name: 'source_spread', selector: { boolean: {} } },
-              ...['brine_pressure_min', 'brine_pressure_crit', 'brine_pressure_max', 'hc_pressure_min', 'hc_pressure_crit', 'hc_pressure_max']
-                .map((name) => ({ name, selector: { number: { min: 0, max: 20, step: 0.1, mode: 'box', unit_of_measurement: 'bar' } } })),
-              { name: 'language', selector: { select: { mode: 'dropdown', options: languageOptions } } },
-              { name: 'fullscreen', selector: { boolean: {} } },
-              { name: 'diagnostic', selector: { boolean: {} } },
-              { name: 'hc_flow_label', selector: { boolean: {} } },
-              { name: 'hc_return_label', selector: { boolean: {} } },
-              { name: 'dew_point_margin', selector: { number: { min: 0, max: 10, step: 0.5, mode: 'box', unit_of_measurement: 'K' } } },
-              { name: 'narrow_values', selector: { boolean: {} } },
-              { name: HFC_NARROW_FOCUS, selector: { boolean: {} } },
-              { name: 'flow_rate_unit', selector: { select: { mode: 'dropdown', options: HFC_FLOW_UNITS.map((v) => ({ value: v, label: v })) } } },
-              { name: 'spread_unit', selector: { select: { mode: 'dropdown', options: HFC_SPREAD_UNITS.map((v) => ({ value: v, label: v })) } } },
-              { name: 'buffer_values', selector: { select: { mode: 'dropdown', options: HFC_BUFFER_VALUES.map((v) => ({ value: v, label: L[`buffer_values_${v}`] })) } } },
+        // The options by topic (usability work after 0.23.1): what the installation is, its circuits, its sensors, what the card shows
+        // and works out, how it looks, and the expert values last. Every section writes the flat options of the configuration.
+        section('sec_system', [
+          { name: 'source_type', selector: { select: { mode: 'dropdown', options: HFC_SOURCES.map((v) => ({ value: v, label: L[`src_${v}`] })) } } },
               { name: 'storage', selector: { select: { mode: 'dropdown', options: HFC_STORAGES.map((v) => ({ value: v, label: L[`storage_${v}`] })) } } },
               { name: 'dhw_type', selector: { select: { mode: 'dropdown', options: HFC_DHW_TYPES.filter((v) => v !== 'tank_in_tank' || combined).map((v) => ({ value: v, label: L[`dhw_type_${v}`] })) } } },
               ...(combined ? [{ name: 'storage_dhw_share', selector: { number: { min: HFC_DHW_SHARE.min, max: HFC_DHW_SHARE.max, step: HFC_DHW_SHARE.step, mode: 'slider', unit_of_measurement: '%' } } }] : []),
@@ -5277,7 +5209,14 @@ class HeatpumpFlowCard extends HTMLElement {
                 ...HFC_SWITCH_POINTS.filter((name) => typeof config[name] !== 'string')
                   .map((name) => ({ name, selector: { number: { ...(opts.fahrenheit ? { min: -22, max: 86 } : { min: -30, max: 30 }), step: 1, mode: 'box', unit_of_measurement: opts.fahrenheit ? '°F' : '°C' } } })),
               ] : []),
-              ...['hc_name', 'hc2_name', 'hc3_name', 'hc4_name', 'hc5_name', 'hc6_name'].filter(keep).map((name) => ({ name, selector: { text: {} } })),
+              { name: 'primary_pump', selector: { boolean: {} } },
+              // Pump names are optional: an empty field leaves the pump unnamed (#493).
+              { name: 'primary_pump_name', selector: { text: {} } },
+              { name: 'dhw_pump', selector: { boolean: {} } },
+              ...(config && (config.dhw_pump || config.entities?.dhw_pump_state) ? [{ name: 'dhw_pump_name', selector: { text: {} } }] : []),
+              // The circulation pump is drawn with the loop, which needs the house (a room value).
+              ...(config && ['circulation', 'circulation_start', 'circulation_end', 'circulation_schedule'].some((k) => config.entities?.[k])
+                && Object.keys(config.entities || {}).some((k) => /^(hc[2-6]_)?room(_target|_humidity)?$/.test(k) && config.entities[k]) ? [{ name: 'circulation_pump_name', selector: { text: {} } }] : []),
               { name: 'unit_style', selector: { select: { mode: 'dropdown', options: HFC_UNIT_STYLES.map((v) => ({ value: v, label: L[`unit_${v}`] })) } } },
               ...(config && (config.unit_style === 'vaillant' || ((!config.unit_style || config.unit_style === 'auto') && config.preset === 'vaillant'))
                 ? [{ name: 'unit_size', selector: { select: { mode: 'dropdown', options: HFC_UNIT_SIZES.map((v) => ({ value: v, label: L[`size_${v}`] })) } } }] : []),
@@ -5290,22 +5229,103 @@ class HeatpumpFlowCard extends HTMLElement {
                 ? [{ name: 'unit_size', selector: { select: { mode: 'dropdown', options: ['medium', 'large'].map((v) => ({ value: v, label: L[`size_vies_${v}`] })) } } }] : []),
               ...(config && ['bosch_compact', 'buderus_compact', 'bosch', 'buderus'].includes(config.unit_style)
                 ? [{ name: 'unit_size', selector: { select: { mode: 'dropdown', options: ['medium', 'large'].map((v) => ({ value: v, label: L[`size_${config.unit_style.endsWith('_compact') ? 'compact' : 'wide'}_${v}`] || L[`size_pana_${v}`] })) } } }] : []),
-              { name: 'primary_pump', selector: { boolean: {} } },
-              // Pump names are optional: an empty field leaves the pump unnamed (#493).
-              { name: 'primary_pump_name', selector: { text: {} } },
-              ...['hc_pump_name', 'hc2_pump_name', 'hc3_pump_name', 'hc4_pump_name', 'hc5_pump_name', 'hc6_pump_name'].filter(keep).map((name) => ({ name, selector: { text: {} } })),
-              { name: 'dhw_pump', selector: { boolean: {} } },
-              ...(config && (config.dhw_pump || config.entities?.dhw_pump_state) ? [{ name: 'dhw_pump_name', selector: { text: {} } }] : []),
-              // The circulation pump is drawn with the loop, which needs the house (a room value).
-              ...(config && ['circulation', 'circulation_start', 'circulation_end', 'circulation_schedule'].some((k) => config.entities?.[k])
-                && Object.keys(config.entities || {}).some((k) => /^(hc[2-6]_)?room(_target|_humidity)?$/.test(k) && config.entities[k]) ? [{ name: 'circulation_pump_name', selector: { text: {} } }] : []),
+        ]),
+        section('sec_circuits', [
+          ...['hc_type', 'hc2_type', 'hc3_type', 'hc4_type', 'hc5_type', 'hc6_type'].filter(keep).map(hcTypeSel),
+          ...['hc_name', 'hc2_name', 'hc3_name', 'hc4_name', 'hc5_name', 'hc6_name'].filter(keep).map((name) => ({ name, selector: { text: {} } })),
+          // Pump names are optional: an empty field leaves the pump unnamed (#493).
+          ...['hc_pump_name', 'hc2_pump_name', 'hc3_pump_name', 'hc4_pump_name', 'hc5_pump_name', 'hc6_pump_name'].filter(keep).map((name) => ({ name, selector: { text: {} } })),
+          { name: 'hc_flow_label', selector: { boolean: {} } },
+          { name: 'hc_return_label', selector: { boolean: {} } },
+          { name: 'dew_point_margin', selector: { number: { min: 0, max: 10, step: 0.5, mode: 'box', unit_of_measurement: 'K' } } },
+        ]),
+        ...(opts.fits ? [{ name: 'all_entities', selector: { boolean: {} } }] : []),
+        // Core fields first, the further fields of a group in "More fields" (#193): open as soon as the configuration sets one of
+        // them. Source fields of an air heat pump are left out unless the configuration sets them (so they can be cleared).
+        ...groups.map(([sec, keys]) => {
+          // Further rooms (#392) stand below the room temperature of circuit 1; they are written to the top level of the configuration.
+          const withRooms = (list) => {
+            if (sec !== 'sec_hc' || hcCount >= HFC_MAX_HOUSE_ROWS) return list;
+            const at = list.findIndex((f) => f.name === 'room');
+            return [...list.slice(0, at < 0 ? list.length : at + 1), roomsField, ...list.slice(at < 0 ? list.length : at + 1)];
+          };
+          const ownSet = (k) => { const v = config?.entities?.[k]; return v !== undefined && v !== null && v !== 'none' && v !== ''; };
+          const air = (opts.sourceType || config?.source_type || 'air') === 'air';
+          // The heating limit set in the controller stands with the building (#427), not among the circuit's sensors.
+          const shown = keys.filter((k) => !(air && HFC_SOURCE_KEYS.includes(k) && !ownSet(k)) && !HFC_HEATING_LIMITS.includes(k));
+          const core = shown.filter((k) => HFC_CORE_FIELDS.includes(k.replace(/^hc[2-6]_/, 'hc_').replace(/^hc_room/, 'room')));
+          const more = shown.filter((k) => !core.includes(k));
+          return {
+            type: 'expandable', name: 'entities', title: L[sec],
+            schema: core.length && more.length ? [...withRooms(core.map(entitySchema)), {
+              type: 'expandable', name: `${sec}_more`, flatten: true, title: L.more_fields, expanded: more.some(ownSet), schema: more.map(entitySchema),
+            }] : withRooms(shown.map(entitySchema)),
+          };
+        }),
+        {
+          type: 'expandable', name: 'tiles_section', flatten: true, title: L.sec_tiles, expanded: Array.isArray(config?.tiles), schema: [
+            { name: 'controls', selector: { entity: { multiple: true, domain: HFC_CONTROL_DOMAINS } } },
+            // Tile selection (editor only): a sortable list of the tiles this installation can fill.
+            ...(tiles ? [{ name: 'tiles_custom', selector: { boolean: {} } }] : []),
+            ...(tiles && Array.isArray(config.tiles)
+              ? [{ name: 'tiles', selector: { select: { multiple: true, reorder: true, mode: 'dropdown', options: tiles.choices || tiles.options } } },
+                // Second step (#481): the period of a chosen statistic; 7 and 30 days add the trend.
+                ...(tiles.steps?.length ? [{ type: 'grid', name: '', schema: [
+                  { name: 'tile_pick', selector: { select: { mode: 'dropdown', options: tiles.steps.map((s) => ({ value: s.value, label: s.label })) } } },
+                  { name: 'tile_period', selector: { select: { mode: 'dropdown', options: (tiles.periodWords[tiles.focus?.key] || [])
+                    .map((p) => ({ value: p.value, label: HFC_ROLLING[p.value] ? `${p.word} · ${L.period_trend}` : p.word })) } } },
+                ] }] : []),
+                { name: 'tile_entity', selector: { entity: {} } },
+                // Names of the tiles that show an entity or a card value (#481).
+                ...(tiles.names.length ? [{ type: 'expandable', name: 'tile_names', flatten: true, title: L.tile_names,
+                  schema: tiles.names.map((t) => ({ name: t.field, selector: { text: {} } })) }] : [])] : []),
+          ],
+        },
+        // Building and costs: the price of the cost tile and the energy signature (#427), always here, whichever tiles are chosen.
+        {
+          type: 'expandable', name: 'analysis', flatten: true, title: L.sec_analysis, schema: [
+            { type: 'grid', name: '', schema: [
+              { name: 'price_fixed', selector: { number: { min: 0, max: 10, step: 0.001, mode: 'box' } } },
+              { name: 'price_entity', selector: { entity: { domain: ['sensor', 'input_number', 'number'] } } },
+              // The design outdoor temperature; an entity (YAML) keeps its value.
+              ...(typeof config?.design_outdoor_temperature !== 'string' ? [{ name: 'design_outdoor_temperature',
+                selector: { number: { ...(opts.fahrenheit ? { min: -40, max: 50 } : { min: -40, max: 10 }), step: 1, mode: 'box', unit_of_measurement: opts.fahrenheit ? '°F' : '°C' } } }] : []),
+              { name: 'building_start', selector: { date: {} } },
+            ] },
+            // The heating limit set in the controller of each circuit, an entity: written under `entities` like the sensors.
+            { type: 'grid', name: 'entities', schema: HFC_HEATING_LIMITS.filter(keep).map(entitySchema) },
+          ],
+        },
+        section('sec_timeline', [
               { name: 'timeline', selector: { boolean: {} } },
               ...(config && config.timeline ? [{ name: 'timeline_hours', selector: { number: { min: 3, max: 72, step: 1, mode: 'box', unit_of_measurement: 'h' } } }, { name: 'timeline_details', selector: { boolean: {} } }, { name: 'timeline_marks', selector: { boolean: {} } }] : []),
               { name: 'details_open', selector: { boolean: {} } },
-              ...(config && config.layout === 'wall' ? [{ name: 'wall_timeout', selector: { number: { min: 0, max: 600, step: 1, mode: 'box', unit_of_measurement: 's' } } }] : []),
-            ],
-          }],
-        },
+        ]),
+        section('sec_display', [
+          { name: 'language', selector: { select: { mode: 'dropdown', options: languageOptions } } },
+          { name: 'animations', selector: { select: { mode: 'dropdown', options: HFC_ANIMATIONS.map((v) => ({ value: v, label: L[`animations_${v}`] })) } } },
+          { name: 'flow_speed', selector: { number: { min: 0.2, max: 3, step: 0.1, mode: 'slider' } } },
+          { name: 'narrow_values', selector: { boolean: {} } },
+          { name: HFC_NARROW_FOCUS, selector: { boolean: {} } },
+          { name: 'flow_rate_unit', selector: { select: { mode: 'dropdown', options: HFC_FLOW_UNITS.map((v) => ({ value: v, label: v })) } } },
+          { name: 'spread_unit', selector: { select: { mode: 'dropdown', options: HFC_SPREAD_UNITS.map((v) => ({ value: v, label: v })) } } },
+          { name: 'buffer_values', selector: { select: { mode: 'dropdown', options: HFC_BUFFER_VALUES.map((v) => ({ value: v, label: L[`buffer_values_${v}`] })) } } },
+          { name: 'source_spread', selector: { boolean: {} } },
+          { name: 'fullscreen', selector: { boolean: {} } },
+          ...(config && config.layout === 'wall' ? [{ name: 'wall_timeout', selector: { number: { min: 0, max: 600, step: 1, mode: 'box', unit_of_measurement: 's' } } }] : []),
+        ]),
+        section('sec_advanced', [
+          { name: 'prefix', selector: { text: {} } },
+          { name: 'device', selector: { device: {} } },
+          { name: 'power_sources', selector: { select: { mode: 'dropdown', options: [{ value: 'auto', label: L.ps_auto }, { value: 'manual', label: L.ps_manual }] } } },
+          { name: 'power_threshold', selector: { number: { min: 0, max: 2000, step: 10, mode: 'box', unit_of_measurement: 'W' } } },
+          { name: 'errors', selector: { entity: { multiple: true } } },
+          { name: 'error_ok_text', selector: { text: {} } },
+          ...(opts.valve ? [{ name: 'valve_dhw_text', selector: { text: {} } }, { name: 'valve_heating_text', selector: { text: {} } }] : []),
+              ...['brine_pressure_min', 'brine_pressure_crit', 'brine_pressure_max', 'hc_pressure_min', 'hc_pressure_crit', 'hc_pressure_max']
+                .map((name) => ({ name, selector: { number: { min: 0, max: 20, step: 0.1, mode: 'box', unit_of_measurement: 'bar' } } })),
+          { name: 'diagnostic', selector: { boolean: {} } },
+        ]),
       ],
       // Keys of circuits 2 to 6 reuse the labels of circuit 1 (hc2_flow → hc_flow, hc2_room → room).
       // A switch point is entered in the unit of the installation (#625), its label names that unit; so do the design outdoor
@@ -12804,6 +12824,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       const named = tiles.names.find((t) => t.field === s.name);
       if (named) return named.preview ? L.tile_preview.replace('{value}', named.preview) : '';
       if (s.name === 'price_entity') return L.price_help;
+      if (s.name === 'design_outdoor_temperature') return L.design_help;
+      if (s.name === 'building_start') return L.building_start_help;
       if (s.name === 'errors') return L.errors_help;
       if (s.name === 'error_ok_text') return L.error_ok_help;
       if (s.name === 'valve_dhw_text' || s.name === 'valve_heating_text') return L.valve_help.replace('{state}', valveState ?? '–');
@@ -12839,12 +12861,9 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       data.tile_period = tiles.focus?.period || '';
       tiles.names.forEach((t) => { data[t.field] = t.name; });
     }
-    this._priceShown = custom;
-    if (custom) {
-      const p = this._config.price;
-      data.price_fixed = typeof p === 'number' ? p : undefined;
-      data.price_entity = typeof p === 'string' ? p : undefined;
-    }
+    // The price stands with the building and costs, whichever tiles are chosen.
+    this._priceShown = true;
+    { const p = this._config.price; data.price_fixed = typeof p === 'number' ? p : undefined; data.price_entity = typeof p === 'string' ? p : undefined; }
     this._form.data = data;
   }
 

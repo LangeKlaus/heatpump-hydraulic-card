@@ -27,6 +27,7 @@
     "aux_hours": "The backup heater counts hours for hot water only.",
     "energy_total": "Electricity is counted per use (heating, hot water, cooling); the stat tiles read each.",
     "heat_total": "No heat counter; the controller's Yield Total is the environmental yield only.",
+    "env_energy": "The controller's Yield Total refreshes only when something reads it over ebusd (#634); the env_energy tile adds the heat pump's yield counters per use instead.",
     "cond_temp": "No condensation temperature register.",
     "superheat": "No superheat register.",
     "cutout_high_pressure": "No cut-out counters.",

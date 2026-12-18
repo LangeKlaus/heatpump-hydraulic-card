@@ -1901,6 +1901,33 @@
     check(!tileProbe({ preset: 'vaillant_ebus', tile_sources: { energy: 'none' } })._tileSource('energy', 'today'), '#634: tile_sources energy: none keeps the electricity tile away');
     states['sensor.hmu_dhw_electricity_total'].state = 'unavailable'; delete states['sensor.hmu_dhw_electricity_total'];
     check(!tileProbe({ preset: 'vaillant_ebus' })._tileSource('energy', 'today'), '#634: a single per-use counter is no total electricity');
+    // 0.23.1 (#634): the controller's YieldTotal moved only when something read it (COP total ≈ 1.0). The heat of a use is now the
+    // HMU's yield of that use plus its electricity, so the COP heating tile appears; the environmental energy is the yield counters.
+    add('sensor.vrc700_yield_total', 'yield_total', '900', 'kWh');
+    add('sensor.hmu_yield_heating', 'yield_heating', '27500', 'kWh');
+    add('sensor.hmu_yield_heating_today', 'yield_heating_today', '27.5', 'kWh');
+    add('sensor.hmu_heating_electricity_today', 'heating_electricity_today', '10900', 'Wh');
+    states['sensor.hmu_yield_heating'].attributes.state_class = 'total_increasing';
+    const yr = C._resolve({ preset: 'vaillant_ebus' }, hass());
+    check(JSON.stringify(yr.tiles.heat_heating) === JSON.stringify({ today: { sum: ['sensor.hmu_yield_heating_today', 'sensor.hmu_heating_electricity_today'] }, total: { sum: ['sensor.hmu_yield_heating', 'sensor.hmu_heating_electricity_total'] } })
+      && JSON.stringify(yr.tiles.env_energy) === JSON.stringify({ today: { sum: ['sensor.hmu_yield_heating_today'] }, total: { sum: ['sensor.hmu_yield_heating'] } })
+      && !yr.entities.env_energy && !yr.tiles.heat_dhw,
+      `#634: heat heating = yield + electricity, environmental energy from the yield counters, not YieldTotal (${JSON.stringify(yr.tiles.heat_heating)} / ${JSON.stringify(yr.tiles.env_energy)})`);
+    const yp = tileProbe({ preset: 'vaillant_ebus' });
+    const copToday = yp._tileSource('cop_heating', 'today');
+    check(copToday && Math.abs(yp._srcValue(copToday, 'cop', 'today') - 38.4 / 10.9) < 1e-9 && yp._tileEntity(copToday, 'today') === 'sensor.hmu_yield_heating_today',
+      `#634: COP heating today = (27.5 + 10.9) / 10.9 kWh, as the integration's own figure (${JSON.stringify(copToday)})`);
+    const heatMonth = yp._tileSource('heat_heating', 'month');
+    check(JSON.stringify(heatMonth) === JSON.stringify({ sum: [{ stat: 'sensor.hmu_yield_heating' }, { stat: 'sensor.hmu_heating_electricity_total' }] })
+      && !yp._tileSource('heat', 'month'), `#634: heat of a month from the statistics of both counters; one use alone is no heat total (${JSON.stringify(heatMonth)})`);
+    add('sensor.hmu_yield_dhw', 'yield_dhw', '6100', 'kWh'); add('sensor.hmu_dhw_electricity_total', 'dhw_electricity_total', '2500000', 'Wh');
+    ['sensor.hmu_yield_dhw', 'sensor.hmu_dhw_electricity_total'].forEach((id) => { states[id].attributes.state_class = 'total_increasing'; });
+    const heatAll = tileProbe({ preset: 'vaillant_ebus' })._tileSource('heat', 'month');
+    check(JSON.stringify(heatAll) === JSON.stringify({ sum: [heatMonth, { sum: [{ stat: 'sensor.hmu_yield_dhw' }, { stat: 'sensor.hmu_dhw_electricity_total' }] }] }),
+      `#634: with hot water the heat total adds both uses, so the COP total has heat and electricity (${JSON.stringify(heatAll)})`);
+    check(!tileProbe({ preset: 'vaillant_ebus', tile_sources: { heat_heating: 'none' } })._tileSource('cop_heating', 'today'), '#634: tile_sources heat_heating: none removes the summed heat');
+    delete states['sensor.hmu_heating_electricity_today'];
+    check(!C._resolve({ preset: 'vaillant_ebus' }, hass()).tiles.heat_heating?.today, '#634: without the electricity of the day there is no heat of the day');
   }
   {
     // #547: aroTHERM plus VWL 55/6 with arotherm-genia-ebusd, rmalbrecht's entity ids (German names) while heating. Entities by
@@ -5014,6 +5041,9 @@
     `#502: circuit and zone under the home name next to the home-level entities under the account (${e.hc_flow} / ${e.room})`);
     check(r.tiles.energy_heating?.today === 'sensor.haus_device_1_heating_device_consumed_electrical_energy_heating' && r.tiles.heat_heating?.today === 'sensor.haus_device_1_heating_device_heat_generated_heating',
       `#502: the daily energy of the heat pump, not of the station or the boiler (${r.tiles.energy_heating?.today})`);
+    // Codex review of #667: the heating limit of the circuit is found under the home name, like the circuit's other entities.
+    e = resolve({ ...hybrid, 'number.haus_circuit_0_heat_demand_limited_by_outside_temperature': ['16', '°C'] }).entities;
+    check(e.heating_limit === 'number.haus_circuit_0_heat_demand_limited_by_outside_temperature', `#502/#427: the heating limit under the home name (${e.heating_limit})`);
     e = resolve({ 'sensor.acc_energy_manager_state': 'HEATING', 'sensor.next_system_flow_temperature': ['30', '°C'], 'sensor.next_circuit_0_current_flow_temperature': ['29', '°C'] }, { preset: 'vaillant', prefix: 'acc' }).entities;
     check(e.hc_flow === 'sensor.acc_circuit_0_current_flow_temperature', `#502: with two homes the other prefix is the other home, not a second prefix (${e.hc_flow})`);
     // Codex review of #507: other homes stay out of the COP and of the choice of the heat pump; an unavailable system value leaves
@@ -10298,6 +10328,35 @@
     check(got.ids.rooms.join() === 'sensor.room,sensor.room2' && got.days.find((d) => d.t === day(10)).room === 22,
       `#427: the room of the house is the mean of the circuits (${got.ids.rooms}, ${got.days.find((d) => d.t === day(10))?.room})`);
     card.remove();
+    // 0.23.1 (Codex review of #664, #665, #666): a room or PV key given as a list reads all its sensors; a day on which a cooling
+    // counter or boiler sensor has no value, from its first row on, stays out; a boiler mapped by its power alone, without
+    // statistics, makes the value a guide.
+    const pvW = (w) => ({ state: String(w), attributes: { unit_of_measurement: 'W', state_class: 'measurement' } });
+    const listRows = { ...rows, 'sensor.room3': rows['sensor.room'].map((x) => ({ ...x, mean: 23 })), 'sensor.pv1': rows['sensor.out'].map((x) => ({ start: x.start, mean: 300 })),
+      'sensor.pv2': rows['sensor.out'].filter((x) => x.start !== day(9)).map((x) => ({ start: x.start, mean: 200 })) };
+    queries = [];
+    card = mount({ ...cfg, entities: { ...cfg.entities, room: ['sensor.room', 'sensor.room3'], pv: ['sensor.pv1', 'sensor.pv2'] } },
+      { ...buildingHass(listRows), states: toStates({ ...states, 'sensor.room3': temp, 'sensor.pv1': pvW(300), 'sensor.pv2': pvW(200) }) });
+    card._buildingDays(); await wait(20);
+    got = card._buildingDays();
+    const q2 = queries.find((m) => m.type === 'recorder/statistics_during_period')?.statistic_ids.join();
+    check(JSON.stringify(got.ids.rooms) === JSON.stringify([['sensor.room', 'sensor.room3']]) && got.days.find((d) => d.t === day(10)).room === 22
+      && q2 === 'sensor.hh,sensor.hc,sensor.out,sensor.room,sensor.room3,sensor.boiler,sensor.pv1,sensor.pv2',
+      `0.23.1: a room list is the mean of its sensors (${JSON.stringify(got.ids.rooms)}, ${got.days.find((d) => d.t === day(10))?.room}, ${q2})`);
+    check(got.days.find((d) => d.t === day(10)).pv === 500 && Number.isNaN(got.days.find((d) => d.t === day(9)).pv),
+      `0.23.1: the PV of a day is the sum of all its sensors, none without all of them (${got.days.find((d) => d.t === day(10))?.pv})`);
+    card.remove();
+    const gapRows = { ...rows, 'sensor.hc': rows['sensor.hc'].filter((x) => x.start >= day(20) && x.start !== day(8)), 'sensor.boiler': rows['sensor.boiler'].filter((x) => x.start !== day(12)) };
+    card = mount(cfg, buildingHass(gapRows)); card._buildingDays(); await wait(20);
+    const gts = card._buildingDays().days.map((d) => d.t);
+    check(!gts.includes(day(8)) && !gts.includes(day(12)) && gts.includes(day(25)) && gts.includes(day(7)),
+      '0.23.1: a day without the cooling counter or the boiler sensor stays out; before the cooling counter existed the days count');
+    card.remove();
+    card = mount({ entities: { outdoor: 'sensor.out', boiler_power: 'sensor.bp' }, tile_sources: { heat_heating: 'sensor.hh' } },
+      { ...buildingHass(rows), states: toStates({ ...states, 'sensor.bp': { state: '0', attributes: { unit_of_measurement: 'W' } } }) });
+    const bIds = card._buildingIds();
+    check(bIds.boilerUnknown === true && !bIds.boiler, `0.23.1: a boiler mapped by its power without statistics makes the value a guide (${JSON.stringify(bIds)})`);
+    card.remove();
 
     // The tiles: heat loss, heating limit (with the setting of the controller) and heating load at the design temperature.
     const tileCfg = { ...cfg, entities: { ...cfg.entities, heating_limit: 'number.limit' }, design_outdoor_temperature: -12, tiles: ['building_loss', 'building_limit', 'building_load'] };
@@ -10583,6 +10642,63 @@
     check(q(c, 'house-row2').classList.contains('nf-two') && shown(q(c, 't-house-room2').querySelector('.house-target')),
       '#315: narrow_focus keeps the target in two-line rows');
     c.remove();
+    // Codex review of #669: the value of a two-line row, in its larger type on a line of its own, stays inside the house in every
+    // language (measured on screen, as the line is moved by a transform).
+    // A wider font (letter spacing) stands for the fonts of Linux, where the value shrinks to fit.
+    const nfBad = []; let nfShrunk = 0;
+    for (const [lang, spacing] of [...langs.map((l) => [l, '']), ['en', '2px'], ['sl', '2px']]) {
+      const nfStates = { ...states, 'sensor.r2': ['-19.4', '°C'], 'sensor.t2': ['22.5', '°C'] };
+      c = mount({ ...cfg, hc_count: 2, narrow_focus: true, language: lang }, hassOf(toStates(nfStates)));
+      c.style.display = 'block'; c.style.width = '380px'; c.style.letterSpacing = spacing; await wait(30); c.hass = hassOf(toStates(nfStates)); await wait(10);
+      const house = c.shadowRoot.querySelector('.house').getBoundingClientRect(); const v = q(c, 't-house-room2').getBoundingClientRect();
+      if (spacing && q(c, 't-house-room2').style.fontSize) nfShrunk++;
+      if (!q(c, 'house-row2').classList.contains('nf-two') || !q(c, 't-house-room2').querySelector('.house-target') || v.left < house.left - 0.5 || v.right > house.right + 0.5) {
+        nfBad.push(`${lang}${spacing ? ' wide' : ''}: ${txt(c, 't-house-room2')} ${v.left.toFixed(1)}–${v.right.toFixed(1)} in ${house.left.toFixed(1)}–${house.right.toFixed(1)}`);
+      }
+      c.remove();
+    }
+    check(nfBad.length === 0 && nfShrunk === 2, `#315: the named target of a two-line row fits the house in ${langs.length} languages, in a wide font by smaller type (${nfShrunk}; ${nfBad.join(' | ')})`);
+  }
+
+  // 54. 0.23.1, Codex review of #661 and #664–#670: a rolling COP over a summed electricity takes the days every counter has; the
+  // colours of the PV legend; a layout rebuild when the energy signature or a series buffer sensor comes; the editor asks the
+  // building start with the default tiles too; the lt and hu texts of the run comparison keep their number of days.
+  {
+    const C = customElements.get('heatpump-hydraulic-card');
+    // Rolling sums: heat on days 1–7, the heating electricity on 1–7, the hot-water electricity only on 2–7: the COP of 7 days
+    // covers days 2–7 for all three counters.
+    const probe = Object.create(C.prototype);
+    const D0 = Date.UTC(2026, 11, 1); const starts = Array.from({ length: 62 }, (_, n) => D0 + n * 86400000);
+    probe._dayStarts = () => starts;
+    const last = starts.length - 1;
+    const series = { heat: new Map(), eh: new Map(), ed: new Map() };
+    for (let k = 1; k <= 7; k++) { const t = starts[last - k]; series.heat.set(t, 30); series.eh.set(t, 8); if (k <= 6) series.ed.set(t, 2); }
+    probe._dayValues = (id) => series[id];
+    const cop = { ratio: [[{ days: 'heat' }, 'energy'], [{ sum: [{ days: 'eh' }, { days: 'ed' }] }, 'energy']] };
+    check(probe._rolling(cop) && Math.abs(probe._rollingValue(cop, 'cop', '7d') - 3) < 1e-9 && probe._rollingValue({ sum: [{ days: 'eh' }, { days: 'ed' }] }, 'energy', '7d') === 60,
+      `0.23.1: a rolling COP over summed electricity covers the days all counters have (${probe._rollingValue(cop, 'cop', '7d')})`);
+    // The legend dots take the colours of the points.
+    const css = String(C.styles);
+    check(['low', 'mid', 'high'].every((k) => css.includes(`.sg-key .k-pt.pv-${k}`)), '0.23.1: the PV legend dots carry the colours of the points');
+    // Layout signature: the energy signature and the sensors of a series buffer rebuild the drawing when they come.
+    const sigOf = (config, states) => { const c = mount(config, hassOf(toStates(states))); const v = JSON.parse(c._layoutSignature()); c.remove(); return v; };
+    const kwhS = { state: '1', attributes: { unit_of_measurement: 'kWh', state_class: 'total_increasing' } };
+    const tS = { state: '1', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } };
+    const withBuilding = sigOf({ entities: { outdoor: 'sensor.out' }, tile_sources: { heat_heating: 'sensor.hh' } }, { 'sensor.out': tS, 'sensor.hh': kwhS });
+    const without = sigOf({ entities: { outdoor: 'sensor.out' } }, { 'sensor.out': tS });
+    check(withBuilding.building === true && !without.building, '0.23.1: the energy signature is part of the layout signature');
+    const sb = sigOf({ series_buffer: true, entities: { series_buffer_top: 'sensor.bt' } }, { 'sensor.bt': tS });
+    const sbNone = sigOf({ series_buffer: true }, {});
+    check(typeof sb.seriesSensors === 'string' && sb.seriesSensors.length > 0 && !sbNone.seriesSensors,
+      `0.23.1: the sensors of a series buffer are part of the layout signature (${sb.seriesSensors})`);
+    // The editor: default tiles include no building tile, a list that does asks the start.
+    const keysOf = (n) => (n.schema ? n.schema.flatMap(keysOf) : [n.name]);
+    const names = (cfg, tiles) => C._formSchema(cfg, tiles).schema.flatMap(keysOf);
+    check(names({ tiles: ['building_loss'] }, { options: [], names: [] }).includes('building_start') && names({ building_start: '2026-11-16' }).includes('building_start')
+      && !names({}).includes('building_start'),
+      '0.23.1: the editor asks the building start with a building tile, and shows a set start with the default tiles too');
+    // The run comparison loads: lt and hu name the number of days.
+    check(/\{d\}/.test(HFC_I18N.lt.run_cmp_loading) && /\{d\}/.test(HFC_I18N.hu.run_cmp_loading), `0.23.1: lt and hu name the days of the run comparison (${HFC_I18N.lt.run_cmp_loading} / ${HFC_I18N.hu.run_cmp_loading})`);
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

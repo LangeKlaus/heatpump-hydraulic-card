@@ -61,3 +61,7 @@ Only the sources the installation has are drawn: without a battery entity (manua
 The tiles `hours_heating`, `hours_dhw`, `hours_defrost` and `aux_hours` read the running-time counters of the integration, per heat pump (`hp1` … from `index.hp`): `sensor.<prefix>_hp1_<mode>_runtime_daily` for `today` and `…_runtime_total` for `total`, with `<mode>` `heating`, `hot_water`, `defrost` and `heating_rod` (the second heating stage, as `aux_hours`). Month and year come from the long-term statistics of the total.
 
 Source: lambda_heat_pumps V3.7 (grexha/lambda_heat_pumps, `const.py` `RUNTIME_MODES`, `sensor.py` `_runtime_description`): device class duration, unit h, state class `total_increasing` for the total and `total` for the daily counter, which starts again at midnight; only the total is enabled by default. Time between two polls more than 300 s apart (`MAX_RUNTIME_GAP_SECONDS`) is not counted. Checked on the reference installation (EU10L, V3.7 diagnostics) on 25 November 2026.
+
+## Heating limit
+
+`heating_limit` (the controller's heating limit beside the one the energy signature finds, #427) is the number `number.<prefix>_hc<n>_heating_limit_outside_temperature_number`, else the same id without `_number`. Source: lambda_heat_pumps `number.py`, the description `heating_limit_outside_temperature` (default 15 °C, range 5 to 25 °C, step 0.5) and the unique id `f"{description.key}_number"`, which gives the suffix; the reference installation (EU10L) has the id with the suffix. Circuit n of the card reads circuit n of the controller.

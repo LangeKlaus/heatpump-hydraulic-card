@@ -10644,18 +10644,20 @@
     c.remove();
     // Codex review of #669: the value of a two-line row, in its larger type on a line of its own, stays inside the house in every
     // language (measured on screen, as the line is moved by a transform).
-    const nfBad = [];
-    for (const lang of langs) {
+    // A wider font (letter spacing) stands for the fonts of Linux, where the value shrinks to fit.
+    const nfBad = []; let nfShrunk = 0;
+    for (const [lang, spacing] of [...langs.map((l) => [l, '']), ['en', '2px'], ['sl', '2px']]) {
       const nfStates = { ...states, 'sensor.r2': ['-19.4', '°C'], 'sensor.t2': ['22.5', '°C'] };
       c = mount({ ...cfg, hc_count: 2, narrow_focus: true, language: lang }, hassOf(toStates(nfStates)));
-      c.style.display = 'block'; c.style.width = '380px'; await wait(30); c.hass = hassOf(toStates(nfStates)); await wait(10);
+      c.style.display = 'block'; c.style.width = '380px'; c.style.letterSpacing = spacing; await wait(30); c.hass = hassOf(toStates(nfStates)); await wait(10);
       const house = c.shadowRoot.querySelector('.house').getBoundingClientRect(); const v = q(c, 't-house-room2').getBoundingClientRect();
+      if (spacing && q(c, 't-house-room2').style.fontSize) nfShrunk++;
       if (!q(c, 'house-row2').classList.contains('nf-two') || !q(c, 't-house-room2').querySelector('.house-target') || v.left < house.left - 0.5 || v.right > house.right + 0.5) {
-        nfBad.push(`${lang}: ${txt(c, 't-house-room2')} ${v.left.toFixed(1)}–${v.right.toFixed(1)} in ${house.left.toFixed(1)}–${house.right.toFixed(1)}`);
+        nfBad.push(`${lang}${spacing ? ' wide' : ''}: ${txt(c, 't-house-room2')} ${v.left.toFixed(1)}–${v.right.toFixed(1)} in ${house.left.toFixed(1)}–${house.right.toFixed(1)}`);
       }
       c.remove();
     }
-    check(nfBad.length === 0, `#315: the named target of a two-line row fits the house in ${langs.length} languages (${nfBad.join(' | ')})`);
+    check(nfBad.length === 0 && nfShrunk === 2, `#315: the named target of a two-line row fits the house in ${langs.length} languages, in a wide font by smaller type (${nfShrunk}; ${nfBad.join(' | ')})`);
   }
 
   // 54. 0.23.1, Codex review of #661 and #664–#670: a rolling COP over a summed electricity takes the days every counter has; the

@@ -6926,6 +6926,21 @@ class HeatpumpFlowCard extends HTMLElement {
       }
       if (max > 0) this._fitText(el, max);
     }
+    // A two-line row of narrow_focus sets its value on a line of its own in large type. A long target in a wide font (Firefox on
+    // Linux) would reach past the house, so value and target shrink together until they fit (Codex review of #669).
+    const house = svg.querySelector('.house');
+    for (const v of svg.querySelectorAll('.nf-two .house-row-value')) {
+      const t = v.querySelector('.house-target');
+      v.style.fontSize = ''; if (t) t.style.fontSize = '';
+      let b = null; let box = null; try { b = v.getBBox(); box = house?.getBBox(); } catch (err) { /* not laid out */ }
+      if (!b?.width || !box) continue;
+      const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(v).transform); const dx = m ? Number(m[1].split(',')[4]) || 0 : 0;
+      const room = box.x + box.width - HFC_LABEL_GAP - (b.x + dx);
+      if (room > 0 && b.width > room) {
+        const k = room / b.width; const own = parseFloat(getComputedStyle(v).fontSize); const target = t ? parseFloat(getComputedStyle(t).fontSize) : 0;
+        v.style.fontSize = `${(own * k).toFixed(2)}px`; if (t) t.style.fontSize = `${(target * k).toFixed(2)}px`;
+      }
+    }
   }
   // 1. slightly smaller type; 2. its other place with more room (data-wide: "x anchor width"); 3. several lines (data-wrap: up, down or
   // middle, the side they grow to from the label's place), also in slightly smaller type; 4. smaller type down to HFC_FIT.small;

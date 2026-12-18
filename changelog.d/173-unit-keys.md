@@ -1,0 +1,3 @@
+- Cascades: each unit in `units` can have its own `defrost` (#173). While a unit defrosts it adds no heat and shows no live COP, so a heat value from before the defrost no longer gives a COP of 17. The heat pump box shows the defrost of the units at the valve only; the timeline, the runs and the defrost counts still take every unit.
+- The unit at the buffer (`target: buffer`) can take its own `mode`, `fan_speed`, `source_in`, `flow` and `return` (#173): its box shows its status under the name, its fan turns at its own speed, its air inlet stands under the box, and its pipes show and take the colours of its own flow and return instead of the buffer's. Without these keys it is drawn as before.
+- New guide in `docs/features`: cascade of outdoor units.

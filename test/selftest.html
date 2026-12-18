@@ -9481,7 +9481,8 @@
       card.remove(); return out;
     };
     const heat = await view('heat');
-    check(heat.slot && heat.height === '0 0 1000 650' && heat.name === 'Unit 2', `the unit at the buffer is drawn under the heat pump, the drawing 650 units high (${heat.height}, ${heat.name})`);
+    // The demo gives unit 2 its own keys (block 57): a status line makes its box taller, its air inlet the drawing 686 units high.
+    check(heat.slot && heat.height === '0 0 1000 686' && heat.name === 'Unit 2', `the unit at the buffer is drawn under the heat pump, the drawing 686 units high (${heat.height}, ${heat.name})`);
     check(heat.box && heat.fan && heat.ubVl && heat.ubRl && heat.vl && heat.vlBuf, 'both units heat: the unit at the buffer and its pipes run, the heat pump heats the buffer through the valve');
     check(/^2,150 W → 7\.4 kW$/.test(heat.hp) && heat.cop === 'COP 3.4', `the heat pump box shows the unit at the valve, without the meter of the unit at the buffer (${heat.hp} · ${heat.cop})`);
     // A two-line status pushes the COP down to y 420, where the pipes of a ground loop leave the box: in the larger type of a narrow
@@ -10741,6 +10742,92 @@
     check(out.price === 0.3 && out.design_outdoor_temperature === -14 && out.building_start === '2026-11-16' && out.entities.heating_limit === 'number.limit' && !('tiles' in out),
       `usability: the editor writes price, design temperature, start and heating limit with the default tiles (${JSON.stringify(out)})`);
     ed.remove();
+  }
+
+  // 57. #173 for 0.24: keys of a single unit. `defrost` of a unit keeps the defrost with that unit: while it defrosts it adds no
+  // heat and has no live COP (unit 1 showed COP 17.3 during its defrost), and the defrost of the unit at the buffer stays out of
+  // the heat pump box. The unit at the buffer draws its status after the name (`mode`, `defrost`), its fan by `fan_speed`, its air
+  // inlet under its box (`source_in`) and the temperatures of its own pipes (`flow`, `return`), which also colour them. The status
+  // has its own line under the name (the box grows to y 652), so the card's words are never shortened for a long name. Without
+  // these keys the slot stays as in 0.22.
+  {
+    const demo = setups.find((s) => s.name === 'Cascade, second unit at the buffer');
+    const [u1, u2] = demo.config.units;
+    const view = async (scenario, patch = {}, cfg = demo.config) => {
+      const card = mount(cfg, hassOf(toStates({ ...demo.states(scenario), ...patch }))); await wait(20);
+      const root = card.shadowRoot; const txt = (id) => root.getElementById(id)?.textContent ?? null;
+      const cls = (id, c) => !!root.getElementById(id)?.classList.contains(c);
+      const out = { card, units: card._units(), hp: txt('t-hp-power'), cop: txt('t-hp-cop'), hpThaw: cls('hp-box', 'defrost'), name: txt('t-ub-name'), status: txt('t-ub-status'),
+        boxH: root.getElementById('ub-box')?.getAttribute('height'),
+        ub: txt('t-ub-power'), ubCop: txt('t-ub-cop'), ubOn: cls('ub-box', 'on'), ubThaw: cls('ub-box', 'defrost'), fan: cls('fan-ub', 'on'),
+        vl: txt('t-ub-vl'), rl: txt('t-ub-rl'), src: txt('t-ub-src'), vlColor: root.getElementById('p-ub-vl')?.style.getPropertyValue('--pc'),
+        rlColor: root.getElementById('p-ub-rl')?.style.getPropertyValue('--pc'), height: root.getElementById('svg')?.getAttribute('viewBox') };
+      return out;
+    };
+    // Unit 1 defrosts, unit 2 heats the buffer (the case of the report).
+    const thaw = await view('defrost');
+    check(thaw.units[0].defrost && thaw.units[0].heat === 0 && Number.isNaN(thaw.units[0].cop) && thaw.units[0].complete && !thaw.units[1].defrost,
+      `unit 1 defrosts by its own defrost: no heat, no live COP, its pair still complete; unit 2 does not defrost (${JSON.stringify(thaw.units.map((u) => [u.defrost, u.heat, u.cop]))})`);
+    check(thaw.hpThaw && thaw.hp === '180 W' && thaw.cop === '', `the heat pump box defrosts and shows the power alone, no heat and no COP (${thaw.hp} · "${thaw.cop}")`);
+    check(thaw.name === 'Unit 2' && thaw.status === 'Heating' && thaw.ub === '1,390 W → 4.6 kW' && thaw.ubCop === 'COP 3.3' && !thaw.ubThaw, `unit 2 keeps heating with its own COP (${thaw.status} · ${thaw.ub} · ${thaw.ubCop})`);
+    thaw.card.remove();
+    const tiles = mount({ ...demo.config, tiles: ['power', 'cop_live'] }, hassOf(toStates(demo.states('defrost')))); await wait(20);
+    const tileText = [...tiles.shadowRoot.querySelectorAll('#stats .stat .sv')].map((x) => x.textContent.trim()).join(' | '); tiles.remove();
+    check(tileText === '1,570 W | 2.9', `the tiles count the defrosting unit with its power and no heat: 4.6 kW / 1,570 W (${tileText})`);
+    // Unit 2 defrosts, unit 1 heats: the heat pump box keeps heating with its COP, the box of unit 2 says defrost.
+    const thaw2 = await view('heat', { 'sensor.cc_unit2_mode': 'defrost' });
+    check(!thaw2.hpThaw && thaw2.hp === '2,150 W → 7.4 kW' && thaw2.cop === 'COP 3.4' && !thaw2.card._defrostOn(),
+      `the defrost of the unit at the buffer stays out of the heat pump box (${thaw2.hp} · ${thaw2.cop})`);
+    check(thaw2.status === 'Defrost' && thaw2.ub === '1,370 W' && thaw2.ubCop === '' && thaw2.ubOn && thaw2.ubThaw,
+      `the box of unit 2 says defrost, shows its power alone and takes the defrost colour (${thaw2.status} · ${thaw2.ub})`);
+    const ids = thaw2.card._thawIds(); const valveIds = thaw2.card._thawIds('valve');
+    check(ids.join() === 'binary_sensor.cc_defrost,sensor.cc_unit2_mode' && valveIds.join() === 'binary_sensor.cc_defrost',
+      `the timeline and the defrost counts take the defrost of every unit, the heat pump box only those at the valve (${ids.join()} / ${valveIds.join()})`);
+    thaw2.card.remove();
+    // A `defrost` of the card and of a unit together: the list holds each entity once.
+    const both = mount({ ...demo.config, entities: { ...demo.config.entities, defrost: 'binary_sensor.cc_defrost' } }, hassOf(toStates(demo.states('heat')))); await wait(20);
+    check(both._thawIds().join() === 'binary_sensor.cc_defrost,sensor.cc_unit2_mode', `a defrost entity of the card and of a unit counts once (${both._thawIds().join()})`);
+    both.remove();
+    // Status, fan, air inlet and the unit's own pipe temperatures.
+    const heat = await view('heat');
+    check(heat.vl === 'VL 39.0 °C' && heat.rl === 'RL 33.1 °C' && heat.src === 'Air inlet -2.1 °C' && heat.boxH === '104' && heat.height === '0 0 1000 686',
+      `unit 2 shows its own flow and return at its pipes, its status in a taller box and its air inlet under it (${heat.vl} · ${heat.rl} · ${heat.src} · box ${heat.boxH} · ${heat.height})`);
+    check(heat.vlColor === heat.card._vlColor(39) && heat.rlColor === heat.card._rlColor(33.1), `its pipes take the colours of its own flow and return (${heat.vlColor} / ${heat.rlColor})`);
+    check(heat.fan, 'its fan turns with its own fan speed');
+    heat.card.remove();
+    const still = await view('heat', { 'sensor.cc_unit2_fan': ['0', 'rpm'] });
+    check(!still.fan && still.ubOn, 'a fan speed of 0 stops the fan of the running unit');
+    still.card.remove();
+    const off = await view('idle');
+    check(off.status === 'Off' && !off.ubOn, `a standing unit with mode off says off (${off.status})`);
+    off.card.remove();
+    const standby = await view('idle', { 'sensor.cc_unit2_mode': 'heating' });
+    check(standby.status === 'Standby', `a mode that says heating while the unit stands reads as standby (${standby.status})`);
+    standby.card.remove();
+    // Without the keys the slot is drawn as in 0.22; the pipes take the buffer's colours.
+    const plainCfg = { ...demo.config, units: [u1, { name: 'Unit 2', power: u2.power, heat: u2.heat, heat_max_age: 0, target: 'buffer' }] };
+    const plain = await view('heat', {}, plainCfg);
+    check(plain.name === 'Unit 2' && plain.status === null && plain.vl === null && plain.rl === null && plain.src === null && plain.boxH === '78' && plain.height === '0 0 1000 650'
+      && plain.vlColor === plain.card._vlColor(38.4), `without own keys the unit at the buffer keeps the slot of 0.22 (${plain.name} · box ${plain.boxH} · ${plain.height})`);
+    plain.card.remove();
+    const onlyThaw = await view('heat', {}, { ...demo.config, units: [u1, { ...u2, mode: undefined, fan_speed: undefined, source_in: undefined, flow: undefined, return: undefined }] });
+    check(onlyThaw.status === 'Heating' && onlyThaw.vl === null && onlyThaw.height === '0 0 1000 664', `with only its defrost the unit shows heating or defrost by its power, in the taller box (${onlyThaw.status} · ${onlyThaw.height})`);
+    onlyThaw.card.remove();
+    // Unavailable entities of the unit: no status, no values, the colours of the buffer.
+    const gone = await view('heat', { 'sensor.cc_unit2_mode': 'unavailable', 'sensor.cc_unit2_flow': 'unavailable', 'sensor.cc_unit2_air': 'unknown' });
+    check(gone.vl === '' && gone.src === '' && gone.vlColor === gone.card._vlColor(38.4) && gone.status === 'Heating',
+      `unavailable entities of the unit leave their values out and fall back to the buffer (${gone.status} · "${gone.vl}")`);
+    gone.card.remove();
+    // Diagnostic report and validation.
+    const report = C._diagnosticReport(demo.config, hassOf(toStates(demo.states('heat'))));
+    check(['unit 1 defrost: binary_sensor.cc_defrost', 'unit 2 mode: sensor.cc_unit2_mode', 'unit 2 fan_speed: sensor.cc_unit2_fan', 'unit 2 source_in: sensor.cc_unit2_air',
+      'unit 2 flow: sensor.cc_unit2_flow', 'unit 2 return: sensor.cc_unit2_return'].every((t) => report.includes(t)), 'the diagnostic report lists the keys of each unit');
+    const refuse = (cfg) => { try { new C().setConfig(cfg); return ''; } catch (err) { return err.message; } };
+    const u = (extra) => ({ power: 'sensor.p', heat: 'sensor.h', ...extra });
+    check(refuse({ units: [u({ defrost: ['sensor.a', 'sensor.b'], mode: 'sensor.m', fan_speed: 'sensor.f', source_in: 'sensor.s', flow: 'sensor.v', return: 'sensor.r' })] }) === '',
+      'a unit accepts defrost (also a list), mode, fan_speed, source_in, flow and return');
+    check(/units: mode must be an entity id$/.test(refuse({ units: [u({ mode: ['sensor.m'] })] })) && /units: defrost must be an entity id or a list of them/.test(refuse({ units: [u({ defrost: 5 })] }))
+      && /units: flow must be an entity id/.test(refuse({ units: [u({ flow: '' })] })), 'a wrong key of a unit is rejected with its name');
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

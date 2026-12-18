@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.1 – 2026-12-18
+- vaillant-ebus: the heat per use is the heat pump's yield counter plus the electricity of that use (`Yield Heating` + heating electricity, likewise hot water and cooling), so the COP heating, hot-water and cooling tiles appear and the COP total no longer reads about 1.0. The controller's `Yield Total`, which only changes when something reads it over ebusd, is no longer the environmental energy; the yield counters are ([#634](https://github.com/Sturmi77/heatpump-hydraulic-card/issues/634)).
+- Energy signature (#427): a room or PV key given as a list of sensors uses all of them, as the drawing does; days on which the cooling counter or the boiler sensor has no value are left out instead of counted as without cooling or boiler; a boiler mapped by its power alone makes the values a guide. The drawing is rebuilt when the signature becomes available, and the PV legend shows the colours of the points.
+- myPyllant: the heating limit of a circuit is also found on installations with two prefixes (home name and account).
+- The editor shows a set `building_start` also with the default tiles, so it can be changed or cleared.
+- A series buffer redraws when its temperature sensors come or go (#630).
+- Rolling 7- and 30-day COP over a summed electricity tile (vaillant-ebus) takes the same days for heat and every electricity counter.
+- Lithuanian and Hungarian: the text while the run comparison loads names the number of days (#674, #560).
+- With `narrow_focus`, the room value and its target on a line of their own get smaller type where a wide font would push them past the house (#315).
+
 ## 0.23.0 – 2026-12-18
 - Building tiles (#427): `building_loss` (heat loss coefficient in W/K), `building_limit` (heating limit) and `building_load` (heating load and house loss at the design outdoor temperature) come from the energy signature of the house: one line through the heating days of the daily long-term statistics of heat, outdoor and room temperature. Too few days, too small an outdoor spread or days that do not follow one line show "–" and what is missing; a heating limit extended more than 5 K beyond the mildest heating day is marked as a guide value. New options `design_outdoor_temperature` and `building_start` (first day of the energy signature, after a change of the heat pump or its settings) and new keys `heating_limit` / `hc2_heating_limit` to `hc6_heating_limit` for the heating limit set in the controller.
 - Energy signature in the details (#427): a chart of the heating days with the line of the heating, the loss of the house, the free heat between them and reference lines at the design outdoor temperature and the controller's heating limit; points coloured by the PV yield of the day. It loads its daily statistics only when opened.

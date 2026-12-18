@@ -66,7 +66,7 @@ Which preset should come next? Vote in the [poll](https://github.com/Sturmi77/he
 
 ## Current status
 
-The current release is **[0.23.0](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.23.0)**: the heat loss of the house in W/K, its heating limit and the heating load at the design outdoor temperature, worked out from the daily statistics of Home Assistant and shown with the energy signature behind them, plus a series buffer with sensors of its own and the room target named in the house. What changed is in the [release notes](https://github.com/Sturmi77/heatpump-hydraulic-card/releases) and the [changelog](CHANGELOG.md), what comes next in the [development plan](docs/ROADMAP.md). Reports from real installations help most, above all for the presets marked *untested*: the [call for testers](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/453).
+The current release is **[0.23.1](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.23.1)**, a fix release on 0.23.0: the heat loss of the house in W/K, its heating limit and the heating load at the design outdoor temperature, worked out from the daily statistics of Home Assistant and shown with the energy signature behind them, plus a series buffer with sensors of its own and the room target named in the house; 0.23.1 adds correct COP tiles for vaillant-ebus and the fixes of the review. What changed is in the [release notes](https://github.com/Sturmi77/heatpump-hydraulic-card/releases) and the [changelog](CHANGELOG.md), what comes next in the [development plan](docs/ROADMAP.md). Reports from real installations help most, above all for the presets marked *untested*: the [call for testers](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/453).
 
 ## Features
 
@@ -160,10 +160,10 @@ The card follows the Home Assistant language. Built in, and how complete (genera
 | Slovenčina (`sk`) | 86 % (38 missing) | 98 % (6 missing) |
 | Čeština (`cs`) | 86 % (38 missing) | 98 % (6 missing) |
 | Nederlands (`nl`) | 86 % (38 missing) | 98 % (6 missing) |
-| Lietuvių (`lt`) | 86 % (38 missing) | 98 % (6 missing) |
+| Lietuvių (`lt`) | 86 % (37 missing) | 98 % (6 missing) |
 | Türkçe (`tr`) | 85 % (39 missing) | 98 % (6 missing) |
 | Slovenščina (`sl`) | 80 % (53 missing) | 91 % (30 missing) |
-| Magyar (`hu`) | 86 % (38 missing) | 98 % (6 missing) |
+| Magyar (`hu`) | 86 % (37 missing) | 98 % (6 missing) |
 | 日本語 (`ja`) | 84 % (41 missing) | 95 % (15 missing) |
 <!-- /coverage:languages -->
 

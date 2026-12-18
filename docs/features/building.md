@@ -27,6 +27,20 @@ The chart appears in the details as soon as the heat counter and the outdoor tem
    - **Energy signature from**: the first day after a change that altered the heat the heat pump delivers: a new heat pump, its commissioning, a new heating curve. Days of different settings do not follow one line. Empty: the last 365 days.
    - **Heating limit set in the controller**: one per circuit. Many presets fill it (Lambda, Luxtronik, EMS-ESP, myPyllant, HeishaMon); it is a reference line only.
 
+## Check in the editor
+
+The section **Building and costs** ends with a check of the energy signature: **ready**, or **not ready yet** with one line per prerequisite. Each line names the entity it reads and, where something is missing, what to set:
+
+| Line | What it checks |
+|---|---|
+| Heat for heating | A heat counter with long-term statistics: for heating, or the heat total (less the hot-water counter, where there is one). |
+| Outdoor temperature | The `outdoor` sensor keeps statistics (`state_class: measurement`); a climate or weather entity does not. |
+| Room temperature | The room sensors of the circuits keep statistics; otherwise the line takes 20 °C (a warning, not a failure). |
+| Boiler | Shown with a boiler: its power keeps statistics, so its days can be left out. |
+| Heating days, outdoor range, one line | Once the prerequisites are met, the editor reads the same daily statistics as the card: at least 21 heating days, 8 K between the coldest and the mildest, R² 0.7. |
+
+When the days scatter because the heat pump or its settings changed, the check names the first day from which they follow one line: set **Energy signature from** to that day. The diagnostic report (document button on the card) has the same check, with the heating days of the card.
+
 ## The same in YAML
 
 ```yaml
@@ -35,19 +49,24 @@ tiles:
   - building_loss
   - building_limit
   - building_load
-design_outdoor_temperature: -14   # from the table for your location
-building_start: 2026-11-16        # first day after commissioning or a new heating curve
+building:
+  design_outdoor_temperature: -14   # from the table for your location
+  start: 2026-11-16                 # first day after commissioning or a new heating curve
 entities:
   heating_limit: number.my_controller_heating_limit   # only if the preset does not fill it
 ```
 
+The flat keys `design_outdoor_temperature` and `building_start` work as well; the editor writes the block.
+
 ## When it does not appear
+
+Start with the check in the editor: it names the line that is missing. The table explains what you then see on the card.
 
 | What you see | Why | What to do |
 |---|---|---|
 | No "Building" section in the details | The card finds no heat counter for heating with statistics, or the outdoor temperature keeps no statistics. | Check the counter's `state_class` (`total_increasing`) and the outdoor sensor's (`measurement`); for your own counter set `tile_sources.heat_heating`. |
 | Tiles show "–" and "8 of 21 heating days" | Too few heating days so far. | Wait; mild days above 14 °C and days below 0.5 kWh are not heating days. |
-| Tiles show "–" and "days scatter (R² …)" | The days do not follow one line, mostly because the heat pump or its settings changed in the period. | Set **Energy signature from** to the first day after the change. |
+| Tiles show "–" and "days scatter (R² …)" | The days do not follow one line, mostly because the heat pump or its settings changed in the period. | Set **Energy signature from** to the first day after the change; the check in the editor names it where the days show it. |
 | Heating limit marked as a guide value | The limit lies more than 5 K above the mildest heating day, so the line is extended that far. | Becomes a value as milder days come in spring. |
 | Tiles say "guide value", the chart "The boiler has no power reading" | A boiler is mapped without its power, so the days on which it ran cannot be left out. | Map `boiler_power` with statistics. |
 | Room shown as 20 °C | No room temperature with statistics. | Map a room sensor; a climate entity does not keep statistics of its temperature. |

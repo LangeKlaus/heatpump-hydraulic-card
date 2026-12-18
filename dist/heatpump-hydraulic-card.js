@@ -6932,12 +6932,17 @@ class HeatpumpFlowCard extends HTMLElement {
     for (const v of svg.querySelectorAll('.nf-two .house-row-value')) {
       const t = v.querySelector('.house-target');
       v.style.fontSize = ''; if (t) t.style.fontSize = '';
-      let b = null; let box = null; try { b = v.getBBox(); box = house?.getBBox(); } catch (err) { /* not laid out */ }
-      if (!b?.width || !box) continue;
-      const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(v).transform); const dx = m ? Number(m[1].split(',')[4]) || 0 : 0;
-      const room = box.x + box.width - HFC_LABEL_GAP - (b.x + dx);
-      if (room > 0 && b.width > room) {
-        const k = room / b.width; const own = parseFloat(getComputedStyle(v).fontSize); const target = t ? parseFloat(getComputedStyle(t).fontSize) : 0;
+      // Measured on screen: the line is moved by a transform, and Firefox leaves letter spacing out of getBBox. Letter spacing does
+      // not shrink with the type, so it takes up to three steps.
+      const own = parseFloat(getComputedStyle(v).fontSize); const target = t ? parseFloat(getComputedStyle(t).fontSize) : 0;
+      let unit = 1; try { const w = house?.getBBox().width; if (w) unit = house.getBoundingClientRect().width / w; } catch (err) { /* not laid out */ }
+      let k = 1;
+      for (let n = 0; n < 3; n++) {
+        const hr = house?.getBoundingClientRect(); const vr = v.getBoundingClientRect();
+        if (!hr?.width || !vr.width) break;
+        const room = hr.right - HFC_LABEL_GAP * unit - vr.left;
+        if (room <= 0 || vr.width <= room) break;
+        k *= room / vr.width;
         v.style.fontSize = `${(own * k).toFixed(2)}px`; if (t) t.style.fontSize = `${(target * k).toFixed(2)}px`;
       }
     }

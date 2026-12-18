@@ -37,7 +37,7 @@ The entity ids are examples: use those of your installation. The `mode` and `def
 
 What each key does:
 
-- `defrost` (one entity or a list): while it says defrost, the unit adds no heat and shows no live COP, since its heat value is from before the defrost. The heat pump box shows the defrost of the units at the valve only; the box of the unit at the buffer shows its own. The timeline, the runs and the defrost counts take every unit.
+- `defrost` (one entity or a list): while it says defrost and the unit runs, the unit adds no heat and shows no live COP, since its heat value is from before the defrost. The heat pump box shows the defrost of the units at the valve only; the box of the unit at the buffer shows its own. The timeline, the runs and the defrost counts take every unit.
 - `mode`, `fan_speed`, `source_in`, `flow`, `return`: used for the unit at the buffer. The heat pump box keeps using the card's own `mode`, `fan_speed`, `source_in`, `flow` and `return` for the units at the valve.
 
 ## When it does not appear
@@ -49,5 +49,7 @@ What each key does:
 | A high COP while a unit defrosts | The unit has no `defrost` of its own. | Add its `defrost` entity to the unit. |
 | The heat pump box says defrost while only the unit at the buffer defrosts | Its entity is in the card's `defrost` list. | Move it from `entities.defrost` to the unit's own `defrost`. |
 | No status under the name of the unit at the buffer | It has neither `mode` nor `defrost`. | Add one of them. |
+| The status of the unit at the buffer is a raw text such as `hwc` | The text of its `mode` is not in the card's mode words. | Add it to `mode_map`, for example `mode_map: { hwc: dhw }`. |
+| The unit at the buffer shows no defrost while it stands | A unit shows defrost only while it runs, as the heat pump box does. | Nothing: the defrost shows once its power is above `power_threshold`. |
 
 The diagnostic report lists every unit with its entities and the age of its heat value. The full reference is in the row `units` and the section [Cascades](../CONFIGURATION.md#cascades) of the configuration reference.

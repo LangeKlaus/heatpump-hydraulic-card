@@ -10830,6 +10830,51 @@
       && /units: flow must be an entity id/.test(refuse({ units: [u({ flow: '' })] })), 'a wrong key of a unit is rejected with its name');
   }
 
+  // 58. Review of #173 for 0.24: a unit defrosts only while it runs, as the heat pump box does; with two units at the valve the box
+  // counts the defrosting units, not the running ones ("Defrost · 2 of 2 units" read as if both defrosted). The unit's own flow and
+  // return are read in their unit (°F), the editor keeps the keys of a unit, and the run details and defrost counts ask the history
+  // of every unit's defrost.
+  {
+    const demo = setups.find((s) => s.name === 'Cascade, second unit at the buffer');
+    const [u1, u2] = demo.config.units;
+    const show = async (cfg, scenario, patch = {}) => {
+      const card = mount(cfg, hassOf(toStates({ ...demo.states(scenario), ...patch }))); await wait(20);
+      return { card, units: card._units(), hp: card.shadowRoot.getElementById('t-hp-status')?.textContent || '', status: card.shadowRoot.getElementById('t-ub-status')?.textContent ?? null,
+        vl: card.shadowRoot.getElementById('t-ub-vl')?.textContent ?? null, rl: card.shadowRoot.getElementById('t-ub-rl')?.textContent ?? null,
+        vlColor: card.shadowRoot.getElementById('p-ub-vl')?.style.getPropertyValue('--pc') };
+    };
+    // Both units at the valve (no buffer slot), unit 1 defrosts while unit 2 heats.
+    const valveCfg = { ...demo.config, units: [u1, { ...u2, target: undefined }] };
+    const both = await show(valveCfg, 'defrost');
+    check(both.units[0].defrost && both.units[1].running && !both.units[1].defrost && /Defrost/.test(both.hp) && /1 of 2 units/.test(both.hp) && !/2 of 2/.test(both.hp),
+      `the heat pump box counts the defrosting unit, not both running ones (${both.hp})`);
+    both.card.remove();
+    const heating = await show(valveCfg, 'heat');
+    check(/2 of 2 units/.test(heating.hp) && !/Defrost/.test(heating.hp), `without a defrost the box counts the running units (${heating.hp})`);
+    heating.card.remove();
+    // A defrost flag of a standing unit: no defrost, the status follows the mode.
+    const standing = await show(demo.config, 'idle', { 'sensor.cc_unit2_mode': 'defrost' });
+    check(!standing.units[1].running && !standing.units[1].defrost && standing.status === 'Standby', `a standing unit does not defrost; its box says standby (${standing.status})`);
+    standing.card.remove();
+    // Flow and return of the unit in °F.
+    const fahr = await show(demo.config, 'heat', { 'sensor.cc_unit2_flow': ['102.2', '°F'], 'sensor.cc_unit2_return': ['91.58', '°F'] });
+    check(fahr.vl === 'VL 39.0 °C' && fahr.rl === 'RL 33.1 °C' && fahr.vlColor === fahr.card._vlColor(39), `the unit's own flow and return in °F are read in °C (${fahr.vl} · ${fahr.rl})`);
+    // Run details and defrost counts ask the history of the defrost of every unit.
+    const asked = [];
+    fahr.card._wsCached = (key, msg) => { asked.push(msg.entity_ids); return null; };
+    fahr.card._runFigures({ from: Date.now() - 3600000, to: Date.now() - 60000, kind: 'heating', ongoing: false });
+    fahr.card._historyCount({ counter: null }, 'today');
+    check(asked.length === 2 && asked.every((ids) => ids.includes('binary_sensor.cc_defrost') && ids.includes('sensor.cc_unit2_mode')),
+      `the run details and the defrost counts read the defrost of both units (${JSON.stringify(asked)})`);
+    fahr.card.remove();
+    // The editor keeps the keys of a unit when another option changes.
+    const ed = document.createElement('heatpump-flow-card-editor'); let out;
+    ed.addEventListener('config-changed', (ev) => { out = ev.detail.config; });
+    ed.setConfig(demo.config); ed.hass = hassOf(toStates(demo.states('heat'))); await wait(20);
+    ed._changed({ ...ed._form.data, title: 'Cascade' });
+    check(out?.title === 'Cascade' && JSON.stringify(out.units) === JSON.stringify(demo.config.units), `the editor keeps every key of the units (${JSON.stringify(out?.units?.[1])})`);
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

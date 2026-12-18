@@ -4537,6 +4537,8 @@ const HFC_MAX_HC = 6;
 const HFC_MAX_HOUSE_ROWS = 6;
 // Entities that make a preset match useful; the best match is the preset that finds most of them live (#143).
 const HFC_CORE_KEYS = ['mode', 'compressor', 'power', 'flow', 'return', 'dhw_top'];
+// Seconds per fan turn from its speed in rpm: faster with the speed, between 0.5 s and 2.4 s (the slowest turn of a running fan).
+const hfcFanDur = (rpm) => Math.min(Math.max(2.4 - rpm / 500, 0.5), 2.4);
 const hfcHcCount = (config) => Math.min(Math.max(Math.round(+config?.hc_count) || 1, 1), HFC_MAX_HC);
 // The heat value of a running unit in a cascade counts only while it is this fresh: a value written once an hour belongs to an
 // earlier part of the run (#173).
@@ -6533,9 +6535,10 @@ class HeatpumpFlowCard extends HTMLElement {
       const running = power > hfcUnitRunW(u);
       const fresh = Number.isFinite(heat) && age(u.heat) <= hfcUnitMaxAge(u);
       // A unit that defrosts by its own `defrost` takes heat from the water instead of giving it: it adds no heat and has no live
-      // COP, as its heat value is from before the defrost (#173).
+      // COP, as its heat value is from before the defrost (#173). As in the heat pump box, only a running unit defrosts: a flag left
+      // on while the unit stands would show "Defrost" beside "Compressor off".
       const thaws = [u.defrost].flat().filter((id) => typeof id === 'string' && id);
-      const defrost = thaws.some((id) => this._thawState(st(id)?.state));
+      const defrost = running && thaws.some((id) => this._thawState(st(id)?.state));
       // The state of the unit for its own box (the unit at the buffer), with a `mode` or a `defrost` of its own: its defrost first,
       // then the mode through mode_map; a mode that reports a running state while the unit stands reads as standby, as in the heat
       // pump box. Without either: '' (no status).
@@ -11503,14 +11506,14 @@ class HeatpumpFlowCard extends HTMLElement {
     const fanKnown = this._has('fan_speed') && !['unavailable', 'unknown'].includes(String(this._s('fan_speed')).toLowerCase());
     const fanRpm = fanKnown ? this._n('fan_speed') : NaN;
     const fanOn = fanKnown ? (Number.isFinite(fanRpm) ? fanRpm > 0 : this._on('fan_speed')) : running;
-    const fanDur = !fanOn ? 0 : Number.isFinite(fanRpm) ? Math.min(Math.max(2.4 - fanRpm / 500, 0.5), 2.4)
+    const fanDur = !fanOn ? 0 : Number.isFinite(fanRpm) ? hfcFanDur(fanRpm)
       : (modOk ? 2.4 - mod * 1.9 : Math.min(Math.max(2.4 - (power || 0) / 1500, 0.5), 2.4));
     // The second fan of a unit drawn with two (#260) follows its own speed where one is mapped and known, else the first fan; a
     // stopped fan beside a running one is then visible at once.
     const fan2Known = this._has('fan_speed_2') && !['unavailable', 'unknown'].includes(String(this._s('fan_speed_2')).toLowerCase());
     const fan2Rpm = fan2Known ? this._n('fan_speed_2') : NaN;
     const fan2On = fan2Known ? (Number.isFinite(fan2Rpm) ? fan2Rpm > 0 : this._on('fan_speed_2')) : fanOn;
-    const fan2Dur = !fan2Known ? fanDur : !fan2On ? 0 : Number.isFinite(fan2Rpm) ? Math.min(Math.max(2.4 - fan2Rpm / 500, 0.5), 2.4) : fanDur || 1.2;
+    const fan2Dur = !fan2Known ? fanDur : !fan2On ? 0 : Number.isFinite(fan2Rpm) ? hfcFanDur(fan2Rpm) : fanDur || 1.2;
     const pumpDur = modOk ? 1.8 - mod * 1.2 : 1.2;
     // Flow dashes, fans and pumps change their speed with every new sensor value: they get it as a playback rate (_speeds).
     // Each heating circuit follows its own flow rate (#415): hc_volume / hcN_volume. Without one, a circuit behind a parallel
@@ -11620,7 +11623,7 @@ class HeatpumpFlowCard extends HTMLElement {
       const fanSt = ust('fan_speed'); const fanKnownU = !!fanSt && !['unavailable', 'unknown'].includes(String(fanSt.state).toLowerCase());
       const rpmU = fanKnownU ? parseFloat(fanSt.state) : NaN;
       const fanOnU = fanKnownU ? (Number.isFinite(rpmU) ? rpmU > 0 : ['on', 'true', 'ein'].includes(String(fanSt.state).toLowerCase())) : bu.running;
-      this._ubFanDur = !fanKnownU || !fanOnU ? 0 : Number.isFinite(rpmU) ? Math.min(Math.max(2.4 - rpmU / 500, 0.5), 2.4) : 1.2;
+      this._ubFanDur = !fanKnownU || !fanOnU ? 0 : Number.isFinite(rpmU) ? hfcFanDur(rpmU) : 1.2;
       this._cls('ub-box', bu.running); this._cls('fan-ub', fanOnU);
       this._$('ub-box')?.classList.toggle('defrost', bu.defrost);
       const ubHeat = bu.fresh && bu.heat > 0 ? `${this._fmt(bu.heat, 1)} kW` : '';
@@ -11791,7 +11794,10 @@ class HeatpumpFlowCard extends HTMLElement {
     // The box shows the units at the valve (#173): a unit at the buffer has its own box and is not counted here; a single unit at
     // the valve needs no count.
     const countUnits = bu ? (boxUnits.length > 1 ? boxUnits : null) : units;
-    const unitsOn = countUnits ? countUnits.filter((u) => u.running).length : 0;
+    // While units defrost by their own `defrost`, the count is of those units ("Defrost · 1 of 2 units"), not of the running ones,
+    // which would read as if all of them defrosted.
+    const unitsThaw = defrost && countUnits ? countUnits.filter((u) => u.defrost).length : 0;
+    const unitsOn = unitsThaw || (countUnits ? countUnits.filter((u) => u.running).length : 0);
     this._hpStatus(`${modeTxt}${running && sl ? ` · ${sl}` : ''}${unitsOn ? ` · ${i.units_running.replace('{n}', unitsOn).replace('{m}', countUnits.length)}` : ''}`);
     const heatTxt = Number.isFinite(heat) ? `${heatEstimated ? '≈' : ''}${this._fmt(heat, 1)} kW` : '';
     this._txt('t-hp-power', running

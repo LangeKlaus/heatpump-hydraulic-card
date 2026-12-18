@@ -749,7 +749,7 @@ const HFC_PRESETS = {
         hc_setpoint: e(`circuit_${i.hc}_flow_temperature_setpoint`),
         hc_mode: e(`circuit_${i.hc}_state`),
         // The circuit stops asking for heat above this outdoor temperature (#427).
-        heating_limit: `number.${p}_circuit_${i.hc}_heat_demand_limited_by_outside_temperature`,
+        heating_limit: find('number', `circuit_${i.hc}_heat_demand_limited_by_outside_temperature`) || `number.${p}_circuit_${i.hc}_heat_demand_limited_by_outside_temperature`,
         // An installation with only the zone thermostat (climate) uses its current temperature and target.
         room: [zoneSensor('current_temperature'), zoneClimate],
         room_target: [zoneSensor('desired_temperature'), zoneClimate],
@@ -1887,8 +1887,8 @@ const HFC_PRESETS = {
         hours: s('compressor_hours_total'),
         starts_total: s('compressor_starts'),
         compressor_speed: s('compressor_speed'),
-        // kWh from the controller; the yield from the environment.
-        env_energy: s('yield_total'),
+        // No env_energy: the controller's YieldTotal moves only when something reads it over ebusd (#634); the tiles take the yield
+        // from the heat pump's own counters instead.
         evap_temp: temp('evaporation_temperature'),
         suction_temp: temp('compressor_inlet_temperature'),
         hot_gas: temp('compressor_outlet_temperature'),
@@ -1901,12 +1901,23 @@ const HFC_PRESETS = {
       };
     },
     // Electricity per use (Wh, the heating counter includes the backup heater); today, month … from the long-term statistics.
+    // The HMU counts the yield from the environment per use (Yield Heating, kWh, total_increasing; Yield Heating Today): the heat is
+    // that yield plus the electricity of the same use (#634: 27.5 kWh yield + 10.9 kWh electricity = COP 3.52, as measured). The
+    // controller's YieldTotal is left out, it only refreshes when something reads it.
     tiles: (p, i, ctx) => {
       const s = (tk) => ctx.key('vaillant_ebus', 'sensor', tk);
+      const sum = (...ids) => (ids.every(Boolean) ? { sum: ids } : undefined);
+      const yields = (today, total) => ({ today: sum(...today.map(s)), total: sum(...total.map(s)) });
+      const any = (...tks) => tks.map(s).filter(Boolean);
+      const env = { today: any('yield_heating_today', 'yield_dhw_today', 'yield_cooling_today'), total: any('yield_heating', 'yield_dhw', 'yield_cooling') };
       return {
         energy_heating: { today: s('heating_electricity_today'), total: s('heating_electricity_total') },
         energy_dhw: { today: s('dhw_electricity_today'), total: s('dhw_electricity_total') },
         energy_cooling: { today: s('cooling_electricity_today'), total: s('cooling_electricity_total') },
+        heat_heating: yields(['yield_heating_today', 'heating_electricity_today'], ['yield_heating', 'heating_electricity_total']),
+        heat_dhw: yields(['yield_dhw_today', 'dhw_electricity_today'], ['yield_dhw', 'dhw_electricity_total']),
+        heat_cooling: yields(['yield_cooling_today', 'cooling_electricity_today'], ['yield_cooling', 'cooling_electricity_total']),
+        env_energy: { today: env.today.length ? { sum: env.today } : undefined, total: env.total.length ? { sum: env.total } : undefined },
         starts: { total: s('compressor_starts') }, hours: { total: s('compressor_hours_total') },
       };
     },
@@ -2786,7 +2797,7 @@ const HFC_I18N = {
     exhaust_in: 'Šalinamas oras', exhaust_out: 'Išpučiamas oras', system_pressure: 'Sistemos slėgis', trend_up: '{p} % daugiau nei prieš tai buvusias {n} d.', trend_down: '{p} % mažiau nei prieš tai buvusias {n} d.', trend_steady: 'panašiai kaip ir prieš tai buvusias {n} d.', weather_up: '{p} % daugiau nei įprasta esant šiai lauko temp.', weather_down: '{p} % mažiau nei įprasta esant šiai lauko temp.', weather_steady: 'įprastai esant šiai lauko temperatūrai', weather_unsure: 'neaišku: kita lauko temp. nei ankstesnėmis savaitėmis', rolling: { '7d': '7 dienos', '30d': '30 dienų' },
     sec_months: 'COP per mėnesį', month_col: 'Mėnuo', months_none: 'Mėnesio statistikos dar nėra',
     brine_min_prev: 'Žemiausia sūrymo temp. praėjusį sezoną', run_compare: 'Palyginti', run_compare_aria: 'Palyginti su ankstesniais šildymo ciklais',
-    run_duration: 'Trukmė', run_pause_before: 'Pauzė prieš tai', run_cmp_none: 'Laiko juostoje nėra ankstesnio užbaigto šildymo ciklo', run_cmp_none_days: 'Per pastarąsias {d} d. nėra ankstesnio užbaigto šildymo ciklo',
+    run_duration: 'Trukmė', run_pause_before: 'Pauzė prieš tai', run_cmp_none: 'Laiko juostoje nėra ankstesnio užbaigto šildymo ciklo', run_cmp_none_days: 'Per pastarąsias {d} d. nėra ankstesnio užbaigto šildymo ciklo', run_cmp_loading: 'Įkeliamas ciklų palyginimas ({d} d.)…',
     run_cmp_after: 'po {kind}', run_cmp_cascade: 'Visos kaskados, o ne atskirų kompresorių ciklai',
   },
   tr: {
@@ -2910,7 +2921,7 @@ const HFC_I18N = {
     source_flow: 'Forrás', target: 'Cél', curve_offset: 'görbe', curve_shift: 'eltolás', mixer: 'Keverő', mixer_opening: 'nyitás', mixer_closing: 'zárás', return_short: 'RL', error: 'Hiba', circulation: 'Keringés', circulation_from: 'innen', circulation_until: 'amíg', valve_dhw: 'DHW', solar: 'Nap',
     brine_pressure: 'Sóoldat nyomás', hc_pressure: 'Fűtési nyomás', system_pressure: 'Rendszer nyomás', pressure_normal: 'normál', pressure_warning: 'figyelmeztetés', pressure_critical: 'kritikus',
     timeline_title: 'Utolsó {h} óra', timeline_gap: 'Nincs adat', timeline_aria: 'Az elmúlt {h} óra üzemmódja. A nyílbillentyűkkel választható ki az időszak.',
-    run_series: '{n} futás {t} óta', run_pause: 'Előtte {d} szünet', run_partial: 'Az idővonal előtt kezdődött', run_ongoing: 'Még fut', run_phase: 'Üzemelési időszak, nincs kompresszoradat', run_close: 'Zárt', run_electricity: 'Elektromosság', run_heat: 'Hőmennyiség', sec_units: 'Egység', unit: 'Egység', units_running: '{n} / {m} egység', unit_off: 'Ki', unit_stale: 'Hő, nem áram', run_flow: 'Előremenő víz', run_reached: 'teljesült', run_missed: '{d} K alatt', run_heater: 'fűtőrúd', run_on: 'be', run_off: 'ki', run_cmp_none_days: 'Az elmúlt {d} napban nem volt korábbi teljes fűtési ciklus',
+    run_series: '{n} futás {t} óta', run_pause: 'Előtte {d} szünet', run_partial: 'Az idővonal előtt kezdődött', run_ongoing: 'Még fut', run_phase: 'Üzemelési időszak, nincs kompresszoradat', run_close: 'Zárt', run_electricity: 'Elektromosság', run_heat: 'Hőmennyiség', sec_units: 'Egység', unit: 'Egység', units_running: '{n} / {m} egység', unit_off: 'Ki', unit_stale: 'Hő, nem áram', run_flow: 'Előremenő víz', run_reached: 'teljesült', run_missed: '{d} K alatt', run_heater: 'fűtőrúd', run_on: 'be', run_off: 'ki', run_cmp_none_days: 'Az elmúlt {d} napban nem volt korábbi teljes fűtési ciklus', run_cmp_loading: 'Az elmúlt {d} nap fűtési futtatásainak betöltése',
     programs: { eco: 'Eco', night: 'Éjszaka', party: 'Buli', holiday: 'Vakáció' },
     sg_ready: { normal: 'SG normál', blocked: 'Közüzemi zár', boost: 'SG erősítés', forced: 'SG kényszerítés' },
     valve_heating: 'Fűtés', valve_cooling: 'Hűtés', bypass: 'Megkerül', pv: 'PV', pv_boost: 'PV többlet', battery: 'Akku', grid: 'Hálózat',
@@ -5200,7 +5211,8 @@ class HeatpumpFlowCard extends HTMLElement {
           && config.tiles.some((t) => /^building_/.test(HeatpumpFlowCard._tileSpec(t)?.key || '')) ? [{ name: 'design_outdoor_temperature',
           selector: { number: { ...(opts.fahrenheit ? { min: -40, max: 50 } : { min: -40, max: 10 }), step: 1, mode: 'box', unit_of_measurement: opts.fahrenheit ? '°F' : '°C' } } }] : []),
         // The first day of the energy signature (A5), with the building tiles or once it is set.
-        ...(tiles && Array.isArray(config.tiles) && (config.building_start || config.tiles.some((t) => /^building_/.test(HeatpumpFlowCard._tileSpec(t)?.key || '')))
+        // Shown once it is set, also with the default tiles, so a cutoff that applies can be changed or cleared (Codex review of #670).
+        ...(config?.building_start || (tiles && Array.isArray(config.tiles) && config.tiles.some((t) => /^building_/.test(HeatpumpFlowCard._tileSpec(t)?.key || '')))
           ? [{ name: 'building_start', selector: { date: {} } }] : []),
         ...(opts.fits ? [{ name: 'all_entities', selector: { boolean: {} } }] : []),
         // Core fields first, the further fields of a group in "More fields" (#193): open as soon as the configuration sets one of
@@ -5697,6 +5709,11 @@ class HeatpumpFlowCard extends HTMLElement {
     const tiles = {};
     if (preset && preset.tiles) {
       Object.entries(preset.tiles(prefix, idx, ctx)).forEach(([k, periods]) => Object.entries(periods || {}).forEach(([period, v]) => {
+        // { sum: [a, b] }: counters that add up to this one (vaillant_ebus: heat = yield + electricity, #634), only with all of them.
+        if (v && Array.isArray(v.sum)) {
+          if (v.sum.length && v.sum.every((id) => id && hass.states[id])) (tiles[k] = tiles[k] || {})[period] = { sum: [...v.sum] };
+          return;
+        }
         const list = (Array.isArray(v) ? v : [v]).filter(Boolean);
         const hit = list.find(live) || list.find((id) => hass.states[id]);
         if (hit) (tiles[k] = tiles[k] || {})[period] = hit;
@@ -6122,7 +6139,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const id = (x) => (typeof x === 'string' ? x : x?.entity);
     return new Set([
       ...Object.entries(r.entities).map(([k, v]) => `entity:${k}=${v}`),
-      ...Object.entries(r.tiles).flatMap(([k, periods]) => Object.entries(periods).map(([p, v]) => `tile:${k}.${p}=${v}`)),
+      ...Object.entries(r.tiles).flatMap(([k, periods]) => Object.entries(periods).map(([p, v]) => `tile:${k}.${p}=${v?.sum ? v.sum.join('+') : v}`)),
       ...[...(r.controls || []), ...(r.details || []), ...(r.errors || [])].map((x) => `list:${id(x)}`),
     ]);
   }
@@ -7242,6 +7259,10 @@ class HeatpumpFlowCard extends HTMLElement {
       controls: this._controlList().map((c) => c.entity).join(),
       drawer: this._drawerRows().map(([s, r]) => s + r.map((x) => x[0]).join('.')).join('|'),
       months: !!this._monthIds(),
+      // The building section and the series buffer's own sensors change the markup when their entities appear after the first
+      // render (Codex review of #666, #668); only when present, so the signature of every other card stays as it was.
+      ...(this._buildingIds() ? { building: true } : {}),
+      ...(this._config.series_buffer && this._seriesKeys().length ? { seriesSensors: this._seriesKeys().join() } : {}),
       lang: this._lang,
     };
     this._parts = parts;
@@ -7801,7 +7822,7 @@ class HeatpumpFlowCard extends HTMLElement {
 
   // Where a tile's value comes from for a period: an entity, the long-term statistics of a total counter,
   // a ratio of two other tiles (COP = heat ÷ electricity), or null when this installation cannot fill it.
-  _tileSource(key, period) {
+  _tileSource(key, period, own) {
     const def = HFC_TILES[key];
     if (!def || (def.periods && !def.periods.includes(period))) return null;
     if (def.live) return period === 'now' && this._liveAvail(key) ? { live: true } : null;
@@ -7813,7 +7834,14 @@ class HeatpumpFlowCard extends HTMLElement {
     if (def.kind === 'run') return period === 'now' && this._timelineIds() ? { run: true } : null;
     if (def.kind === 'brine_min') return period === 'now' && this._brineMinId() ? { brineMin: true } : null;
     if (def.kind === 'building') return period === 'now' && this._buildingIds() ? { building: key } : null;
-    const map = this._tileMap[key] || {};
+    const map = own || this._tileMap[key] || {};
+    // A counter the preset gives as a sum of counters ({ sum: [a, b] } per period, #634): each one resolved like a counter of its own,
+    // the tile then adds them up (and a rolling window over the days all of them have).
+    const width = own ? 0 : Math.max(0, ...Object.values(map).map((v) => (Array.isArray(v?.sum) ? v.sum.length : 0)));
+    if (width) {
+      const parts = Array.from({ length: width }, (_, j) => this._tileSource(key, period, Object.fromEntries(Object.entries(map).map(([p, v]) => [p, v?.sum ? v.sum[j] : j ? undefined : v]))));
+      return parts.every(Boolean) ? { sum: parts } : null;
+    }
     // The entities of the default tiles (cop_heating_today …) count as "today", unless the preset maps them to another period.
     const legacy = def.legacy && this._has(def.legacy) ? this._e[def.legacy] : null;
     if (period === 'today' && legacy && !Object.entries(map).some(([p, id]) => p !== 'today' && id === legacy)) return { id: legacy };
@@ -7836,8 +7864,9 @@ class HeatpumpFlowCard extends HTMLElement {
     if (total && HFC_STAT_PERIODS[period] && stateClass === 'measurement' && ['count', 'hours'].includes(def.kind)) return { stat: total, range: true };
     // Electricity without a counter of its own (vaillant_ebus counts per use only, #634): the sum of heating, hot water and cooling,
     // when every one of them that the installation reports has this period. An own tile source for it (also "none") is kept as it is.
-    if (key === 'energy' && !legacy && !Object.values(map).some(Boolean) && !Object.hasOwn(this._config.tile_sources || {}, 'energy')) {
-      const keys = ['energy_heating', 'energy_dhw', 'energy_cooling'].filter((k) => Object.values(this._tileMap[k] || {}).some((id) => id && this._hass.states[id]));
+    // The heat likewise, where the preset forms the heat per use (vaillant_ebus: yield + electricity), so the COP total has both.
+    if ((key === 'energy' || key === 'heat') && !own && !legacy && !Object.values(map).some(Boolean) && !Object.hasOwn(this._config.tile_sources || {}, key)) {
+      const keys = ['heating', 'dhw', 'cooling'].map((u) => `${key}_${u}`).filter((k) => Object.values(this._tileMap[k] || {}).some((v) => v && (v.sum || this._hass.states[v])));
       const parts = keys.map((k) => this._tileSource(k, period));
       if (keys.length > 1 && parts.every(Boolean)) return { sum: parts };
     }
@@ -7950,7 +7979,11 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   /* ---------- rolling windows and trends ---------- */
-  _rolling(src) { return !!(src.days || (src.ratio && src.ratio.every(([s]) => s.days)) || (src.envCop && src.envCop.every((s) => s.days))); }
+  // A source of daily statistics: one counter, or a sum of counters (electricity per use, #634) that all have them.
+  _rolling(src) {
+    const daily = (s) => !!(s?.days || (s?.sum && s.sum.every((x) => x.days)));
+    return daily(src) || !!(src.ratio && src.ratio.every(([s]) => daily(s))) || !!(src.envCop && src.envCop.every(daily));
+  }
 
   // Midnights of the last `count` complete days and of today, oldest first.
   _dayStarts(count) {
@@ -7983,17 +8016,20 @@ class HeatpumpFlowCard extends HTMLElement {
   // Sums of the counters over the window that ended `shift` windows ago, over the days all of them have: [sum, …], null while a part is
   // missing. Heat and electricity of a COP so always belong to the same days.
   _rollingSums(parts, length, shift = 0) {
-    const maps = parts.map(([src, kind]) => this._dayValues(src.days, kind, src.range ? 'max' : 'change'));
+    // A summed source adds its counters per day; the days are those every counter of every part has, so the heat and the summed
+    // electricity of a COP cover the same days (Codex review of #661).
+    const groups = parts.map(([src, kind]) => (src.sum || [src]).map((s) => this._dayValues(s.days, kind, s.range ? 'max' : 'change')));
+    const maps = groups.flat();
     if (maps.some((m) => !m)) return null;
     const starts = this._dayStarts(61); const end = starts.length - 1 - shift * length;
     const days = starts.slice(end - length, end).filter((t) => maps.every((m) => m.has(t)));
     if (days.length < Math.ceil(length * HFC_TREND.cover)) return null;
-    return maps.map((m) => days.reduce((sum, t) => sum + m.get(t), 0));
+    return groups.map((g) => days.reduce((sum, t) => sum + g.reduce((a, m) => a + m.get(t), 0), 0));
   }
 
   _rollingValue(src, kind, period, shift = 0) {
     const n = HFC_ROLLING[period];
-    if (src.days) return this._rollingSums([[src, kind]], n, shift)?.[0] ?? NaN;
+    if (src.days || src.sum) return this._rollingSums([[src, kind]], n, shift)?.[0] ?? NaN;
     if (src.ratio) { const s = this._rollingSums(src.ratio, n, shift); return s && s[1] > 0 ? s[0] / s[1] : NaN; }
     const s = this._rollingSums(src.envCop.map((x) => [x, 'energy']), n, shift);
     return s && s[1] > 0 ? (s[0] + s[1]) / s[1] : NaN;
@@ -8163,8 +8199,8 @@ class HeatpumpFlowCard extends HTMLElement {
     if (src.id) return this._tileRead(src.id, kind, period);
     if (src.stat) return this._statChange(src.stat, kind, period, !!src.range);
     if (src.history) return this._historyCount(src, period);
-    if (src.sum) { const v = src.sum.map((s) => this._srcValue(s, kind, period)); return v.every(Number.isFinite) ? v.reduce((a, b) => a + b, 0) : NaN; }
     if (this._rolling(src)) return this._rollingValue(src, kind, period);
+    if (src.sum) { const v = src.sum.map((s) => this._srcValue(s, kind, period)); return v.every(Number.isFinite) ? v.reduce((a, b) => a + b, 0) : NaN; }
     if (src.ratio) { const [a, b] = src.ratio.map(([s, k]) => this._srcValue(s, k, period)); return b > 0 && a >= 0 ? a / b : NaN; }
     if (src.envCop) {
       const environmental = this._srcValue(src.envCop[0], 'energy', period); const electricity = this._srcValue(src.envCop[1], 'energy', period);
@@ -8701,18 +8737,22 @@ class HeatpumpFlowCard extends HTMLElement {
       const id = this._tileMap?.[key]?.total;
       return id && ['total', 'total_increasing'].includes(st(id)?.attributes?.state_class) ? id : null;
     };
-    const measured = (key) => {
-      const id = this._e?.[key];
-      return id && !hfcTempAttr(id, key) && st(id)?.attributes?.state_class === 'measurement' ? id : null;
-    };
+    const usable = (id, key) => id && !hfcTempAttr(id, key) && st(id)?.attributes?.state_class === 'measurement';
+    const measured = (key) => (usable(this._e?.[key], key) ? this._e[key] : null);
+    // A key given as a list of sensors (rooms, PV strings) reads all of them, as the live card does (Codex review of #664, #666).
+    const members = (key) => (this._sums?.[key] || [this._e?.[key]]).filter((id) => usable(id, key));
     const heating = counter('heat_heating'); const total = heating ? null : counter('heat'); const dhw = total ? counter('heat_dhw') : null;
     const heat = heating || total; const outdoor = measured('outdoor');
     if (!heat || !outdoor) return null;
     const count = hfcHcCount(this._config);
-    const rooms = [...new Set(Array.from({ length: count }, (_, x) => measured(x ? `hc${x + 1}_room` : 'room')).filter(Boolean))];
-    const boiler = measured('boiler_power');
-    return { heat, dhw, outdoor, rooms, boiler, pv: measured('pv'), cooling: counter('heat_cooling'), source: heating ? 'heating' : dhw ? 'total-dhw' : 'dhw',
-      boilerUnknown: !boiler && ['boiler_state', 'boiler_flow'].some((k) => this._e?.[k]) };
+    // One group of sensors per circuit; the room of a day is the mean of the circuits, each the mean of its sensors.
+    const seen = new Set();
+    const rooms = Array.from({ length: count }, (_, x) => members(x ? `hc${x + 1}_room` : 'room'))
+      .filter((g) => g.length && !seen.has(g.join()) && seen.add(g.join()));
+    const boiler = measured('boiler_power'); const pv = members('pv');
+    // A boiler mapped by its power alone, without statistics, still ran on some days that cannot be left out (Codex review of #665).
+    return { heat, dhw, outdoor, rooms, boiler, pv: pv.length ? pv : null, cooling: counter('heat_cooling'), source: heating ? 'heating' : dhw ? 'total-dhw' : 'dhw',
+      boilerUnknown: !boiler && ['boiler_state', 'boiler_flow', 'boiler_power'].some((k) => this._e?.[k]) };
   }
 
   // Heating days for the energy signature (#427), from one query of the daily statistics of the last HFC_BUILDING.days complete days:
@@ -8727,7 +8767,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const { y, m, d } = this._calendar(); const day = `${y}-${m}-${d}`;
     if (this._buildingStarts?.day !== day) this._buildingStarts = { day, starts: this._dayStarts(HFC_BUILDING.days) };
     const { starts } = this._buildingStarts;
-    const list = [ids.heat, ids.dhw, ids.cooling, ids.outdoor, ...ids.rooms, ids.boiler, ids.pv].filter(Boolean);
+    const list = [ids.heat, ids.dhw, ids.cooling, ids.outdoor, ...ids.rooms.flat(), ids.boiler, ...(ids.pv || [])].filter(Boolean);
     const res = this._wsCached(`building|${list.join(',')}|${starts[0]}`, {
       type: 'recorder/statistics_during_period', start_time: new Date(starts[0]).toISOString(), end_time: new Date(starts[starts.length - 1]).toISOString(),
       statistic_ids: list, period: 'day', types: ['change', 'sum', 'mean'], units: { energy: 'kWh', temperature: '°C', power: 'W' },
@@ -8741,16 +8781,23 @@ class HeatpumpFlowCard extends HTMLElement {
       return new Map(all.filter((x) => x.change >= 0 && !(x.t === first && began(x))).map((x) => [x.t, x.change]));
     };
     const h = rows(ids.heat, 'change'); const w = ids.dhw ? rows(ids.dhw, 'change') : null; const c = ids.cooling ? rows(ids.cooling, 'change') : null;
-    const out = rows(ids.outdoor, 'mean'); const rooms = ids.rooms.map((id) => rows(id, 'mean')); const b = ids.boiler ? rows(ids.boiler, 'mean') : null; const pv = ids.pv ? rows(ids.pv, 'mean') : null;
+    const out = rows(ids.outdoor, 'mean'); const rooms = ids.rooms.map((g) => g.map((id) => rows(id, 'mean'))); const b = ids.boiler ? rows(ids.boiler, 'mean') : null;
+    const pv = ids.pv ? ids.pv.map((id) => rows(id, 'mean')) : null;
+    // From the first row of a cooling counter or boiler sensor on, a day without its value cannot be shown to be free of cooling or
+    // boiler heat, so it stays out (Codex review of #664); before it the sensor did not exist yet.
+    const since = (id) => Math.min(...(res[id] || []).map((x) => new Date(x.start).getTime()));
+    const cFrom = ids.cooling ? since(ids.cooling) : Infinity; const bFrom = ids.boiler ? since(ids.boiler) : Infinity;
+    const mean = (list) => (list.length ? list.reduce((a, v) => a + v, 0) / list.length : NaN);
     const days = [];
     starts.slice(0, -1).forEach((t, i) => {
       if (!h.has(t) || !out.has(t) || (w && !w.has(t))) return;
+      if ((c && t >= cFrom && !c.has(t)) || (b && t >= bFrom && !b.has(t))) return;
       if ((c?.get(t) || 0) > HFC_BUILDING.coolKwh || (b?.get(t) || 0) > HFC_BUILDING.boilerW) return;
       const value = h.get(t) - (w ? w.get(t) : 0);
       if (value < 0) return;
-      const room = rooms.filter((x) => x.has(t)).map((x) => x.get(t));
-      days.push({ t, hours: (starts[i + 1] - t) / 3600000, heat: value, outdoor: out.get(t), room: room.length ? room.reduce((a, v) => a + v, 0) / room.length : NaN,
-        pv: pv?.has(t) ? pv.get(t) : NaN });
+      const room = rooms.map((g) => mean(g.filter((x) => x.has(t)).map((x) => x.get(t)))).filter(Number.isFinite);
+      days.push({ t, hours: (starts[i + 1] - t) / 3600000, heat: value, outdoor: out.get(t), room: mean(room),
+        pv: pv && pv.every((x) => x.has(t)) ? pv.reduce((a, x) => a + x.get(t), 0) : NaN });
     });
     if (!days.length && !Object.keys(res).length) return null;
     return { days, ids };
@@ -12162,9 +12209,9 @@ HeatpumpFlowCard.styles = `
   .sig .sg-ref { stroke: var(--hfc-muted); stroke-width: .8; stroke-dasharray: 4 3; }
   .sig .sg-pt { fill: ${hfcInk('heat')}; stroke: var(--card-background-color, #fff); stroke-width: .8; }
   .sig .sg-off { fill: none; stroke: var(--hfc-muted); stroke-width: .8; }
-  .sig .pv-low, .sg-key .pv-low { fill: ${hfcVar('grid')}; background: ${hfcVar('grid')}; }
-  .sig .pv-mid, .sg-key .pv-mid { fill: color-mix(in srgb, ${hfcVar('pv')} 55%, ${hfcVar('grid')}); background: color-mix(in srgb, ${hfcVar('pv')} 55%, ${hfcVar('grid')}); }
-  .sig .pv-high, .sg-key .pv-high { fill: ${hfcVar('pv')}; background: ${hfcVar('pv')}; }
+  .sig .pv-low, .sg-key .k-pt.pv-low { fill: ${hfcVar('grid')}; background: ${hfcVar('grid')}; }
+  .sig .pv-mid, .sg-key .k-pt.pv-mid { fill: color-mix(in srgb, ${hfcVar('pv')} 55%, ${hfcVar('grid')}); background: color-mix(in srgb, ${hfcVar('pv')} 55%, ${hfcVar('grid')}); }
+  .sig .pv-high, .sg-key .k-pt.pv-high { fill: ${hfcVar('pv')}; background: ${hfcVar('pv')}; }
   .sig .sg-mark { fill: ${hfcVar('heat')}; stroke: var(--card-background-color, #fff); stroke-width: 1; }
   .sig .sg-mark-loss { fill: ${hfcVar('badge')}; }
   .sg-axes { display: flex; justify-content: space-between; color: var(--hfc-muted); font-size: .8em; margin-top: 2px; }

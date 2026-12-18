@@ -21,11 +21,12 @@ What you get:
 - the operating state the integration derives (`Heating`, `DHW`, `Cooling`, `Standby`, `Defrost`) as the mode, the pump state of the HMU as running, defrost
 - the compressor power (kW) as power; heat is the yield from the environment (`Thermal Output`) plus the compressor power, as in the ebusd preset (#338)
 - flow and return, the building circuit flow, the water pressure as system pressure
-- brine in and out and the source pressure on a brine or water unit (the card proposes `source_type: brine`); the air inlet on an air unit
+- brine in and out and the source pressure on a brine or water unit, drawn as brine-to-water also with only `preset: vaillant_ebus` in YAML (#634); the air inlet on an air unit
 - circuits 1 to n: flow temperature, flow target, circuit pump, room target of the zone; room temperature of zone 1
 - the hot-water tank (top and bottom), its target and mode, once its sensor reads a temperature
 - operating hours, compressor starts, the environmental yield, fans, compressor speed, the refrigerant circuit (evaporation, suction, hot gas, liquid, high and low pressure, valve position, subcooling) where the unit reports them
-- stat tiles: electricity for heating, hot water and cooling (today and total), starts and hours
+- stat tiles: electricity for heating, hot water and cooling (today and total), their sum as the electricity tile (the integration has no total counter, #634), starts and hours
+- heat per use from the heat pump's yield counters (#634): `Yield Heating` plus the heating electricity, likewise `Yield DHW` and `Yield Cooling` with theirs, today (`… Today`) and total. So the COP tiles for heating, hot water and cooling appear, and the heat and COP total where two uses report. The yield counters alone are the environmental energy tile. Source: vaillant-ebus `register_map_heat_pump.py` (1.18.3 and main at 7a918de): `hmu.YieldHc` / `YieldHwc` / `YieldCooling` in kWh with state class `total_increasing`, the day values without one; translation keys `yield_heating`, `yield_heating_today`, `yield_dhw` … in `entity_name_keys.py`. On the installation in #634 the day's 27.5 kWh yield and 10.9 kWh electricity give COP 3.52, as the owner worked out from the counters
 - the current error (`none` is no error) and the trouble code sensor as the error chip
 - quick controls: the operation mode of the zone and the hot-water mode
 
@@ -41,4 +42,5 @@ The integration can give the same name to two registers. `Return Temperature` is
 - **Air inlet temperature on a brine unit:** meaningless there; the brine inlet is used.
 - **Alternative point (bivalence) of a circuit:** no translation key; `-21` means off. Map it by hand if you need it.
 - **Circulation Pump:** the register does not say whether it is the building circuit or the hot-water circulation.
-- **Heat counter:** the controller's `Yield Total` is the yield from the environment only, so no heat total; the electricity per use is in the stat tiles (the heating counter includes the backup heater).
+- **Heat counter:** the integration has no heat counter; the heat per use is the HMU's yield plus the electricity of that use (above). The heating electricity includes the backup heater.
+- **Yield Total of the controller:** `Yield Total` (VRC 700, `ctlv3.YieldTotal`) changes only when something reads it over ebusd; on the installation of #634 it stayed still for days, so the COP from it read about 1.0. The yield counters of the HMU are used instead.

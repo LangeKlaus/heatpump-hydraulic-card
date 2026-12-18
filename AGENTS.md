@@ -33,6 +33,7 @@ Run `npm run check` before opening a pull request. CI requires `HACS validation`
 - Changes to `.github/workflows/`, `package.json` or `package-lock.json` need the maintainer's explicit agreement first.
 - English only, no emojis – in code, docs, commits and pull requests.
 - A pull request opened by a contributor stays theirs. Follow-up work builds on it instead of replacing it.
+- Usability is a core feature. A new option goes into the editor section of its topic (`_formSchema()`: installation and drawing, heating circuits, the sensors, tiles and quick controls, building and costs, timeline and details, display, expert settings), visible without a detour such as a tile choice, with a helper text where the value is not self-explanatory, and into the matching group of the options in `docs/CONFIGURATION.md`. A new feature that needs more than one step gets or extends a guide in `docs/features/`: what it needs, the editor steps, the same in YAML and what to check when it does not appear.
 
 ## What a review should check
 
@@ -45,3 +46,4 @@ Run `npm run check` before opening a pull request. CI requires `HACS validation`
 - Does a layout fix come with the field case of its report (`scripts/report-fixture.mjs`, `test/field-cases.js`)? Does a new option that puts a label into a circuit row or the heat source extend that zone matrix in `test/topology.html`?
 - For a baseline change, look at the pictures in the `drawing-changes` artifact, not only at the fingerprints.
 - Are entity ids backed by evidence, or guessed?
+- Can a user find and set the change without reading code: is the option in the editor section of its topic and in the matching group of `docs/CONFIGURATION.md`, and does a feature with prerequisites say in its guide why it may not appear?

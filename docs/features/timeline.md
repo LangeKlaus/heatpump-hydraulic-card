@@ -21,13 +21,15 @@ A strip under the drawing shows the operating mode of the last hours: heating, h
 ## The same in YAML
 
 ```yaml
-timeline: true
-timeline_hours: 24
-timeline_marks:
-  - entity: switch.heat_pump_boost
-    label: Boost
+timeline:
+  hours: 24
+  marks:
+    - entity: switch.heat_pump_boost
+      label: Boost
 run_target_tank: dhw_middle   # the tank sensor that "target reached" judges (YAML only)
 ```
+
+A block turns the timeline on; `show: false` keeps it off with its settings. `timeline: true` and the flat keys `timeline_hours`, `timeline_details`, `timeline_marks` work as well; the editor writes the block.
 
 `run_signal` (YAML only) takes the runs from the power of the units or of the heat pump instead of the compressor, for integrations whose compressor state updates rarely.
 

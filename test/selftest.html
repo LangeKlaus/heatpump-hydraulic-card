@@ -5890,7 +5890,7 @@
       ed.setConfig({ timeline: true, timeline_marks: marks }); ed.hass = hassOf(toStates({})); await wait(10);
       check(ed._form.data.timeline_marks === true && C._formSchema({ timeline: true }).schema.flatMap(keysOf).includes('timeline_marks') && !C._formSchema({}).schema.flatMap(keysOf).includes('timeline_marks'), 'editor shows the lanes as a switch, only with the timeline on');
       ed._changed({ timeline: true, timeline_marks: true });
-      check(JSON.stringify(out.timeline_marks) === JSON.stringify(marks), 'the editor keeps a YAML list while the switch stays on');
+      check(JSON.stringify(out.timeline?.marks) === JSON.stringify(marks), 'the editor keeps a YAML list while the switch stays on');
       ed._changed({ timeline: true, timeline_marks: false });
       check(!('timeline_marks' in out), 'switching off removes the option');
       ed.remove();
@@ -8013,7 +8013,8 @@
     const ed = document.createElement('heatpump-flow-card-editor'); ed.hass = admin; ed.setConfig(lux.config); await wait(20);
     check(ed._warn.innerHTML.includes(powerId) && ed._warn.innerHTML.includes('Current power consumption') && /Electrical power of the heat pump: Current power consumption/.test(ed._warn.innerHTML),
       'the editor lists the disabled entity with the field it would fill');
-    check(calls.every((t) => t === 'config/entity_registry/list') && !JSON.stringify(ed._disabled).includes('secret') && !ed._disabled.some((e) => 'options' in e),
+    // The editor also reads the daily statistics for the energy signature check (#681); it writes nothing.
+    check(calls.every((t) => ['config/entity_registry/list', 'recorder/statistics_during_period'].includes(t)) && !JSON.stringify(ed._disabled).includes('secret') && !ed._disabled.some((e) => 'options' in e),
       'nothing is enabled, and no other registry data is kept');
     ed.remove();
     const user = hassOf(statesLeft, regLeft);
@@ -10738,9 +10739,109 @@
     const h = hassOf(toStates({ 'sensor.out': ['3', '°C'], 'number.limit': ['15', '°C'] }));
     ed.setConfig({ entities: { outdoor: 'sensor.out' } }); ed.hass = h; await wait(10);
     ed._changed({ ...ed._form.data, price_fixed: 0.3, design_outdoor_temperature: -14, building_start: '2026-11-16', entities: { ...ed._form.data.entities, heating_limit: 'number.limit' } });
-    check(out.price === 0.3 && out.design_outdoor_temperature === -14 && out.building_start === '2026-11-16' && out.entities.heating_limit === 'number.limit' && !('tiles' in out),
+    check(out.price === 0.3 && out.building?.design_outdoor_temperature === -14 && out.building?.start === '2026-11-16' && out.entities.heating_limit === 'number.limit' && !('tiles' in out),
       `usability: the editor writes price, design temperature, start and heating limit with the default tiles (${JSON.stringify(out)})`);
     ed.remove();
+  }
+
+  // 56. #681: what the energy signature needs and what it lacks, one line per prerequisite, in the editor (section "Building and
+  // costs") and in the diagnostic report; days that scatter come with the first day from which they follow one line.
+  // #682: the options building and timeline as blocks; the flat keys stay valid and the editor writes the blocks.
+  {
+    const C = customElements.get('heatpump-hydraulic-card');
+    const meas = (state, unit) => ({ state, attributes: { unit_of_measurement: unit, state_class: 'measurement' } });
+    const total = (state) => ({ state, attributes: { unit_of_measurement: 'kWh', state_class: 'total_increasing' } });
+    const base = { 'sensor.heat': total('100'), 'sensor.out': meas('3', '°C'), 'sensor.room': meas('21', '°C') };
+    const cfg = { entities: { outdoor: 'sensor.out', room: 'sensor.room' }, tile_sources: { heat_heating: 'sensor.heat' } };
+    const run = (config, states, ...sig) => { const hass = hassOf(toStates(states)); return C._buildingCheck(config, hass, C._resolve(config, hass), sig.length ? sig[0] : false); };
+    const by = (list) => JSON.stringify(Object.fromEntries(list.map((c) => [c.item, `${c.level}:${c.code}`])));
+    const text = (list, item) => C._buildingCheckText(list.find((c) => c.item === item), HFC_EDITOR.en);
+    const ready = run(cfg, base);
+    check(by(ready) === JSON.stringify({ heat: 'ok:ok', outdoor: 'ok:ok', room: 'ok:ok' }) && text(ready, 'heat') === 'sensor.heat · ok',
+      `#681: a complete mapping passes every prerequisite (${by(ready)})`);
+    const noStats = run(cfg, { ...base, 'sensor.out': { state: '3', attributes: { unit_of_measurement: '°C' } } });
+    check(/"outdoor":"fail:no_stats"/.test(by(noStats)) && /sensor\.out keeps no statistics: it needs state_class measurement/.test(text(noStats, 'outdoor')),
+      `#681: an outdoor sensor without statistics is named with the fix (${text(noStats, 'outdoor')})`);
+    const climate = run({ ...cfg, entities: { ...cfg.entities, room: 'climate.living' } }, { ...base, 'climate.living': { state: 'heat', attributes: { current_temperature: 21 } } });
+    check(/"room":"warn:attr"/.test(by(climate)) && /climate\.living keeps its temperature in an attribute.*20 °C/.test(text(climate, 'room')),
+      `#681: a climate entity as the room is a warning, the line takes 20 °C (${text(climate, 'room')})`);
+    const noHeat = run({ entities: cfg.entities }, base);
+    check(/"heat":"fail:missing"/.test(by(noHeat)) && /tile_sources: heat_heating/.test(text(noHeat, 'heat')), `#681: without a heat counter the check says where to give one (${by(noHeat)})`);
+    const boiler = run({ ...cfg, entities: { ...cfg.entities, boiler_state: 'binary_sensor.boiler' } }, { ...base, 'binary_sensor.boiler': 'off' });
+    check(/"boiler":"warn:unknown"/.test(by(boiler)), `#681: a boiler without its power is a warning (${by(boiler)})`);
+    // The prerequisites and the card agree: the card reads the building exactly when nothing fails.
+    const agree = [[cfg, base], [cfg, { ...base, 'sensor.out': ['3', '°C'] }], [{ entities: cfg.entities }, base], [{ ...cfg, entities: { outdoor: 'sensor.out' } }, base]].every(([config, states]) => {
+      const hass = hassOf(toStates(states)); const parts = C._buildingParts(config, hass, C._resolve(config, hass));
+      return !!parts.ids === !parts.checks.some((c) => c.level === 'fail');
+    });
+    check(agree, '#681: the check fails exactly when the card cannot read the energy signature');
+    // The heating days, from the card's signature.
+    const D = 86400000; const t0 = Date.UTC(2026, 9, 1);
+    const change = Array.from({ length: 50 }, (_, i) => {
+      const outdoor = -5 + (i % 15); const H = i < 25 ? 40 : 200;
+      return { t: t0 + i * D, hours: 24, outdoor, room: 21, heat: ((H * (21 - outdoor) - (i < 25 ? -3000 : 1000)) * 24) / 1000 };
+    });
+    const scatter = run(cfg, base, { ...hfcEnergySignature(change), days: change });
+    const line = scatter.find((c) => c.item === 'line');
+    const from = Date.parse(`${line?.date}T00:00:00Z`);
+    check(line?.code === 'scatter_start' && hfcEnergySignature(change, { from }).stage === 'ok' && hfcEnergySignature(change, { from: from - D }).stage !== 'ok' && from <= t0 + 25 * D
+      && new RegExp(`From ${line.date} on the days follow one line: set "Energy signature from" to ${line.date}`).test(text(scatter, 'line')),
+      `#681: days that scatter come with the first day from which they follow one line (${text(scatter, 'line')})`);
+    check(!hfcSignatureStart(change, '2026-12-31', 'UTC'), '#681: no start is offered after the last day');
+    const few = run(cfg, base, hfcEnergySignature(change.slice(30)));
+    check(/"days":"fail:few"/.test(by(few)) && /20 of 21/.test(text(few, 'days')), `#681: too few heating days are counted against the need (${text(few, 'days')})`);
+    const good = run(cfg, base, hfcEnergySignature(change.slice(25)));
+    check(/"days":"ok:ok","line":"ok:ok"/.test(by(good)) && /R² 1\.00 · ok/.test(text(good, 'line')), `#681: a good season passes (${by(good)})`);
+    check(/"days":"warn:loading"/.test(by(run(cfg, base, undefined))) && /"days":"fail:no_data"/.test(by(run(cfg, base, null))), '#681: loading and missing statistics are said');
+    // In the editor: constant rows in the section "Building and costs", under a line with the result.
+    const leaves = (n) => (n.schema ? n.schema.flatMap(leaves) : [n]);
+    const rows = C._formSchema(cfg, { options: [], names: [] }, { buildingCheck: noStats }).schema.find((n) => n.name === 'analysis').schema.flatMap(leaves).filter((n) => n.type === 'constant');
+    check(rows[0]?.name === 'bc_title' && rows[0].value === 'not ready yet, see below' && rows.some((n) => n.name === 'bc_outdoor' && /keeps no statistics/.test(n.value)),
+      `#681: the editor shows the check in the building section (${rows.map((n) => `${n.name}=${n.value}`).join('; ')})`);
+    const okRows = C._formSchema(cfg, { options: [], names: [] }, { buildingCheck: good }).schema.find((n) => n.name === 'analysis').schema.flatMap(leaves).filter((n) => n.type === 'constant');
+    check(okRows[0]?.value === 'ready' && C._formSchema(cfg, { options: [], names: [] }).schema.flatMap(leaves).every((n) => n.type !== 'constant'), '#681: ready when nothing fails; no rows without a check');
+    const ed = document.createElement('heatpump-flow-card-editor');
+    ed.setConfig(cfg); ed.hass = hassOf(toStates({ ...base, 'sensor.out': ['3', '°C'] })); await wait(10);
+    check(ed._form.schema.find((n) => n.name === 'analysis').schema.flatMap(leaves).some((n) => n.name === 'bc_outdoor' && /keeps no statistics/.test(n.value)), '#681: the editor checks its own configuration');
+    ed.remove();
+    const report = C._diagnosticReport(cfg, hassOf(toStates({ ...base, 'sensor.out': ['3', '°C'] })));
+    check(/\nEnergy signature:\n- Heat for heating: sensor\.heat · ok\n- Outdoor temperature: sensor\.out keeps no statistics/.test(report) && !/Heating days/.test(report),
+      '#681: the diagnostic report lists the check; the heating days only from the card');
+    check(/- Heating days: 20 of 21/.test(C._diagnosticReport(cfg, hassOf(toStates(base)), hfcEnergySignature(change.slice(30)))), '#681: the card adds its heating days to the report');
+
+    // #682: blocks read as the flat options.
+    const flat = hfcFlatConfig({ building: { design_outdoor_temperature: -12, start: '2026-11-16' }, timeline: { hours: 48, marks: true } });
+    check(JSON.stringify(flat) === JSON.stringify({ design_outdoor_temperature: -12, building_start: '2026-11-16', timeline: true, timeline_hours: 48, timeline_marks: true }),
+      `#682: the blocks become the flat options (${JSON.stringify(flat)})`);
+    check(JSON.stringify(hfcFlatConfig({ timeline: { show: false, hours: 12 } })) === JSON.stringify({ timeline: false, timeline_hours: 12 })
+      && hfcFlatConfig({ building_start: '2026-01-01', building: { start: '2026-11-16' } }).building_start === '2026-11-16'
+      && JSON.stringify(hfcFlatConfig({ timeline: true, timeline_hours: 6 })) === JSON.stringify({ timeline: true, timeline_hours: 6 }),
+      '#682: show: false keeps the timeline off; a block wins over a flat key; the flat form stays as it is');
+    const err = (config) => { try { C.prototype.setConfig.call(document.createElement('heatpump-flow-card'), config); return ''; } catch (e) { return e.message; } };
+    check(/building must be a block of options/.test(err({ building: 5 })) && /building: unknown option limit\. Available: design_outdoor_temperature, start/.test(err({ building: { limit: 3 } }))
+      && /timeline must be a block of options.*or true or false/.test(err({ timeline: 'yes' })) && !err({ timeline: { hours: 24 } }),
+      '#682: a wrong block names what it takes');
+    const s = setups.find((x) => x.config.preset === 'lambda') || setups[0];
+    const plain = mount({ ...s.config, timeline: true, timeline_hours: 48, design_outdoor_temperature: -12, building_start: '2026-11-16' }, hassOf(toStates(s.states('heat'))));
+    const grouped = mount({ ...s.config, timeline: { hours: 48 }, building: { design_outdoor_temperature: -12, start: '2026-11-16' } }, hassOf(toStates(s.states('heat'))));
+    await wait(20);
+    const keyset = (c) => JSON.stringify(Object.keys(c._config).sort().map((k) => [k, c._config[k]]));
+    check(keyset(plain) === keyset(grouped) && ok(grouped) && !!grouped.shadowRoot.getElementById('timeline'), '#682: a card with blocks reads the same as with flat options');
+    plain.remove(); grouped.remove();
+    // The editor reads both forms and writes the blocks.
+    const ed2 = document.createElement('heatpump-flow-card-editor'); let out;
+    ed2.addEventListener('config-changed', (ev) => { out = ev.detail.config; });
+    ed2.setConfig({ timeline: { hours: 48 }, building: { start: '2026-11-16' } }); ed2.hass = hassOf(toStates({})); await wait(10);
+    check(ed2._form.data.timeline === true && ed2._form.data.timeline_hours === 48 && ed2._form.data.building_start === '2026-11-16', '#682: the editor fills its fields from the blocks');
+    ed2._changed({ ...ed2._form.data, timeline_hours: 36, design_outdoor_temperature: -14 });
+    check(JSON.stringify(out.timeline) === JSON.stringify({ hours: 36 }) && JSON.stringify(out.building) === JSON.stringify({ design_outdoor_temperature: -14, start: '2026-11-16' })
+      && !('timeline_hours' in out) && !('building_start' in out) && !('design_outdoor_temperature' in out), `#682: the editor writes the blocks (${JSON.stringify(out)})`);
+    ed2._changed({ ...ed2._form.data, timeline: false, building_start: '' , design_outdoor_temperature: undefined, timeline_hours: undefined });
+    check(!('timeline' in out) && !('building' in out), `#682: empty blocks are left out (${JSON.stringify(out)})`);
+    ed2.setConfig({ timeline: true, timeline_hours: 24 }); await wait(10);
+    ed2._changed({ ...ed2._form.data });
+    check(JSON.stringify(out.timeline) === JSON.stringify({ hours: 24 }), `#682: an old flat configuration is written as blocks when the editor saves it (${JSON.stringify(out)})`);
+    ed2.remove();
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

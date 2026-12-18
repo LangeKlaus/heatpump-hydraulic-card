@@ -5042,7 +5042,17 @@ const hfcEnergySignature = (days, opts = {}) => {
 
 // The first day from which the heating days follow one line (#681), for days that scatter because the heat pump or its settings
 // changed: the earliest start, not before `after`, whose days give a signature. A date key in the time zone `tz`, or ''.
+// The search fits a line for each start, up to some 20 ms for a year of scattering days, and the editor asks on every change: the
+// last answer is kept for the same days, start and time zone.
+let hfcSignatureStartMemo = null;
 const hfcSignatureStart = (days, after, tz) => {
+  const memo = `${after || ''}|${tz || ''}|${(days || []).map((d) => `${d?.t},${d?.heat},${d?.outdoor},${d?.room},${d?.hours}`).join(';')}`;
+  if (hfcSignatureStartMemo?.memo === memo) return hfcSignatureStartMemo.start;
+  const start = hfcSignatureStartFind(days, after, tz);
+  hfcSignatureStartMemo = { memo, start };
+  return start;
+};
+const hfcSignatureStartFind = (days, after, tz) => {
   let zone; try { new Intl.DateTimeFormat('en', { timeZone: tz }); zone = tz; } catch (err) { zone = undefined; }
   const key = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: zone });
   const from = hfcDateKey(after);
@@ -5431,8 +5441,8 @@ class HeatpumpFlowCard extends HTMLElement {
           { name: 'errors', selector: { entity: { multiple: true } } },
           { name: 'error_ok_text', selector: { text: {} } },
           ...(opts.valve ? [{ name: 'valve_dhw_text', selector: { text: {} } }, { name: 'valve_heating_text', selector: { text: {} } }] : []),
-              ...['brine_pressure_min', 'brine_pressure_crit', 'brine_pressure_max', 'hc_pressure_min', 'hc_pressure_crit', 'hc_pressure_max']
-                .map((name) => ({ name, selector: { number: { min: 0, max: 20, step: 0.1, mode: 'box', unit_of_measurement: 'bar' } } })),
+          ...['brine_pressure_min', 'brine_pressure_crit', 'brine_pressure_max', 'hc_pressure_min', 'hc_pressure_crit', 'hc_pressure_max']
+            .map((name) => ({ name, selector: { number: { min: 0, max: 20, step: 0.1, mode: 'box', unit_of_measurement: 'bar' } } })),
           { name: 'diagnostic', selector: { boolean: {} } },
         ]),
       ],

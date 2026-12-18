@@ -10788,6 +10788,13 @@
       && new RegExp(`From ${line.date} on the days follow one line: set "Energy signature from" to ${line.date}`).test(text(scatter, 'line')),
       `#681: days that scatter come with the first day from which they follow one line (${text(scatter, 'line')})`);
     check(!hfcSignatureStart(change, '2026-12-31', 'UTC'), '#681: no start is offered after the last day');
+    // The editor asks on every change: the same days, start and time zone give the kept answer; changed days are searched again.
+    const first = hfcSignatureStart(change, '', 'UTC'); const kept = hfcSignatureStartMemo;
+    const again = hfcSignatureStart(change.map((d) => ({ ...d })), '', 'UTC'); const reused = hfcSignatureStartMemo === kept;
+    const moved = hfcSignatureStart(change.slice(5), '', 'UTC'); const searched = hfcSignatureStartMemo !== kept;
+    hfcSignatureStart(change, '', 'Europe/Vienna');
+    check(again === first && reused && moved === first && searched && hfcSignatureStartMemo.memo.startsWith('|Europe/Vienna|'),
+      `#681: the start found is kept for the same days and searched again for other days or another zone (${first} / ${moved})`);
     const few = run(cfg, base, hfcEnergySignature(change.slice(30)));
     check(/"days":"fail:few"/.test(by(few)) && /20 of 21/.test(text(few, 'days')), `#681: too few heating days are counted against the need (${text(few, 'days')})`);
     const good = run(cfg, base, hfcEnergySignature(change.slice(25)));

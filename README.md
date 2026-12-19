@@ -76,12 +76,15 @@ The current release is **[0.23.1](https://github.com/Sturmi77/heatpump-hydraulic
 - **Diverter valve and tanks:** hot water or heating, colour-coded tanks with up to three sensors, heater rods with their power, an optional second heat generator in series, a series buffer, a combined storage (`storage`) and fresh-water stations or tank in tank (`dhw_type`).
 - **Heating circuits:** up to six (`hc_count`) with underfloor, panel or column radiators, flow and target, an optional three-way mixer with its bypass (`hc_mixer`), and the house with the room temperature and target of every circuit.
 - **Statistics and timeline:** more than 40 values per period as tiles (today to total, the previous month, 7 and 30 days with their trend, a weather-adjusted COP), the last heating run, any value of the card or Home Assistant entity as a tile, cost with fixed or dynamic prices, and a 24-hour timeline of the operating mode (`timeline_marks`).
+- **Heat loss of the house:** the heat loss in W/K, the heating limit and the heating load at the design outdoor temperature, worked out from the daily statistics Home Assistant already keeps, with the energy signature behind them in the details ([guide](docs/features/building.md)).
 - **Details and controls:** a details drawer with operating hours, counters and the refrigerant circuit; quick controls for switches, buttons, selects and numbers on the card.
 - **Editor:** detects the integration, fills in the preset, checks every mapping (wrong unit, wrong field, disabled entities) and asks where the integration cannot tell how the installation is built; without a preset it proposes mappings from the heat pump's device. A local **diagnostic report** for support; nothing is uploaded.
 - **Layouts and look:** default, compact, wide and wall display, full screen, a phone view with larger key values (`narrow_focus`), card themes and every colour as a CSS variable (`--hfc-*`).
 - **Accessible:** keyboard operation with a visible focus frame, screen-reader labels, and `prefers-reduced-motion` is respected.
 - **Languages:** English, German, Dutch, Polish, Slovak, Czech, Lithuanian, Turkish, Slovenian, Hungarian and Japanese built in (a text not yet translated shows in English); your own texts or languages with `texts`.
 - **Only what you have:** parts without entities (buffer, tank, power sources, house) are simply not drawn.
+
+![Lambda card with the heat loss, heating limit and heating load tiles and the energy signature of the house in the details](docs/energy-signature.png)
 
 | Viessmann preset, radiators | Vaillant preset, DHW run | Lambda zero-config, DHW run |
 |---|---|---|

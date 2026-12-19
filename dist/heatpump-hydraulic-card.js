@@ -13826,7 +13826,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       Object.entries(HFC_PUMP_HIDE).forEach(([p, h]) => {
         if (now.has(p) === before.has(p)) return;
         if (now.has(p)) { if (h.flag) config[h.flag] = false; h.entities.forEach((k) => { ents[k] = null; }); return; }
-        if (h.flag && config[h.flag] === false) delete config[h.flag];
+        // Unticked means the pump exists: its switch goes back on, written only where the preset does not switch it on itself.
+        if (h.flag) { if (HFC_PRESETS[config.preset]?.[h.flag] === true) delete config[h.flag]; else config[h.flag] = true; }
         h.entities.forEach((k) => { if (ents[k] === null) delete ents[k]; });
       });
     }

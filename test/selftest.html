@@ -11496,7 +11496,7 @@
     ed.setConfig(got.config); await wait(10);
     check(JSON.stringify(ed._form.data.pumps_absent) === '["hc2","dhw"]' && field(ed).selector.select.options.length === 3, '#693: hidden pumps show ticked and stay on offer');
     ed._changed({ ...ed._form.data, pumps_absent: ['hc2'] });
-    check(!('dhw_pump_state' in got.config.entities) && !('dhw_pump' in got.config) && got.config.entities.hc2_pump === null, `#693: unticking takes the null and the switch back (${JSON.stringify(got.config)})`);
+    check(!('dhw_pump_state' in got.config.entities) && got.config.dhw_pump === true && got.config.entities.hc2_pump === null, `#693: unticking takes the null back and switches the pump on (${JSON.stringify(got.config)})`);
     ed._changed({ ...ed._form.data, expert_view: true }); await wait(10);
     check(!!field(ed), '#693: the choice is in the Expert view');
     ed.remove();
@@ -11510,6 +11510,15 @@
     const card = await mount({ entities: ents, pumps: { hide: ['hc'] } }, h);
     check(!card._parts.hcPump, '#693: a hidden circuit pump is not drawn');
     card.remove();
+    // Review of #713: a pump that exists only by its switch comes back on when unticked.
+    [ed, got] = editor({ entities: { flow: 'sensor.f', return: 'sensor.r' }, primary_pump: true }); await wait(10);
+    check(field(ed)?.selector.select.options.map((o) => o.value).join() === 'primary', '#713: a pump switched on in the card is offered');
+    ed._changed({ ...ed._form.data, pumps_absent: ['primary'] });
+    check(got.config.primary_pump === false && got.config.entities.primary_pump_state === null, `#713: ticking switches it off (${JSON.stringify(got.config)})`);
+    ed.setConfig(got.config); await wait(10);
+    ed._changed({ ...ed._form.data, pumps_absent: [] });
+    check(got.config.primary_pump === true && !('primary_pump_state' in (got.config.entities || {})), `#713: unticking switches it back on (${JSON.stringify(got.config)})`);
+    ed.remove();
     // No pump entity and no switch: nothing on offer.
     [ed] = editor({ entities: { flow: 'sensor.f', return: 'sensor.r' } }); await wait(10);
     check(!field(ed), '#693: no pump found, no choice');

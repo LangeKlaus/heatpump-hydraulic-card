@@ -82,7 +82,7 @@ No watts and no loss sensor: the tile shows the cool-down of the tank in K/h and
 
 ## How do I put switches or selects on the card, for example one per heating circuit?
 
-With `controls`, a list of entity ids or `{entity, name}` ([Configuration](CONFIGURATION.md#options)):
+In the editor, section **Tiles and quick controls**: **Add a quick control**, drag the entries to sort them and name them under **Names of the quick controls** ([Tiles](features/tiles.md#quick-controls)). In YAML, `controls` is a list of entity ids or `{entity, name}` ([Configuration](CONFIGURATION.md#options)):
 
 ```yaml
 controls:

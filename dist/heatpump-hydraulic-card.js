@@ -3076,6 +3076,9 @@ const HFC_EDITOR = {
     tile_pick: 'Tile', tile_period: 'Period', period_trend: 'with trend',
     tile_period_help: 'Pick a tile, then its period. 7 and 30 days show an arrow for the trend against as many days before.',
     tile_names: 'Names of the tiles', tile_name: 'Name: {tile}', tile_preview: 'Shows: {value}',
+    controls_order_help: 'Drag an entry to change the order; the cross removes it.',
+    control_add: 'Add a quick control', control_add_help: 'It is added at the end of the list. You can name it below.',
+    control_names: 'Names of the quick controls', control_name: 'Name: {control}', control_name_help: 'Empty: the card shows "{name}".',
     price_fixed: 'Electricity price per kWh', price_entity: 'Electricity price entity',
     price_help: 'Enables the cost tile. With an entity that has long-term statistics (e.g. a dynamic tariff), the cost is billed per hour.',
     untested: 'untested',
@@ -3213,6 +3216,9 @@ const HFC_EDITOR = {
     tile_pick: 'Kachel', tile_period: 'Zeitraum', period_trend: 'mit Trend',
     tile_period_help: 'Kachel wählen, dann ihren Zeitraum. 7 und 30 Tage zeigen einen Pfeil für den Trend gegenüber gleich vielen Tagen davor.',
     tile_names: 'Namen der Kacheln', tile_name: 'Name: {tile}', tile_preview: 'Zeigt: {value}',
+    controls_order_help: 'Einen Eintrag ziehen, um die Reihenfolge zu ändern; das Kreuz entfernt ihn.',
+    control_add: 'Schnellbedienung hinzufügen', control_add_help: 'Sie kommt ans Ende der Liste. Unten lässt sie sich benennen.',
+    control_names: 'Namen der Schnellbedienung', control_name: 'Name: {control}', control_name_help: 'Leer: die Karte zeigt „{name}“.',
     price_fixed: 'Strompreis je kWh', price_entity: 'Strompreis-Entität',
     price_help: 'Schaltet die Kostenkachel frei. Mit einer Entität mit Langzeitstatistik (z. B. dynamischer Tarif) werden die Kosten stundengenau abgerechnet.',
     untested: 'ungetestet',
@@ -5384,7 +5390,15 @@ class HeatpumpFlowCard extends HTMLElement {
         }),
         {
           type: 'expandable', name: 'tiles_section', flatten: true, title: L.sec_tiles, expanded: Array.isArray(config?.tiles), schema: [
-            { name: 'controls', selector: { entity: { multiple: true, domain: HFC_CONTROL_DOMAINS } } },
+            // Quick controls (#688): in the editor a list in the card's order, sorted by dragging, with a field to add one and a name
+            // for each; the editor-less form keeps the entity list.
+            ...(opts.controls ? [
+              ...(opts.controls.length ? [{ name: 'controls', selector: { select: { multiple: true, reorder: true, mode: 'dropdown',
+                options: opts.controls.map((c) => ({ value: c.entity, label: c.name || c.base })) } } }] : []),
+              { name: 'control_add', selector: { entity: { domain: HFC_CONTROL_DOMAINS, exclude_entities: opts.controls.map((c) => c.entity) } } },
+              ...(opts.controls.length ? [{ type: 'expandable', name: 'control_names', flatten: true, title: L.control_names, expanded: opts.controls.some((c) => c.name),
+                schema: opts.controls.map((c) => ({ name: c.field, selector: { text: {} } })) }] : []),
+            ] : [{ name: 'controls', selector: { entity: { multiple: true, domain: HFC_CONTROL_DOMAINS } } }]),
             // Tile selection (editor only): a sortable list of the tiles this installation can fill.
             ...(tiles ? [{ name: 'tiles_custom', selector: { boolean: {} } }] : []),
             ...(tiles && Array.isArray(config.tiles)
@@ -7789,6 +7803,19 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   /* ---------- quick controls ---------- */
+  // The quick controls as the editor lists them (#688): every configured entry in its order, also one whose entity is missing, so it
+  // can be removed; `base` is the name the card shows without an own name.
+  static _controlChoices(config, hass, raw) {
+    const list = (raw || []).map((c) => (typeof c === 'string' ? { entity: c } : c)).filter((c) => c && c.entity);
+    const probe = Object.assign(Object.create(HeatpumpFlowCard.prototype), { _hass: hass, _config: config });
+    const live = list.filter((c) => hass?.states?.[c.entity]);
+    return list.map((c, n) => {
+      const st = hass?.states?.[c.entity];
+      return { entity: c.entity, name: c.name ? String(c.name) : '', field: `control_name_${n}`,
+        base: st ? (probe._controlDefaultName(st, live) || st.attributes?.friendly_name || c.entity) : c.entity };
+    });
+  }
+
   _controlList() {
     return (this._config.controls ?? this._presetControls ?? []).map((c) => (typeof c === 'string' ? { entity: c } : c))
       .filter((c) => c && c.entity && this._hass.states[c.entity]);
@@ -13034,8 +13061,10 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     const defaults = HeatpumpFlowCard._defaultsOf(this._config, this._hass, r.entities);
     const stored = HeatpumpFlowCard._storageOf(this._config, defaults);
     this._storedDefaults = defaults;
+    const ctlChoices = HeatpumpFlowCard._controlChoices(this._config, this._hass, this._config.controls ?? this._presetControls);
+    this._ctlChoices = ctlChoices;
     const { schema, computeLabel, L } = HeatpumpFlowCard._formSchema(this._config, tiles,
-      { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant,
+      { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant, controls: ctlChoices,
         buildingCheck: this._buildingReadiness(r),
         storage: stored, sourceType: HeatpumpFlowCard._sourceTypeOf(this._config, this._hass, r.entities),
         fahrenheit: hfcTempUnit(this._hass?.config?.unit_system?.temperature) === '°f' });
@@ -13085,7 +13114,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._form.schema = schema;
     this._form.computeLabel = (s) => {
       const named = tiles.names.find((t) => t.field === s.name);
-      return named ? L.tile_name.replace('{tile}', named.base) : computeLabel(s);
+      const ctl = ctlChoices.find((c) => c.field === s.name);
+      return named ? L.tile_name.replace('{tile}', named.base) : ctl ? L.control_name.replace('{control}', ctl.base) : computeLabel(s);
     };
     this._form.computeHelper = (s) => {
       if (s.name === 'preset') {
@@ -13100,6 +13130,10 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       if (s.name === 'tiles') return tiles.yaml ? `${L.tiles_add_help} ${L.tiles_yaml}` : L.tiles_add_help;
       if (s.name === 'tile_period') return L.tile_period_help;
       if (s.name === 'tile_entity') return L.tile_entity_help;
+      if (s.name === 'controls') return L.controls_order_help;
+      if (s.name === 'control_add') return L.control_add_help;
+      const ctl = ctlChoices.find((c) => c.field === s.name);
+      if (ctl) return L.control_name_help.replace('{name}', ctl.base);
       const named = tiles.names.find((t) => t.field === s.name);
       if (named) return named.preview ? L.tile_preview.replace('{value}', named.preview) : '';
       if (s.name === 'price_entity') return L.price_help;
@@ -13133,6 +13167,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       valve_dhw_text: this._valveText.dhw, valve_heating_text: this._valveText.heating, all_entities: !!this._allEntities,
       ...(assistant ? { assistant_device: this._assistantDevice || '' } : {}) };
     if (this._config.controls === undefined && !r.presetControls.length) delete data.controls;
+    data.control_add = this._ctlPicked || '';
+    ctlChoices.forEach((c) => { data[c.field] = c.name; });
     if (custom) {
       data.tiles = tiles.value;
       data.tile_entity = this._tilePicked || '';
@@ -13179,15 +13215,29 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // Nested translations are YAML-only; ha-form does not render them and therefore may omit them from value-changed.
     if (this._config.texts && value.texts === undefined) config.texts = this._config.texts;
     if (this._config.tile_sources && value.tile_sources === undefined) config.tile_sources = this._config.tile_sources;
-    // The entity picker deals in ids; keep YAML-only metadata of controls that stay selected.
-    if (Array.isArray(value.controls)) {
-      const old = new Map((this._config.controls || []).filter((c) => c && typeof c === 'object' && c.entity).map((c) => [c.entity, c]));
-      config.controls = value.controls.map((c) => {
-        const id = typeof c === 'string' ? c : c?.entity;
-        return old.get(id) || id;
-      }).filter(Boolean);
+    // Quick controls (#688): the list gives the order, the add field appends one, the name fields name them. An entry keeps its other
+    // keys from YAML; one without a name stays a plain entity id. The entity picker keeps showing its choice while the form passes the
+    // same value: it adds the entity once, then is emptied.
+    const ctlBefore = this._ctlChoices || [];
+    const ctlAdded = value.control_add && value.control_add !== this._ctlPicked ? value.control_add : '';
+    if (Array.isArray(value.controls) || ctlAdded || ctlBefore.length) {
+      const rawList = this._config.controls ?? this._presetControls ?? [];
+      const old = new Map(rawList.filter((c) => c && typeof c === 'object' && c.entity).map((c) => [c.entity, c]));
+      // ha-form may drop a text field that was cleared, so a missing name counts as empty while the fields are shown.
+      const names = new Map(ctlBefore.map((c) => [c.entity, String(value[c.field] ?? '').trim()]));
+      let ids = (Array.isArray(value.controls) ? value.controls : ctlBefore.map((c) => c.entity)).map((c) => (typeof c === 'string' ? c : c?.entity)).filter(Boolean);
+      if (ctlAdded && !ids.includes(ctlAdded)) ids = [...ids, ctlAdded];
+      config.controls = ids.map((id) => {
+        const entry = { ...(old.get(id) || {}), entity: id };
+        const name = names.get(id) ?? entry.name ?? '';
+        if (name) entry.name = name; else delete entry.name;
+        return Object.keys(entry).length === 1 ? id : entry;
+      });
       if (this._config.controls === undefined && JSON.stringify(config.controls) === JSON.stringify(this._presetControls)) delete config.controls;
     }
+    if (ctlAdded) { this._ctlPicked = ctlAdded; setTimeout(() => { this._ctlPicked = ''; this._render(); }); }
+    delete config.control_add;
+    Object.keys(config).filter((k) => /^control_name_\d+$/.test(k)).forEach((k) => { delete config[k]; });
     delete config.error_ok_text; delete config.all_entities; delete config.assistant_device;
     // Valve states (#126): untouched fields keep the YAML map as it is; edited ones write back only what differs from the preset.
     delete config.valve_dhw_text; delete config.valve_heating_text;

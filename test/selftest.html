@@ -11285,6 +11285,24 @@
     ed.remove();
   }
 
+  // 67c. Review of #711/#712: writing the grouped form keeps what no single value stands for. buffer: false overrides a buffer the
+  // preset assumes, narrow_focus with narrow_values keeps the values in the focus view; both stay flat.
+  {
+    const all = ['storage', 'narrow'];
+    const g1 = hfcGroupConfig({ buffer: false }, all);
+    check(g1.buffer === false && !('storage' in g1), `#711: buffer: false stays (${JSON.stringify(g1)})`);
+    const g2 = hfcGroupConfig({ narrow_focus: true, narrow_values: true }, all);
+    check(g2.narrow_focus === true && g2.narrow_values === true && !('narrow' in g2), `#711: focus with all values stays flat (${JSON.stringify(g2)})`);
+    const g3 = hfcGroupConfig({ series_buffer: true, series_bypass: false, narrow_focus: true }, all);
+    check(g3.storage === 'series_buffer_direct' && g3.narrow === 'focus' && !('series_buffer' in g3) && !('narrow_focus' in g3), `#711: what one value stands for is still grouped (${JSON.stringify(g3)})`);
+    const g4 = hfcGroupConfig({ buffer: true, narrow_values: false }, all);
+    check(g4.storage === 'buffer' && g4.narrow === 'minimal' && !('buffer' in g4), `#711: buffer and minimal are grouped (${JSON.stringify(g4)})`);
+    [{ buffer: false }, { narrow_focus: true, narrow_values: true }, { series_buffer: true }, { hydraulic_separator: true, narrow_values: true }].forEach((c) => {
+      const back = hfcFlatConfig(hfcGroupConfig(c, all));
+      check(Object.keys(c).every((k) => back[k] === c[k]), `#711: the round trip keeps ${JSON.stringify(c)} (${JSON.stringify(back)})`);
+    });
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

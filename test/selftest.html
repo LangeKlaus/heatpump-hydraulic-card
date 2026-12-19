@@ -11471,6 +11471,51 @@
     rev.remove();
   }
 
+  // 71. #693: "Pumps that do not exist" in the Simple and Expert view. Offered: every pump with a reporting entity (up to the number
+  // of circuits) and every hidden one. A ticked pump gets its entities null and its switch off, the flat form of pumps.hide; a card
+  // with the pumps block gets pumps.hide.
+  {
+    const st = toStates({ 'sensor.f': ['36', '°C'], 'sensor.r': ['31', '°C'], 'sensor.c': ['40', 'Hz'],
+      'binary_sensor.p1': 'on', 'binary_sensor.p2': 'off', 'binary_sensor.p3': 'off', 'binary_sensor.dp': 'off' });
+    const h = hassOf(st);
+    const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', hc_pump: 'binary_sensor.p1', hc2_pump: 'binary_sensor.p2', hc3_pump: 'binary_sensor.p3', dhw_pump_state: 'binary_sensor.dp' };
+    const editor = (config) => { const ed = document.createElement('heatpump-flow-card-editor'); const got = {}; ed.addEventListener('config-changed', (ev) => { got.config = ev.detail.config; }); ed.setConfig(config); ed.hass = h; return [ed, got]; };
+    const field = (ed) => ed._form.schema.flatMap(function all(n) { return n.schema ? n.schema.flatMap(all) : [n]; }).find((f) => f.name === 'pumps_absent');
+    let [ed, got] = editor({ entities: ents, hc_count: 2, hc2_name: 'OG' }); await wait(10);
+    const opts = field(ed)?.selector.select.options || [];
+    check(opts.map((o) => o.value).join() === 'hc,hc2,dhw', `#693: the pumps with an entity are offered, up to the number of circuits (${opts.map((o) => o.value)})`);
+    check(opts.map((o) => o.label).join('|') === 'Circuit pump, circuit 1|Circuit pump, circuit 2 · OG|Hot-water charging pump', `#693: pump labels (${opts.map((o) => o.label).join('|')})`);
+    check(JSON.stringify(ed._form.data.pumps_absent) === '[]' && ed._form.computeHelper({ name: 'pumps_absent' }).startsWith('The card finds an entity'), '#693: nothing ticked, with a helper');
+    ed._changed({ ...ed._form.data, expert_view: false }); await wait(10);
+    check(!!field(ed), '#693: the choice is in the Simple view');
+    ed._changed({ ...ed._form.data, pumps_absent: ['hc2', 'dhw'] });
+    check(got.config.entities.hc2_pump === null && got.config.entities.dhw_pump_state === null && got.config.dhw_pump === false && got.config.entities.hc_pump === 'binary_sensor.p1' && !('pumps_absent' in got.config),
+      `#693: ticked pumps get their entities null and the switch off (${JSON.stringify(got.config)})`);
+    const flat = hfcFlatConfig({ entities: { ...ents, hc2_pump: undefined, dhw_pump_state: undefined }, hc_count: 2, pumps: { hide: ['hc2', 'dhw'] } });
+    check(flat.entities.hc2_pump === null && flat.entities.dhw_pump_state === null && flat.dhw_pump === false, '#693: the same keys as pumps.hide');
+    ed.setConfig(got.config); await wait(10);
+    check(JSON.stringify(ed._form.data.pumps_absent) === '["hc2","dhw"]' && field(ed).selector.select.options.length === 3, '#693: hidden pumps show ticked and stay on offer');
+    ed._changed({ ...ed._form.data, pumps_absent: ['hc2'] });
+    check(!('dhw_pump_state' in got.config.entities) && !('dhw_pump' in got.config) && got.config.entities.hc2_pump === null, `#693: unticking takes the null and the switch back (${JSON.stringify(got.config)})`);
+    ed._changed({ ...ed._form.data, expert_view: true }); await wait(10);
+    check(!!field(ed), '#693: the choice is in the Expert view');
+    ed.remove();
+    // A card with the pumps block gets pumps.hide.
+    [ed, got] = editor({ entities: ents, pumps: { names: { primary: 'Para' } } }); await wait(10);
+    ed._changed({ ...ed._form.data, pumps_absent: ['hc'] });
+    check(JSON.stringify(got.config.pumps) === JSON.stringify({ hide: ['hc'], names: { primary: 'Para' } }) && !('hc_pump' in (got.config.entities || {})),
+      `#693: with the pumps block the choice writes pumps.hide (${JSON.stringify(got.config.pumps)})`);
+    ed.remove();
+    // The card draws no pump for a hidden circuit pump.
+    const card = await mount({ entities: ents, pumps: { hide: ['hc'] } }, h);
+    check(!card._parts.hcPump, '#693: a hidden circuit pump is not drawn');
+    card.remove();
+    // No pump entity and no switch: nothing on offer.
+    [ed] = editor({ entities: { flow: 'sensor.f', return: 'sensor.r' } }); await wait(10);
+    check(!field(ed), '#693: no pump found, no choice');
+    ed.remove();
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

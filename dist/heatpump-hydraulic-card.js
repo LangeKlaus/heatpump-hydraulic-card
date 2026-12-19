@@ -4873,15 +4873,19 @@ const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
     else delete out[block];
   });
   // The merged choices (#693) in the form the configuration uses: one value instead of the flat options.
-  if (blocks.includes('storage')) {
-    const choice = hfcStorageChoice(out);
+  // A combination no single value stands for stays in the flat keys, so writing the grouped form never changes the card: buffer: false
+  // overrides a buffer the preset assumes, narrow_focus with narrow_values keeps the values in the focus view.
+  const same = (form, keys, norm) => keys.every((k) => norm(k, out[k]) === norm(k, form[k]));
+  const storageNorm = (k, v) => (k === 'buffer' ? v : k === 'series_bypass' ? v !== false : !!v);
+  const storageChoice = hfcStorageChoice(out);
+  if (blocks.includes('storage') && (storageChoice === 'direct' || storageChoice === 'combined' || same(HFC_STORAGE_FORMS[storageChoice], HFC_STORAGE_FLAGS, storageNorm))) {
     HFC_STORAGE_FLAGS.forEach((k) => { delete out[k]; });
-    if (choice !== 'auto') out.storage = choice; else if (out.storage !== 'separate') delete out.storage;
+    if (storageChoice !== 'auto') out.storage = storageChoice; else if (out.storage !== 'separate') delete out.storage;
   }
-  if (blocks.includes('narrow')) {
-    const choice = hfcNarrowChoice(out);
+  const narrowChoice = hfcNarrowChoice(out);
+  if (blocks.includes('narrow') && same(HFC_NARROW_FORMS[narrowChoice], ['narrow_values', 'narrow_focus'], (k, v) => (k === 'narrow_focus' ? !!v : v))) {
     delete out.narrow_values; delete out.narrow_focus;
-    if (choice !== 'auto') out.narrow = choice; else delete out.narrow;
+    if (narrowChoice !== 'auto') out.narrow = narrowChoice; else delete out.narrow;
   }
   return out;
 };

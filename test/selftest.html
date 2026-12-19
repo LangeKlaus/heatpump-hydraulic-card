@@ -3754,7 +3754,7 @@
     ed.hass = hass; await wait(10);
     check(JSON.stringify(ed._form.data.controls) === '["switch.a","switch.b"]', `editor gives object controls to the picker as ids (${JSON.stringify(ed._form.data.controls)})`);
     check(ed._form.data.error_ok_text === 'No Error', 'editor shows text no-error states');
-    ed._changed({ power_sources: 'manual', controls: ['switch.a', 'switch.c'], errors: ['sensor.error'], error_ok_text: 'No Error, OK' });
+    ed._changed({ ...ed._form.data, power_sources: 'manual', controls: ['switch.a', 'switch.c'], errors: ['sensor.error'], error_ok_text: 'No Error, OK' });
     check(out.controls[0].entity === 'switch.a' && out.controls[0].name === 'A' && out.controls[0].icon === 'mdi:alpha-a'
       && out.controls[1] === 'switch.c', `editor preserves metadata of controls that remain (${JSON.stringify(out.controls)})`);
     check(JSON.stringify(out.error_ok) === '["No Error","OK"]', `editor writes no-error text states (${JSON.stringify(out.error_ok)})`);
@@ -11028,6 +11028,98 @@
     check('run|old' in card._statCache, 'the cache is looked through at most every ten minutes');
     check(card._wsCached('days|today', { type: 'x' }, (r) => r)?.[0] === 1 && card._statCache['days|today'].used >= now, 'a read marks the answer as used');
     card.remove();
+  }
+  // 64. #699: the browser still runs an older script after an update. The card compares its version with the one HACS installed,
+  // read from the card's update entity, which is found by its link to this repository's releases (its id follows the repository
+  // name at install time). Only a card loaded from /hacsfiles/ is compared. Administrators see a hint on the card, the editor shows
+  // it above everything else and the diagnostic report names both versions.
+  {
+    const upd = (url, installed) => ({ state: 'on', attributes: { installed_version: installed, latest_version: installed, release_url: url } });
+    const mine = 'https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.24.0';
+    const states = {
+      'update.heatpump_flow_card_update': upd(mine, 'v0.24.0'),
+      'update.heatpump_flow_card_update_2': upd('https://github.com/Xerolux/heatpump-flow-card/releases/tag/v2.0.0', 'v2.0.0'),
+      'sensor.out': { state: '3', attributes: { unit_of_measurement: '°C' } },
+    };
+    const h = { ...hassOf(states), connection: {} };
+    check(hfcInstalledVersion(h) === '0.24.0', '#699: the installed version comes from the update entity with this repository\'s releases, without the v');
+    check(hfcInstalledVersion({ ...hassOf({ 'update.x': upd('https://github.com/Sturmi77/heatpump-flow-card/releases/tag/v0.9.0', '0.9.0') }), connection: {} }) === '0.9.0',
+      '#699: an installation from before the rename links to the old repository name');
+    check(hfcInstalledVersion({ ...hassOf({ 'update.heatpump_flow_card_update': upd('https://github.com/Xerolux/heatpump-flow-card/releases/tag/v2.0.0', '2.0.0') }), connection: {} }) === null,
+      '#699: the update entity of another project\'s card with the same name is not this card');
+    const hacs = '/hacsfiles/heatpump-hydraulic-card/heatpump-hydraulic-card.js?hacstag=1';
+    check(JSON.stringify(hfcStaleVersion(h, hacs, '0.23.1')) === JSON.stringify({ running: '0.23.1', installed: '0.24.0' })
+      && hfcStaleVersion(h, hacs, '0.24.0') === null && hfcStaleVersion(h, '/local/hfc-test/heatpump-hydraulic-card.js', '0.23.1') === null
+      && hfcStaleVersion({ ...hassOf({}), connection: {} }, hacs, '0.23.1') === null,
+      '#699: a different version only counts for a card loaded by HACS and with an update entity');
+    const url = C.hfcScriptUrl; const ver = HFC_VERSION;
+    const other = `${ver}-old`;
+    const hs = { ...hassOf({ ...states, 'update.heatpump_flow_card_update': upd(mine, `v${other}`) }), connection: {} };
+    try {
+      C.hfcScriptUrl = hacs;
+      const s = setups.find((x) => x.config.preset === 'lambda') || setups[0];
+      const admin = mount(s.config, { ...hassOf(toStates(s.states('heat'))), ...hs, states: { ...toStates(s.states('heat')), ...hs.states }, user: { is_admin: true } });
+      const user = mount(s.config, { ...hassOf(toStates(s.states('heat'))), ...hs, states: { ...toStates(s.states('heat')), ...hs.states }, user: { is_admin: false } });
+      await wait(20);
+      const hint = (c) => c.shadowRoot.getElementById('version-hint');
+      check(ok(admin) && !hint(admin).hidden && hint(admin).textContent.includes(`still runs version ${ver}`) && hint(admin).textContent.includes(`${other} installed`)
+        && /Reset frontend cache/.test(hint(admin).textContent), `#699: an administrator sees which version runs and which is installed (${hint(admin)?.textContent})`);
+      check(ok(user) && hint(user).hidden && !hint(user).textContent, '#699: other users see nothing');
+      admin.hass = { ...admin._hass, states: { ...admin._hass.states, 'update.heatpump_flow_card_update': upd(mine, `v${ver}`) } };
+      check(hint(admin).hidden, '#699: the hint goes away when the versions match');
+      const report = C._diagnosticReport(s.config, hs);
+      check(report.includes(`Installed by HACS: ${other} (this browser still runs ${ver}`), '#699: the diagnostic report names both versions');
+      check(!C._diagnosticReport(s.config, hassOf(toStates({}))).includes('Installed by HACS'), '#699: no line while the versions match or nothing is known');
+      admin.remove(); user.remove();
+      const ed = document.createElement('heatpump-flow-card-editor');
+      ed.setConfig({ ...s.config }); ed.hass = hs; await wait(10);
+      const alert = ed.shadowRoot?.querySelector('#version-stale') || ed.querySelector?.('#version-stale') || ed._warn?.querySelector('#version-stale');
+      check(!!alert && alert.textContent.includes(other), '#699: the editor shows the hint above everything else');
+      ed.remove();
+    } finally { C.hfcScriptUrl = url; }
+  }
+
+  // 65. #688: the quick controls in the editor as a list in the card's order, sorted by dragging, with a field to add one and a name
+  // for each. An entry keeps its other YAML keys; one without a name stays a plain entity id. Without the editor (getConfigForm) the
+  // entity list stays.
+  {
+    const hass = hassOf(toStates({ 'switch.a': 'off', 'switch.b': 'off', 'water_heater.w': 'eco', 'select.mode': 'auto' }));
+    hass.states['switch.a'].attributes.friendly_name = 'Heizung Silent';
+    const ed = document.createElement('heatpump-flow-card-editor'); let out;
+    ed.addEventListener('config-changed', (ev) => { out = ev.detail.config; });
+    ed.setConfig({ power_sources: 'manual', controls: [{ entity: 'switch.a', icon: 'mdi:a' }, 'water_heater.w'] }); ed.hass = hass; await wait(10);
+    const flat = (n) => (n.schema ? n.schema.flatMap(flat) : [n]);
+    const fields = ed._form.schema.flatMap(flat);
+    const list = fields.find((f) => f.name === 'controls');
+    check(list?.selector?.select?.reorder === true && JSON.stringify(list.selector.select.options) === JSON.stringify([{ value: 'switch.a', label: 'Heizung Silent' }, { value: 'water_heater.w', label: 'Hot water' }]),
+      `#688: the controls are a sortable list labelled as on the card (${JSON.stringify(list?.selector)})`);
+    check(fields.some((f) => f.name === 'control_add' && JSON.stringify(f.selector.entity.exclude_entities) === '["switch.a","water_heater.w"]')
+      && fields.some((f) => f.name === 'control_name_0') && fields.some((f) => f.name === 'control_name_1'), '#688: a field to add one and a name field per control');
+    check(ed._form.computeLabel({ name: 'control_name_0' }) === 'Name: Heizung Silent' && /Hot water/.test(ed._form.computeHelper({ name: 'control_name_1' })),
+      '#688: each name field says which control it names and what the card shows without a name');
+    // Order and name.
+    ed._changed({ ...ed._form.data, controls: ['water_heater.w', 'switch.a'], control_name_0: 'Silent' });
+    check(JSON.stringify(out.controls) === JSON.stringify(['water_heater.w', { entity: 'switch.a', icon: 'mdi:a', name: 'Silent' }]),
+      `#688: dragging changes the order and a name is written with the entry, keeping its YAML keys (${JSON.stringify(out.controls)})`);
+    ed.setConfig(out); await wait(10);
+    // Adding one appends it; clearing a name makes the entry a plain id again (ha-form may drop the cleared field).
+    const data = { ...ed._form.data, control_add: 'select.mode' }; delete data.control_name_1;
+    ed._changed(data);
+    check(JSON.stringify(out.controls) === JSON.stringify(['water_heater.w', { entity: 'switch.a', icon: 'mdi:a' }, 'select.mode']),
+      `#688: a new control is added at the end; a cleared name is removed (${JSON.stringify(out.controls)})`);
+    check(!Object.keys(out).some((k) => /^control_(add|name_\d+)$/.test(k)), '#688: the editor fields are not written to the configuration');
+    ed.remove();
+    // A preset's controls stay unwritten until they are changed.
+    const ed2 = document.createElement('heatpump-flow-card-editor'); let out2;
+    ed2.addEventListener('config-changed', (ev) => { out2 = ev.detail.config; });
+    ed2.setConfig({ power_sources: 'manual' }); ed2.hass = hass; await wait(10);
+    ed2._presetControls = ['switch.a', 'switch.b']; ed2._render(); await wait(10);
+    ed2._changed({ ...ed2._form.data, flow_speed: 1.5 });
+    check(!('controls' in out2), `#688: the preset's controls are not written while they stay as they are (${JSON.stringify(out2.controls)})`);
+    ed2._changed({ ...ed2._form.data, controls: ['switch.b', 'switch.a'] });
+    check(JSON.stringify(out2.controls) === '["switch.b","switch.a"]', '#688: a new order of the preset\'s controls is written');
+    ed2.remove();
+    check(C._formSchema({}).schema.flatMap(flat).find((f) => f.name === 'controls')?.selector?.entity?.multiple === true, '#688: without the editor the controls stay an entity list');
   }
 
   // 66. #693, PR 1: the Simple view of the editor (the default) shows the options most cards need, every option the card already

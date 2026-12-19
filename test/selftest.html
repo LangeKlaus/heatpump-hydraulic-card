@@ -11376,6 +11376,60 @@
     check(hfcNewCard({ type: 'x', preset: 'lambda', hc_count: 2, source_type: 'brine' }) && !hfcNewCard({ preset: 'lambda', title: 'WP' }), '#682: a new card is one with only what the card picker sets');
   }
 
+  // 70. #693: state maps in the editor (Expert settings). One choice per state the mode entity reports (its options, the state now
+  // and the states the maps name); the title shows what the entity reports now. A choice equal to the preset writes nothing.
+  {
+    const st = toStates({ 'sensor.f': ['36', '°C'], 'sensor.r': ['31', '°C'], 'sensor.c': ['40', 'Hz'],
+      'sensor.wp_mode': { state: 'Warmwasser', attributes: { options: ['Aus', 'Heizen', 'Warmwasser', 'Abtauen'] } } });
+    const h = hassOf(st); const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', mode: 'sensor.wp_mode' };
+    const flat = (ed) => ed._form.schema.flatMap(function all(n) { return n.schema ? [n, ...n.schema.flatMap(all)] : [n]; });
+    const ed = document.createElement('heatpump-flow-card-editor'); const got = {};
+    ed.addEventListener('config-changed', (ev) => { got.config = ev.detail.config; });
+    ed.setConfig({ entities: ents, mode_map: { Heizen: 'heating' } }); ed.hass = h; await wait(10);
+    const box = flat(ed).find((n) => n.name === 'smap_mode_map');
+    const rows = ed._stateMapRows.filter((row) => row.map === 'mode_map');
+    check(box && rows.map((row) => row.raw).join(',') === 'Warmwasser,Aus,Heizen,Abtauen', `#693: one choice per reported state (${rows.map((row) => row.raw)})`);
+    check(/Warmwasser → As reported/.test(box?.title || ''), `#693: the title shows the state now and what the card makes of it (${box?.title})`);
+    const field = (raw) => rows.find((row) => row.raw === raw).field;
+    check(ed._form.data[field('Heizen')] === 'heating' && ed._form.data[field('Aus')] === '-', '#693: each choice shows the current mapping');
+    check(ed._form.computeLabel({ name: field('Abtauen') }) === '“Abtauen”' && ed._form.computeHelper({ name: field('Warmwasser') }) === 'The entity reports this state now.', '#693: label and helper of a state');
+    ed._changed({ ...ed._form.data, [field('Warmwasser')]: 'dhw', [field('Abtauen')]: 'defrost' });
+    check(JSON.stringify(got.config.mode_map) === JSON.stringify({ Heizen: 'heating', Warmwasser: 'dhw', Abtauen: 'defrost' }), `#693: a choice writes the state into the map (${JSON.stringify(got.config.mode_map)})`);
+    check(!Object.keys(got.config).some((k) => k.startsWith('smap_')), '#693: the choice fields are not saved');
+    ed.setConfig(got.config); await wait(10);
+    ed._changed({ ...ed._form.data, [field('Heizen')]: '-', [field('Warmwasser')]: '-', [field('Abtauen')]: '-' });
+    check(!('mode_map' in got.config), `#693: back to "As reported" everywhere removes the map (${JSON.stringify(got.config.mode_map)})`);
+    ed.remove();
+    // A card shows the mapped state: Warmwasser → hot water.
+    const card = await mount({ entities: ents, mode_map: { Warmwasser: 'dhw' } }, h);
+    check(card._norm(card._maps.mode, 'Warmwasser') === 'dhw', '#693: the card reads the map the editor writes');
+    card.remove();
+    // With a preset map, a choice equal to the preset writes nothing; one that differs is written.
+    const pre = document.createElement('heatpump-flow-card-editor'); const got2 = {};
+    pre.addEventListener('config-changed', (ev) => { got2.config = ev.detail.config; });
+    const lst = toStates({ 'sensor.eu08l_hp1_operating_state': { state: 'CH', attributes: { options: ['STBY', 'CH', 'DHW', 'DEFROST'] } } });
+    pre.setConfig({ preset: 'lambda', prefix: 'eu08l' }); pre.hass = hassOf(lst); await wait(10);
+    const prow = pre._stateMapRows.filter((row) => row.map === 'mode_map');
+    if (prow.length) {
+      const ch = prow.find((row) => row.raw === 'CH');
+      check(ch && ch.preset !== '-' && pre._form.computeHelper({ name: ch.field }) === 'The entity reports this state now.', '#693: the preset map fills the choices');
+      const other = prow.find((row) => row.preset !== '-' && row !== ch);
+      pre._changed({ ...pre._form.data });
+      check(!got2.config || !('mode_map' in got2.config), '#693: unchanged choices write no map');
+      if (other) {
+        pre._changed({ ...pre._form.data, [other.field]: other.preset === 'idle' ? 'off' : 'idle' });
+        check(Object.keys(got2.config.mode_map || {}).join() === other.raw, `#693: only the changed state is written (${JSON.stringify(got2.config.mode_map)})`);
+      }
+    } else check(false, '#693: the Lambda preset maps its operating state');
+    pre.remove();
+    // A map written the wrong way round is named.
+    const rev = document.createElement('heatpump-flow-card-editor');
+    rev.setConfig({ entities: ents, mode_map: { heating: 'Heizen', dhw: 'Warmwasser' } }); rev.hass = h; await wait(10);
+    check(/mode_map looks the wrong way round/.test(rev._warn.textContent), '#693: a reversed map is named');
+    check(!HeatpumpFlowCard._mapReversed({ Heizen: 'heating' }) && !HeatpumpFlowCard._mapReversed({ heating: 'heating' }), '#693: a normal map is not reversed');
+    rev.remove();
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

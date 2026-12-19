@@ -147,6 +147,7 @@ Editor section **Expert settings**: needed only when a preset does not find the 
 | `compressor_speed_max` | Hz or rpm that count as full speed when `compressor_speed` is not a percentage (default: 100 Hz, 6000 rpm). Sets the pace of the animation. |
 | `brine_pressure_min`, `brine_pressure_crit`, `brine_pressure_max` | Optional brine-pressure thresholds in bar. Below `crit` is critical; below `min` or above `max` is a warning. |
 | `hc_pressure_min`, `hc_pressure_crit`, `hc_pressure_max` | Optional heating-pressure thresholds in bar, with the same warning/critical logic, for `system_pressure` and `hc_pressure`. |
+| `diagnostic` | `false` hides the button for the diagnostic report in the card header (default `true`). See [Diagnostic report](#diagnostic-report). |
 
 
 ## Entity keys

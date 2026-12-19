@@ -4965,6 +4965,8 @@ const HFC_LOSS = { hours: 48, minWindow: 3, settle: 0.5, drawOff: 1.5, rise: 1.0
 // A heating period that follows hot water within the same compressor run counts as the last heating run only from `dhwTail`
 // minutes on: after a charge the unit can switch to heating for a minute or two while the compressor ramps down (#561).
 const HFC_RUNS = { seriesGap: 60, dataGap: 2, dhwTail: 5 };
+// Statistics and history answers (_wsCached): an answer not read for `unused` ms is dropped, looked for every `prune` ms.
+const HFC_STAT_CACHE = { unused: 3600000, prune: 600000 };
 // Least gap between two labels in schematic units, or they read as one text (#395; the same as LABEL_GAP of the drawing tests).
 const HFC_LABEL_GAP = 2;
 // The heating limit set in the controller of each circuit (#427); the editor shows these keys with the building, not with the circuits.
@@ -8128,9 +8130,17 @@ class HeatpumpFlowCard extends HTMLElement {
   // Result of a recorder query, cached per instance and refreshed every 5 minutes: undefined while loading, null on error.
   _wsCached(key, msg, pick) {
     this._statCache = this._statCache || {};
+    const now = Date.now();
     const c = this._statCache[key];
-    if ((!c || (!c.req && Date.now() - c.t > 300000)) && typeof this._hass.callWS === 'function') {
-      this._statCache[key] = { ...(c || {}), req: true, t: Date.now() };
+    if ((!c || (!c.req && now - c.t > 300000)) && typeof this._hass.callWS === 'function') {
+      // Answers nobody has read for an hour are dropped, at most every ten minutes: every heating run (the tile of the last run, the
+      // comparison) and every day (daily statistics) has a key of its own, which on a wall panel left open for weeks would keep the
+      // history of hundreds of runs. A dropped answer is asked again when it is needed.
+      if (now - (this._statPruned || 0) > HFC_STAT_CACHE.prune) {
+        this._statPruned = now;
+        Object.keys(this._statCache).forEach((k) => { const e = this._statCache[k]; if (!e.req && now - (e.used ?? e.t) > HFC_STAT_CACHE.unused) delete this._statCache[k]; });
+      }
+      this._statCache[key] = { ...(c || {}), req: true, t: now };
       this._hass.callWS(msg)
         .then((res) => { this._statCache[key] = { v: pick(res), t: Date.now() }; })
         .catch(() => { this._statCache[key] = { v: null, t: Date.now() }; })
@@ -8138,7 +8148,9 @@ class HeatpumpFlowCard extends HTMLElement {
         // appear without waiting for the next state change.
         .then(() => { if (this._rendered) { try { if (this._layoutSignature() !== this._sig) this._render(); this._update(); } catch (err) { this._fail(err); } } });
     }
-    return this._statCache[key]?.v;
+    const entry = this._statCache[key];
+    if (entry) entry.used = now;
+    return entry?.v;
   }
 
   // Change of a total counter over a calendar period from the recorder's long-term statistics; with `range`, of a counter kept as a

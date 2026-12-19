@@ -4618,10 +4618,32 @@ const hfcFanDur = (rpm) => Math.min(Math.max(2.4 - rpm / 500, 0.5), 2.4);
 // flat key. `timeline` stays a switch as well: `timeline: true` alone is still valid, a block turns the timeline on unless it says
 // `show: false`. The editor writes a block only where the configuration already uses it (hfcGroupConfig), so a card saved in the
 // editor stays readable by an older version of the card.
+// A block may hold further blocks (pressure: brine, heating). `pumps.hide` lists pumps the installation does not have: it stands for
+// their entities set to null, and for primary and dhw also their switch set to false (#693). `circuits` is a list (hfcCircuitsFlat).
 const HFC_BLOCKS = {
   building: { design_outdoor_temperature: 'design_outdoor_temperature', start: 'building_start' },
-  timeline: { show: 'timeline', hours: 'timeline_hours', details: 'timeline_details', marks: 'timeline_marks' },
+  timeline: { show: 'timeline', hours: 'timeline_hours', details: 'timeline_details', marks: 'timeline_marks', run_target_tank: 'run_target_tank', run_signal: 'run_signal' },
+  boiler: { parallel: 'boiler_parallel', bivalence_heating: 'bivalence_heating', bivalence_dhw: 'bivalence_dhw', alternative_point: 'alternative_point' },
+  pressure: {
+    brine: { min: 'brine_pressure_min', crit: 'brine_pressure_crit', max: 'brine_pressure_max' },
+    heating: { min: 'hc_pressure_min', crit: 'hc_pressure_crit', max: 'hc_pressure_max' },
+  },
+  pumps: {
+    primary: 'primary_pump', dhw: 'dhw_pump', hide: 'pumps_hide',
+    names: { primary: 'primary_pump_name', hc: 'hc_pump_name', hc2: 'hc2_pump_name', hc3: 'hc3_pump_name', hc4: 'hc4_pump_name', hc5: 'hc5_pump_name', hc6: 'hc6_pump_name',
+      dhw: 'dhw_pump_name', circulation: 'circulation_pump_name' },
+  },
 };
+const HFC_PUMP_HIDE = {
+  primary: { flag: 'primary_pump', entities: ['primary_pump_state'] }, hc: { entities: ['hc_pump'] },
+  ...Object.fromEntries([2, 3, 4, 5, 6].map((n) => [`hc${n}`, { entities: [`hc${n}_pump`] }])),
+  dhw: { flag: 'dhw_pump', entities: ['dhw_pump_state'] }, circulation: { entities: ['circulation', 'circulation_start', 'circulation_end', 'circulation_schedule'] },
+};
+// The keys of a `circuits` entry, and its entities: the keys of the circuit without its prefix (flow for hc_flow and hc2_flow, room
+// for room and hc2_room).
+const HFC_CIRCUIT_KEYS = ['number', 'name', 'type', 'pump_name', 'entities'];
+const hfcCircuitEntities = (n) => Object.fromEntries((HFC_ENTITY_GROUPS[n === 1 ? 'sec_hc' : `sec_hc${n}`] || []).map((flat) => [flat.replace(/^hc\d?_/, ''), flat]));
+const hfcCircuitPrefix = (n) => (n === 1 ? 'hc_' : `hc${n}_`);
 // Merged choices (#693): `storage` names the storage and the hydraulic separation in one value, `narrow` what a narrow card shows.
 // Each value stands for the flat options the card has always read; `direct` (no buffer, also not one the preset maps) has no
 // flat form and stays `storage: direct`. `separate` and `combined` are the values of before and keep their meaning.
@@ -4656,10 +4678,14 @@ const hfcAliasConflicts = (config) => {
     const old = ['narrow_values', 'narrow_focus'].filter(given);
     if (old.length) out.push({ key: `narrow: ${config.narrow}`, old });
   }
-  Object.entries(HFC_BLOCKS).forEach(([block, keys]) => {
+  // A block or the circuits read on their own: every flat key they set that the configuration gives as well.
+  [...Object.keys(HFC_BLOCKS), 'circuits'].forEach((block) => {
     const b = config[block];
-    if (!b || typeof b !== 'object' || Array.isArray(b)) return;
-    const old = Object.entries(keys).filter(([k, flat]) => k !== 'show' && b[k] !== undefined && given(flat)).map(([, flat]) => flat);
+    if (!b || typeof b !== 'object') return;
+    let alone;
+    try { alone = hfcFlatConfig({ [block]: b }); } catch (err) { return; }
+    const old = [...Object.keys(alone).filter((k) => k !== 'entities' && k !== block && given(k)),
+      ...Object.keys(alone.entities || {}).filter((k) => config.entities && config.entities[k] !== undefined).map((k) => `entities.${k}`)];
     if (old.length) out.push({ key: block, old });
   });
   return out;
@@ -4679,38 +4705,116 @@ const hfcFlatConfig = (config) => {
     delete out.narrow; delete out.narrow_values; delete out.narrow_focus;
     Object.assign(out, HFC_NARROW_FORMS[config.narrow]);
   }
+  const flatten = (b, keys, path) => {
+    const unknown = Object.keys(b).filter((k) => !keys[k]);
+    if (unknown.length) throw new Error(`${path}: unknown option ${unknown.join(', ')}. Available: ${Object.keys(keys).join(', ')}`);
+    Object.entries(keys).forEach(([k, flat]) => {
+      if (b[k] === undefined || b[k] === null || (path === 'timeline' && k === 'show')) return;
+      if (typeof flat === 'string') { out[flat] = b[k]; return; }
+      if (typeof b[k] !== 'object' || Array.isArray(b[k])) throw new Error(`${path}.${k} must be a block of options (${Object.keys(flat).join(', ')})`);
+      flatten(b[k], flat, `${path}.${k}`);
+    });
+  };
   Object.entries(HFC_BLOCKS).forEach(([block, keys]) => {
     const b = config[block];
     if (b === undefined || b === null || (block === 'timeline' && typeof b === 'boolean')) return;
     if (typeof b !== 'object' || Array.isArray(b)) {
       throw new Error(`${block} must be a block of options (${Object.keys(keys).join(', ')})${block === 'timeline' ? ', or true or false' : ''}`);
     }
-    const unknown = Object.keys(b).filter((k) => !keys[k]);
-    if (unknown.length) throw new Error(`${block}: unknown option ${unknown.join(', ')}. Available: ${Object.keys(keys).join(', ')}`);
     if (out === config) out = { ...config };
     delete out[block];
     if (block === 'timeline') out.timeline = b.show !== false;
-    Object.entries(keys).forEach(([k, flat]) => { if (k !== 'show' && b[k] !== undefined) out[flat] = b[k]; });
+    flatten(b, keys, block);
   });
+  // pumps.hide: the entities of a pump the installation does not have are left out, primary and dhw are switched off.
+  if (out.pumps_hide !== undefined) {
+    const hide = out.pumps_hide; delete out.pumps_hide;
+    if (!Array.isArray(hide) || hide.some((p) => !HFC_PUMP_HIDE[p])) throw new Error(`pumps.hide must be a list of: ${Object.keys(HFC_PUMP_HIDE).join(', ')}`);
+    const ents = { ...(out.entities || {}) };
+    hide.forEach((p) => { const h = HFC_PUMP_HIDE[p]; if (h.flag) out[h.flag] = false; h.entities.forEach((k) => { ents[k] = null; }); });
+    if (hide.length) out.entities = ents;
+  }
+  if (config.circuits !== undefined && config.circuits !== null) {
+    if (out === config) out = { ...config };
+    hfcCircuitsFlat(config.circuits, out);
+  }
   return out;
+};
+// Heating circuits as a list (#682): the order is the circuit number, an entry may say `number`. Each entry stands for the flat keys
+// of its circuit (hc_name, hc2_type, hc3_pump_name …) and, under `entities`, its entity keys; the number of entries is hc_count.
+// An entry wins over the same flat key.
+const hfcCircuitsFlat = (list, out) => {
+  const what = `circuits must be a list with one entry per heating circuit (${HFC_CIRCUIT_KEYS.join(', ')})`;
+  if (!Array.isArray(list) || !list.length || list.length > HFC_MAX_HC) throw new Error(`${what}, at most ${HFC_MAX_HC}`);
+  delete out.circuits;
+  const used = new Set();
+  let ents = out.entities;
+  list.forEach((c, i) => {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error(`circuits: entry ${i + 1} must be a block of options (${HFC_CIRCUIT_KEYS.join(', ')})`);
+    const unknown = Object.keys(c).filter((k) => !HFC_CIRCUIT_KEYS.includes(k));
+    if (unknown.length) throw new Error(`circuits: unknown option ${unknown.join(', ')}. Available: ${HFC_CIRCUIT_KEYS.join(', ')}`);
+    const n = c.number ?? i + 1;
+    if (!Number.isInteger(n) || n < 1 || n > HFC_MAX_HC || used.has(n)) throw new Error(`circuits: number must be 1 to ${HFC_MAX_HC}, each once`);
+    used.add(n);
+    const p = hfcCircuitPrefix(n);
+    ['name', 'type', 'pump_name'].forEach((k) => { if (c[k] !== undefined && c[k] !== null) out[`${p}${k}`] = c[k]; });
+    if (c.entities === undefined || c.entities === null) return;
+    if (typeof c.entities !== 'object' || Array.isArray(c.entities)) throw new Error(`circuits: entities of circuit ${n} must be a block of entities`);
+    const keys = hfcCircuitEntities(n);
+    const wrong = Object.keys(c.entities).filter((k) => !keys[k]);
+    if (wrong.length) throw new Error(`circuits: unknown entity ${wrong.join(', ')} in circuit ${n}. Available: ${Object.keys(keys).join(', ')}`);
+    ents = { ...(ents || {}) };
+    Object.entries(c.entities).forEach(([k, v]) => { ents[keys[k]] = v; });
+  });
+  if (ents) out.entities = ents;
+  out.hc_count = Math.max(...used);
 };
 // The blocks a configuration writes as blocks (`timeline: true` alone is the switch, not a block), and the merged choices it uses.
 const hfcBlockForms = (config) => [...Object.keys(HFC_BLOCKS)
   .filter((block) => config && config[block] && typeof config[block] === 'object' && !Array.isArray(config[block])),
-...(HFC_STORAGE_NEW.includes(config?.storage) ? ['storage'] : []), ...(config && config.narrow !== undefined && config.narrow !== null ? ['narrow'] : [])];
+...(HFC_STORAGE_NEW.includes(config?.storage) ? ['storage'] : []), ...(config && config.narrow !== undefined && config.narrow !== null ? ['narrow'] : []),
+...(Array.isArray(config?.circuits) ? ['circuits'] : []), ...(Array.isArray(config?.circuits) && config.circuits.some((c) => c && c.entities) ? ['circuit_entities'] : [])];
 // The editor's output: the flat options of each block in `blocks` go into it; an empty block is left out. A block not in `blocks`
 // keeps its flat keys. The editor passes the blocks the configuration already used: 0.23 and older reject `timeline` as a block,
 // so a card that is saved in the editor and then runs on an older version again must not have gained one.
 const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
   const out = { ...config };
   const set = (v) => v !== undefined && v !== null && v !== '';
-  Object.entries(HFC_BLOCKS).filter(([block]) => blocks.includes(block)).forEach(([block, keys]) => {
+  // Circuits first: the pump name of a circuit goes into its entry, not into pumps.names.
+  if (blocks.includes('circuits')) {
+    const ents = { ...(out.entities || {}) };
+    out.circuits = Array.from({ length: hfcHcCount(out) }, (_, i) => {
+      const n = i + 1; const p = hfcCircuitPrefix(n); const c = {};
+      ['name', 'type', 'pump_name'].forEach((k) => { if (set(out[`${p}${k}`])) c[k] = out[`${p}${k}`]; delete out[`${p}${k}`]; });
+      if (blocks.includes('circuit_entities')) {
+        const e = {};
+        Object.entries(hfcCircuitEntities(n)).forEach(([k, flat]) => { if (ents[flat] !== undefined) { e[k] = ents[flat]; delete ents[flat]; } });
+        if (Object.keys(e).length) c.entities = e;
+      }
+      return c;
+    });
+    delete out.hc_count;
+    if (blocks.includes('circuit_entities')) { if (Object.keys(ents).length) out.entities = ents; else delete out.entities; }
+  }
+  // A pump whose entities are all null (and whose switch is off) is a hidden pump.
+  if (blocks.includes('pumps')) {
+    const ents = { ...(out.entities || {}) };
+    const hide = Object.entries(HFC_PUMP_HIDE).filter(([, h]) => h.entities.every((k) => k in ents && ents[k] === null) && (!h.flag || out[h.flag] === false)).map(([p]) => p);
+    hide.forEach((p) => { const h = HFC_PUMP_HIDE[p]; if (h.flag) delete out[h.flag]; h.entities.forEach((k) => { delete ents[k]; }); });
+    if (hide.length) { out.pumps_hide = hide; if (Object.keys(ents).length) out.entities = ents; else delete out.entities; }
+  }
+  const take = (keys) => {
     const b = {};
     Object.entries(keys).forEach(([k, flat]) => {
       if (k === 'show') return;
+      if (typeof flat !== 'string') { const sub = take(flat); if (Object.keys(sub).length) b[k] = sub; return; }
       if (set(out[flat])) b[k] = out[flat];
       delete out[flat];
     });
+    return b;
+  };
+  Object.entries(HFC_BLOCKS).filter(([block]) => blocks.includes(block)).forEach(([block, keys]) => {
+    const b = take(keys);
     if (block === 'timeline') {
       const on = out.timeline === true;
       if (Object.keys(b).length) out.timeline = on ? b : { show: false, ...b };

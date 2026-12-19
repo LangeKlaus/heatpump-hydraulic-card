@@ -3117,6 +3117,7 @@ const HFC_EDITOR = {
     kind_counter: 'a count without unit', kind_ratio: 'a number without unit', kind_speed: 'on/off, or a frequency or speed',
     kind_onoff: 'on/off', kind_onoff_power: 'on/off, a stage or a power (W)', kind_valve: 'on/off, or a state like Tank/Room', kind_text: 'a state text',
     all_entities: 'Show all entities in the pickers',
+    new_keys: 'Use the new keys', new_keys_help: 'Writes this card with the grouped keys (circuits, pumps, storage, timeline …). The card stays the same. Version 0.23 and older cannot read them.',
     all_entities_help: 'Off: measurement fields offer entities whose unit or device class fits (°C, W, kWh, bar, l/h). On: every entity, for sensors without a unit.',
     assistant_device: 'Find entities on this heat pump device',
     assistant_device_help: 'Only available when no supported preset is detected. Suggestions are not saved until you select and confirm them.',
@@ -3268,6 +3269,7 @@ const HFC_EDITOR = {
     kind_counter: 'eine Anzahl ohne Einheit', kind_ratio: 'eine Zahl ohne Einheit', kind_speed: 'ein/aus, oder eine Frequenz oder Drehzahl',
     kind_onoff: 'ein/aus', kind_onoff_power: 'ein/aus, eine Stufe oder eine Leistung (W)', kind_valve: 'ein/aus, oder ein Zustand wie Speicher/Raum', kind_text: 'ein Zustandstext',
     all_entities: 'Alle Entitäten in der Auswahl zeigen',
+    new_keys: 'Auf neue Schlüssel umstellen', new_keys_help: 'Schreibt diese Karte mit den gruppierten Schlüsseln (circuits, pumps, storage, timeline …). Die Karte bleibt gleich. Version 0.23 und älter kann sie nicht lesen.',
     all_entities_help: 'Aus: Messfelder bieten Entitäten an, deren Einheit oder Geräteklasse passt (°C, W, kWh, bar, l/h). Ein: alle Entitäten, für Sensoren ohne Einheit.',
     assistant_device: 'Entitäten auf diesem Wärmepumpen-Gerät finden',
     assistant_device_help: 'Nur verfügbar, wenn keine unterstützte Voreinstellung erkannt wird. Vorschläge werden erst nach Auswahl und Bestätigung gespeichert.',
@@ -4644,6 +4646,10 @@ const HFC_PUMP_HIDE = {
 const HFC_CIRCUIT_KEYS = ['number', 'name', 'type', 'pump_name', 'entities'];
 const hfcCircuitEntities = (n) => Object.fromEntries((HFC_ENTITY_GROUPS[n === 1 ? 'sec_hc' : `sec_hc${n}`] || []).map((flat) => [flat.replace(/^hc\d?_/, ''), flat]));
 const hfcCircuitPrefix = (n) => (n === 1 ? 'hc_' : `hc${n}_`);
+// Every grouped form the editor can write ("Use the new keys"); entities stay flat, inside `circuits` they are an extra way to write them.
+const HFC_FORMS = () => [...Object.keys(HFC_BLOCKS), 'storage', 'narrow', 'circuits'];
+// A card the card picker has just made: nothing but what getStubConfig sets. The editor writes the grouped form for it (#682).
+const hfcNewCard = (config) => !!config && Object.keys(config).every((k) => ['type', 'preset', 'hc_count', 'source_type'].includes(k));
 // Merged choices (#693): `storage` names the storage and the hydraulic separation in one value, `narrow` what a narrow card shows.
 // Each value stands for the flat options the card has always read; `direct` (no buffer, also not one the preset maps) has no
 // flat form and stays `storage: direct`. `separate` and `combined` are the values of before and keep their meaning.
@@ -4783,7 +4789,8 @@ const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
   // Circuits first: the pump name of a circuit goes into its entry, not into pumps.names.
   if (blocks.includes('circuits')) {
     const ents = { ...(out.entities || {}) };
-    out.circuits = Array.from({ length: hfcHcCount(out) }, (_, i) => {
+    const count = hfcHcCount(out);
+    out.circuits = Array.from({ length: count }, (_, i) => {
       const n = i + 1; const p = hfcCircuitPrefix(n); const c = {};
       ['name', 'type', 'pump_name'].forEach((k) => { if (set(out[`${p}${k}`])) c[k] = out[`${p}${k}`]; delete out[`${p}${k}`]; });
       if (blocks.includes('circuit_entities')) {
@@ -4793,7 +4800,8 @@ const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
       }
       return c;
     });
-    delete out.hc_count;
+    // Circuits with nothing set need no list: their number stays hc_count (also valid next to the grouped keys).
+    if (out.circuits.every((c) => !Object.keys(c).length)) { if (out.circuits.length > 1) out.hc_count = out.circuits.length; delete out.circuits; } else delete out.hc_count;
     if (blocks.includes('circuit_entities')) { if (Object.keys(ents).length) out.entities = ents; else delete out.entities; }
   }
   // A pump whose entities are all null (and whose switch is off) is a hidden pump.
@@ -5643,6 +5651,8 @@ class HeatpumpFlowCard extends HTMLElement {
           ...(config && config.layout === 'wall' ? [{ name: 'wall_timeout', selector: { number: { min: 0, max: 600, step: 1, mode: 'box', unit_of_measurement: 's' } } }] : []),
         ]),
         section('sec_advanced', [
+          // The grouped form for a card in the flat one (#682): offered while saving would change the form.
+          ...(opts.newKeys ? [{ name: 'new_keys', selector: { boolean: {} } }] : []),
           { name: 'prefix', selector: { text: {} } },
           { name: 'device', selector: { device: {} } },
           { name: 'power_sources', selector: { select: { mode: 'dropdown', options: [{ value: 'auto', label: L.ps_auto }, { value: 'manual', label: L.ps_manual }] } } },
@@ -13123,7 +13133,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
   setConfig(config) {
     // The blocks this card already writes as blocks stay blocks; every other option stays flat (#682). Home Assistant passes the
     // editor's own output back here, so the set only grows while the editor is open.
-    this._blockForms = [...new Set([...(this._blockForms || []), ...hfcBlockForms(config)])];
+    this._blockForms = [...new Set([...(this._blockForms || (hfcNewCard(config) ? HFC_FORMS() : [])), ...hfcBlockForms(config)])];
     // An option given in both forms (#693): the merged form applies; the editor says so and saves only that one.
     this._aliasConflicts = hfcAliasConflicts(config);
     this._config = hfcFlatConfig(config); this._resolved = null; this._loadEnergyInfo(); this._loadRegistry(); this._render();
@@ -13352,9 +13362,10 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._storageFound = stored.storage === 'combined' ? 'combined'
       : ['buffer_top', 'buffer_mode'].some((k) => r.entities[k] && this._hass.states[r.entities[k]]) || defaults.buffer === true ? 'buffer' : 'direct';
     const derived = HeatpumpFlowCard._derivedValues(r, this._hass);
+    const newKeys = JSON.stringify(hfcGroupConfig(this._config, HFC_FORMS())) !== JSON.stringify(hfcGroupConfig(this._config, this._blockForms || []));
     const { schema, computeLabel, L } = HeatpumpFlowCard._formSchema(this._config, tiles,
       { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant,
-        view: this._viewMode(), sensorAdds: [...(this._sensorAdds || []), ...Object.keys(derived)],
+        view: this._viewMode(), sensorAdds: [...(this._sensorAdds || []), ...Object.keys(derived)], newKeys,
         buildingCheck: this._buildingReadiness(r),
         storage: stored, sourceType: HeatpumpFlowCard._sourceTypeOf(this._config, this._hass, r.entities),
         fahrenheit: hfcTempUnit(this._hass?.config?.unit_system?.temperature) === '°f' });
@@ -13433,6 +13444,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       if (s.name === 'all_entities') return L.all_entities_help;
       if (s.name === 'expert_view') return L.expert_view_help;
       if (s.name === 'sensor_add') return L.sensor_add_help;
+      if (s.name === 'new_keys') return L.new_keys_help;
       if (s.name === 'storage' && this._storageShown === 'auto') return L.storage_found.replace('{found}', L[`storage_${this._storageFound}`]);
       if (s.name === 'storage' && this._storageShown === 'direct') return L.storage_direct_help;
       // A value the card works out itself (#693): the empty field says so instead of looking like a gap.
@@ -13456,7 +13468,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       hc_flow_label: this._config.hc_flow_label !== false,
       theme: this._config.theme || 'auto', fullscreen: this._config.fullscreen !== false, diagnostic: this._config.diagnostic !== false, series_bypass: this._config.series_bypass !== false,
       storage: this._storageShown, narrow: this._narrowShown, dhw_type: stored.dhw, condenser: stored.condenser,
-      valve_dhw_text: this._valveText.dhw, valve_heating_text: this._valveText.heating, all_entities: !!this._allEntities,
+      valve_dhw_text: this._valveText.dhw, valve_heating_text: this._valveText.heating, all_entities: !!this._allEntities, new_keys: false,
       ...(assistant ? { assistant_device: this._assistantDevice || '' } : {}),
       expert_view: this._viewMode() === 'expert', sensor_add: '' };
     if (this._config.controls === undefined && !r.presetControls.length) delete data.controls;
@@ -13507,6 +13519,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     }
     // "Show all entities" (#194) belongs to the editor, not to the card: switching it only redraws the form.
     if (!!value.all_entities !== !!this._allEntities) { this._allEntities = !!value.all_entities; this._render(); return; }
+    // "Use the new keys" (#682): the same configuration, written in the grouped form from now on.
+    if (value.new_keys) { this._blockForms = HFC_FORMS(); this._emit(this._config); this._render(); return; }
     // The view (#693) and "Add sensor" belong to the editor as well: they only redraw the form.
     if (Object.prototype.hasOwnProperty.call(value, 'expert_view') && !!value.expert_view !== (this._viewMode() === 'expert')) {
       this._viewMode(value.expert_view ? 'expert' : 'simple'); this._render(); return;
@@ -13544,7 +13558,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       }).filter(Boolean);
       if (this._config.controls === undefined && JSON.stringify(config.controls) === JSON.stringify(this._presetControls)) delete config.controls;
     }
-    delete config.error_ok_text; delete config.all_entities; delete config.assistant_device; delete config.expert_view; delete config.sensor_add;
+    delete config.error_ok_text; delete config.all_entities; delete config.assistant_device; delete config.expert_view; delete config.sensor_add; delete config.new_keys;
     // Valve states (#126): untouched fields keep the YAML map as it is; edited ones write back only what differs from the preset.
     delete config.valve_dhw_text; delete config.valve_heating_text;
     // ha-form may drop a text field that was cleared, so a missing value counts as empty while the fields are shown.

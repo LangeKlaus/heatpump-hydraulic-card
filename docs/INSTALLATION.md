@@ -24,7 +24,7 @@ The repository was called `heatpump-flow-card` until version 0.9.3. If you insta
 2. Open *Settings → Dashboards → ⋮ → Resources*. Delete every entry whose address contains `heatpump-flow-card`. If you manage resources in YAML, remove the line there.
 3. In HACS, search for **Heat Pump Hydraulic Card** again, select **Download** and keep the newest version selected.
 4. Check *Settings → Dashboards → ⋮ → Resources*: there must be exactly one entry for the card, `/hacsfiles/heatpump-hydraulic-card/heatpump-hydraulic-card.js`, type **JavaScript module**. If HACS did not add it, add it yourself.
-5. Reload the browser with a hard refresh (Ctrl+F5, or clear the cache in the companion app).
+5. Reload the browser with a hard refresh (Ctrl+F5; in the companion app: Settings → Companion app → Troubleshooting on Android or Debugging on iOS → Reset frontend cache). If a browser still runs the old version, the card tells administrators so.
 
 From 0.15 on, the card notices when an older copy of itself was loaded first: it writes a warning to the browser console and shows a Home Assistant notification once per browser session, and its diagnostic report lists every script of the card on the page.
 

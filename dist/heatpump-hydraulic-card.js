@@ -16,6 +16,33 @@ const HFC_SCRIPT_URL = (() => {
     return names.find((n) => /heatpump-hydraulic-card[^/?]*\.js/.test(n)) || names.find((n) => /heatpump-flow-card[^/?]*\.js/.test(n)) || '';
   } catch (e) { return ''; }
 })();
+// The version Home Assistant has installed, from the HACS update entity of this card (#699). Its entity id follows the repository
+// name at install time (update.heatpump_flow_card_update on installations from before the rename) and another project's card has
+// the same generic name, so the entity is found by the link to this repository's releases. Searched once per Home Assistant
+// connection; only the found entity is read after that.
+const HFC_RELEASES = /github\.com\/sturmi77\/heatpump-(hydraulic|flow)-card\/releases/i;
+const hfcUpdateIds = new WeakMap();
+const hfcInstalledVersion = (hass) => {
+  const states = hass?.states;
+  if (!states || typeof states !== 'object') return null;
+  const key = hass.connection && typeof hass.connection === 'object' ? hass.connection : states;
+  let id = hfcUpdateIds.get(key);
+  if (id === undefined) {
+    const ids = Object.keys(states);
+    if (!ids.length) return null;
+    id = ids.find((x) => x.startsWith('update.') && HFC_RELEASES.test(String(states[x]?.attributes?.release_url || ''))) || null;
+    hfcUpdateIds.set(key, id);
+  }
+  const v = id && states[id]?.attributes?.installed_version;
+  return v ? String(v).trim().replace(/^v/i, '') : null;
+};
+// The browser still runs another version than Home Assistant has installed: it kept the old script after an update. Only for a
+// card loaded by HACS (/hacsfiles/); a copy loaded from elsewhere, such as a test copy under /local/, has its own version.
+const hfcStaleVersion = (hass, url = HeatpumpFlowCard.hfcScriptUrl, running = HFC_VERSION) => {
+  if (!/\/hacsfiles\//.test(String(url))) return null;
+  const installed = hfcInstalledVersion(hass);
+  return installed && installed !== running ? { running, installed } : null;
+};
 
 /* ------------------------------------------------------------------ */
 /* Presets                                                             */
@@ -2453,6 +2480,7 @@ const HFC_LANGUAGES = { en: 'English', de: 'Deutsch', pl: 'Polski', sk: 'Sloven�
 const HFC_I18N = {
   en: {
     not_found: 'No entities of this preset found. Check the integration and the prefix, or open the card editor.',
+    version_stale: 'This browser still runs version {running} of the card; Home Assistant has {installed} installed. Reload the page. In the companion app: Settings → Companion app → Troubleshooting (Android) or Debugging (iOS) → Reset frontend cache.',
     start: 'No supported heat pump integration found. Open the card editor to pick a preset or to map your entities.', start_link: 'Supported integrations',
     title: 'Heat pump', heat_pump: 'Heat pump', boiler: 'Boiler', boiler_off: 'Boiler off', dhw: 'Hot water', buffer: 'Buffer', series_tank: 'Series buffer', combined_tank: 'Combined storage', heating_zone: 'Heating', fresh_water_station: 'Fresh-water station', heating_circuit: 'Heating circuit', separator: 'Separator', hp_off_below: 'off < {t}',
     house: 'Rooms', room: 'Room', room_target: 'Room target', humidity: 'Humidity', dew_point: 'Dew point', dew_margin: 'Dew-point margin', dew_warning: 'condensation risk', flow_short: 'Flow', comfort_below: 'below target', comfort_on: 'at target', comfort_above: 'above target', running: 'running', compressor_off: 'Compressor off', source_in: 'Air inlet', outdoor: 'Outdoor',
@@ -2502,6 +2530,7 @@ const HFC_I18N = {
   },
   de: {
     not_found: 'Keine Entitäten dieser Voreinstellung gefunden. Integration und Präfix prüfen oder den Karteneditor öffnen.',
+    version_stale: 'Dieser Browser verwendet noch Version {running} der Karte, installiert ist {installed}. Seite neu laden. In der Companion-App: Einstellungen → Companion-App → Fehlerbehebung (Android) bzw. Debugging (iOS) → Frontend-Cache zurücksetzen.',
     start: 'Keine unterstützte Wärmepumpen-Integration gefunden. Im Karteneditor eine Voreinstellung wählen oder die Entitäten selbst zuordnen.', start_link: 'Unterstützte Integrationen',
     title: 'Wärmepumpe', heat_pump: 'Wärmepumpe', boiler: 'Heizkessel', boiler_off: 'Kessel aus', dhw: 'Warmwasser', buffer: 'Puffer', series_tank: 'Reihenpuffer', combined_tank: 'Kombispeicher', heating_zone: 'Heizung', fresh_water_station: 'Frischwasserstation', heating_circuit: 'Heizkreis', separator: 'Weiche', hp_off_below: 'aus < {t}',
     house: 'Wohnräume', room: 'Raum', room_target: 'Raum-Soll', humidity: 'Luftfeuchte', dew_point: 'Taupunkt', dew_margin: 'Taupunktabstand', dew_warning: 'Kondensationsgefahr', flow_short: 'VL', comfort_below: 'unter Soll', comfort_on: 'im Soll', comfort_above: 'über Soll', running: 'läuft', compressor_off: 'Verdichter aus', source_in: 'Luft-Eintritt', outdoor: 'Außen',
@@ -3082,6 +3111,9 @@ const HFC_EDITOR = {
     tile_pick: 'Tile', tile_period: 'Period', period_trend: 'with trend',
     tile_period_help: 'Pick a tile, then its period. 7 and 30 days show an arrow for the trend against as many days before.',
     tile_names: 'Names of the tiles', tile_name: 'Name: {tile}', tile_preview: 'Shows: {value}',
+    controls_order_help: 'Drag an entry to change the order; the cross removes it.',
+    control_add: 'Add a quick control', control_add_help: 'It is added at the end of the list. You can name it below.',
+    control_names: 'Names of the quick controls', control_name: 'Name: {control}', control_name_help: 'Empty: the card shows "{name}".',
     expert_view: 'Expert view: all options', expert_view_help: 'Off: the options most cards need, and every option this card already sets. This browser remembers the choice; the card does not change.',
     sec_install: 'Installation and circuits', sec_sensors: 'Sensors ({n} mapped)',
     sensor_add: 'Add a sensor', sensor_add_help: 'Shows the field of a sensor the preset does not fill, for example a boiler, solar or pressure sensor.',
@@ -3234,6 +3266,9 @@ const HFC_EDITOR = {
     tile_pick: 'Kachel', tile_period: 'Zeitraum', period_trend: 'mit Trend',
     tile_period_help: 'Kachel wählen, dann ihren Zeitraum. 7 und 30 Tage zeigen einen Pfeil für den Trend gegenüber gleich vielen Tagen davor.',
     tile_names: 'Namen der Kacheln', tile_name: 'Name: {tile}', tile_preview: 'Zeigt: {value}',
+    controls_order_help: 'Einen Eintrag ziehen, um die Reihenfolge zu ändern; das Kreuz entfernt ihn.',
+    control_add: 'Schnellbedienung hinzufügen', control_add_help: 'Sie kommt ans Ende der Liste. Unten lässt sie sich benennen.',
+    control_names: 'Namen der Schnellbedienung', control_name: 'Name: {control}', control_name_help: 'Leer: die Karte zeigt „{name}“.',
     expert_view: 'Expertenansicht: alle Optionen', expert_view_help: 'Aus: die Optionen, die die meisten Karten brauchen, und jede Option, die diese Karte schon setzt. Der Browser merkt sich die Wahl; die Karte ändert sich nicht.',
     sec_install: 'Anlage und Heizkreise', sec_sensors: 'Sensoren ({n} zugeordnet)',
     sensor_add: 'Sensor hinzufügen', sensor_add_help: 'Zeigt das Feld eines Sensors, den die Voreinstellung nicht füllt, etwa für Kessel, Solar oder Druck.',
@@ -5595,7 +5630,15 @@ class HeatpumpFlowCard extends HTMLElement {
         }),
         {
           type: 'expandable', name: 'tiles_section', flatten: true, title: L.sec_tiles, expanded: Array.isArray(config?.tiles), schema: [
-            { name: 'controls', selector: { entity: { multiple: true, domain: HFC_CONTROL_DOMAINS } } },
+            // Quick controls (#688): in the editor a list in the card's order, sorted by dragging, with a field to add one and a name
+            // for each; the editor-less form keeps the entity list.
+            ...(opts.controls ? [
+              ...(opts.controls.length ? [{ name: 'controls', selector: { select: { multiple: true, reorder: true, mode: 'dropdown',
+                options: opts.controls.map((c) => ({ value: c.entity, label: c.name || c.base })) } } }] : []),
+              { name: 'control_add', selector: { entity: { domain: HFC_CONTROL_DOMAINS, exclude_entities: opts.controls.map((c) => c.entity) } } },
+              ...(opts.controls.length ? [{ type: 'expandable', name: 'control_names', flatten: true, title: L.control_names, expanded: opts.controls.some((c) => c.name),
+                schema: opts.controls.map((c) => ({ name: c.field, selector: { text: {} } })) }] : []),
+            ] : [{ name: 'controls', selector: { entity: { multiple: true, domain: HFC_CONTROL_DOMAINS } } }]),
             // Tile selection (editor only): a sortable list of the tiles this installation can fill.
             ...(tiles ? [{ name: 'tiles_custom', selector: { boolean: {} } }] : []),
             ...(tiles && Array.isArray(config.tiles)
@@ -6477,6 +6520,8 @@ class HeatpumpFlowCard extends HTMLElement {
       'Privacy: entity ids can contain personal names. Review this text before sharing it.',
       '',
       `Card version: ${HFC_VERSION}`,
+      // The version HACS installed, when it differs: the browser kept the old script (#699).
+      ...(hfcStaleVersion(hass) ? [`Installed by HACS: ${hfcStaleVersion(hass).installed} (this browser still runs ${HFC_VERSION}: reload the page)`] : []),
       `Loaded from: ${clean(HFC_SCRIPT_URL.replace(/[?#].*$/, '')) || 'unknown'}`,
       // Two scripts of this card mean an old resource next to the new one: the first loaded wins the element names (#171).
       ...(hfcCardScripts().length > 1 ? [`Card scripts on this page: ${hfcCardScripts().map(clean).join(', ')} (only one should be loaded)`] : []),
@@ -6707,6 +6752,21 @@ class HeatpumpFlowCard extends HTMLElement {
       this._needsBuild = true; this._rendered = false; this.hass = this._hass;
     });
     try { this._apply(); } catch (err) { this._fail(err); }
+    this._showStale();
+  }
+
+  // An old script in this browser after an update (#699): only administrators see it, as they can act on it.
+  _staleText() {
+    const s = this._hass?.user?.is_admin ? hfcStaleVersion(this._hass) : null;
+    return s ? String(this._i?.version_stale || '').replace('{running}', s.running).replace('{installed}', s.installed) : '';
+  }
+
+  _showStale() {
+    const el = this._ownedRoot?.querySelector('#version-hint');
+    if (!el) return;
+    const text = this._staleText();
+    if (el.textContent !== text) el.textContent = text;
+    el.hidden = !text;
   }
 
   // Only this container belongs to the card. card-mod and other integrations may add styles beside it in the shadow root;
@@ -7891,6 +7951,7 @@ class HeatpumpFlowCard extends HTMLElement {
         </div>
         ${this._needsBuild && this._preset ? `<div class="hint">${this._esc(i.not_found)}</div>` : ''}
         ${energyHint ? `<div class="hint">${this._esc(energyHint)}</div>` : ''}
+        <div class="hint" id="version-hint"${this._staleText() ? '' : ' hidden'}>${this._esc(this._staleText())}</div>
         <div class="body">
         <div class="stage">
         <svg viewBox="0 0 1000 ${H}" id="svg" role="group" tabindex="-1" aria-label="${T}">
@@ -8084,6 +8145,19 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   /* ---------- quick controls ---------- */
+  // The quick controls as the editor lists them (#688): every configured entry in its order, also one whose entity is missing, so it
+  // can be removed; `base` is the name the card shows without an own name.
+  static _controlChoices(config, hass, raw) {
+    const list = (raw || []).map((c) => (typeof c === 'string' ? { entity: c } : c)).filter((c) => c && c.entity);
+    const probe = Object.assign(Object.create(HeatpumpFlowCard.prototype), { _hass: hass, _config: config });
+    const live = list.filter((c) => hass?.states?.[c.entity]);
+    return list.map((c, n) => {
+      const st = hass?.states?.[c.entity];
+      return { entity: c.entity, name: c.name ? String(c.name) : '', field: `control_name_${n}`,
+        base: st ? (probe._controlDefaultName(st, live) || st.attributes?.friendly_name || c.entity) : c.entity };
+    });
+  }
+
   _controlList() {
     return (this._config.controls ?? this._presetControls ?? []).map((c) => (typeof c === 'string' ? { entity: c } : c))
       .filter((c) => c && c.entity && this._hass.states[c.entity]);
@@ -13361,10 +13435,12 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // What "Automatic" finds now: the combined storage, a buffer from the sensors or the heat generator, or none.
     this._storageFound = stored.storage === 'combined' ? 'combined'
       : ['buffer_top', 'buffer_mode'].some((k) => r.entities[k] && this._hass.states[r.entities[k]]) || defaults.buffer === true ? 'buffer' : 'direct';
+    const ctlChoices = HeatpumpFlowCard._controlChoices(this._config, this._hass, this._config.controls ?? this._presetControls);
+    this._ctlChoices = ctlChoices;
     const derived = HeatpumpFlowCard._derivedValues(r, this._hass);
     const newKeys = JSON.stringify(hfcGroupConfig(this._config, HFC_FORMS())) !== JSON.stringify(hfcGroupConfig(this._config, this._blockForms || []));
     const { schema, computeLabel, L } = HeatpumpFlowCard._formSchema(this._config, tiles,
-      { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant,
+      { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant, controls: ctlChoices,
         view: this._viewMode(), sensorAdds: [...(this._sensorAdds || []), ...Object.keys(derived)], newKeys,
         buildingCheck: this._buildingReadiness(r),
         storage: stored, sourceType: HeatpumpFlowCard._sourceTypeOf(this._config, this._hass, r.entities),
@@ -13406,7 +13482,10 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     const list = (items) => `<ul style="margin:0;padding-left:18px">${items.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
     // A valve that does not fit at all needs no hint about its value map.
     const info = checks.some((f) => f.key === 'valve') ? warn.filter((w) => w !== L.warn_valve) : warn;
-    const html = (checks.length ? `<ha-alert alert-type="warning" title="${esc(L.checks_title)}">${list(checks.map((f) => HeatpumpFlowCard._checkText(f, L, fieldName)))}</ha-alert>` : '')
+    // An old script in this browser after an update (#699), above everything else: every other hint may be out of date.
+    const stale = hfcStaleVersion(this._hass);
+    const html = (stale ? `<ha-alert alert-type="warning" id="version-stale">${esc(HeatpumpFlowCard._texts(this._config, this._hass).version_stale.replace('{running}', stale.running).replace('{installed}', stale.installed))}</ha-alert>` : '')
+      + (checks.length ? `<ha-alert alert-type="warning" title="${esc(L.checks_title)}">${list(checks.map((f) => HeatpumpFlowCard._checkText(f, L, fieldName)))}</ha-alert>` : '')
       + (info.length ? `<ha-alert alert-type="info" title="${esc(L.warn_title)}">${list(info)}</ha-alert>` : '');
     if (this._warn._html !== html) { this._warn.innerHTML = html; this._warn._html = html; this._warn.style.marginBottom = html ? '12px' : '0'; }
     const proposals = assistant ? HeatpumpFlowCard._assistantProposals(this._hass, this._assistantDevice, this._config) : [];
@@ -13416,7 +13495,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._form.schema = schema;
     this._form.computeLabel = (s) => {
       const named = tiles.names.find((t) => t.field === s.name);
-      return named ? L.tile_name.replace('{tile}', named.base) : computeLabel(s);
+      const ctl = ctlChoices.find((c) => c.field === s.name);
+      return named ? L.tile_name.replace('{tile}', named.base) : ctl ? L.control_name.replace('{control}', ctl.base) : computeLabel(s);
     };
     this._form.computeHelper = (s) => {
       if (s.name === 'preset') {
@@ -13431,6 +13511,10 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       if (s.name === 'tiles') return tiles.yaml ? `${L.tiles_add_help} ${L.tiles_yaml}` : L.tiles_add_help;
       if (s.name === 'tile_period') return L.tile_period_help;
       if (s.name === 'tile_entity') return L.tile_entity_help;
+      if (s.name === 'controls') return L.controls_order_help;
+      if (s.name === 'control_add') return L.control_add_help;
+      const ctl = ctlChoices.find((c) => c.field === s.name);
+      if (ctl) return L.control_name_help.replace('{name}', ctl.base);
       const named = tiles.names.find((t) => t.field === s.name);
       if (named) return named.preview ? L.tile_preview.replace('{value}', named.preview) : '';
       if (s.name === 'price_entity') return L.price_help;
@@ -13472,6 +13556,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       ...(assistant ? { assistant_device: this._assistantDevice || '' } : {}),
       expert_view: this._viewMode() === 'expert', sensor_add: '' };
     if (this._config.controls === undefined && !r.presetControls.length) delete data.controls;
+    data.control_add = this._ctlPicked || '';
+    ctlChoices.forEach((c) => { data[c.field] = c.name; });
     if (custom) {
       data.tiles = tiles.value;
       data.tile_entity = this._tilePicked || '';
@@ -13549,15 +13635,29 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // Nested translations are YAML-only; ha-form does not render them and therefore may omit them from value-changed.
     if (this._config.texts && value.texts === undefined) config.texts = this._config.texts;
     if (this._config.tile_sources && value.tile_sources === undefined) config.tile_sources = this._config.tile_sources;
-    // The entity picker deals in ids; keep YAML-only metadata of controls that stay selected.
-    if (Array.isArray(value.controls)) {
-      const old = new Map((this._config.controls || []).filter((c) => c && typeof c === 'object' && c.entity).map((c) => [c.entity, c]));
-      config.controls = value.controls.map((c) => {
-        const id = typeof c === 'string' ? c : c?.entity;
-        return old.get(id) || id;
-      }).filter(Boolean);
+    // Quick controls (#688): the list gives the order, the add field appends one, the name fields name them. An entry keeps its other
+    // keys from YAML; one without a name stays a plain entity id. The entity picker keeps showing its choice while the form passes the
+    // same value: it adds the entity once, then is emptied.
+    const ctlBefore = this._ctlChoices || [];
+    const ctlAdded = value.control_add && value.control_add !== this._ctlPicked ? value.control_add : '';
+    if (Array.isArray(value.controls) || ctlAdded || ctlBefore.length) {
+      const rawList = this._config.controls ?? this._presetControls ?? [];
+      const old = new Map(rawList.filter((c) => c && typeof c === 'object' && c.entity).map((c) => [c.entity, c]));
+      // ha-form may drop a text field that was cleared, so a missing name counts as empty while the fields are shown.
+      const names = new Map(ctlBefore.map((c) => [c.entity, String(value[c.field] ?? '').trim()]));
+      let ids = (Array.isArray(value.controls) ? value.controls : ctlBefore.map((c) => c.entity)).map((c) => (typeof c === 'string' ? c : c?.entity)).filter(Boolean);
+      if (ctlAdded && !ids.includes(ctlAdded)) ids = [...ids, ctlAdded];
+      config.controls = ids.map((id) => {
+        const entry = { ...(old.get(id) || {}), entity: id };
+        const name = names.get(id) ?? entry.name ?? '';
+        if (name) entry.name = name; else delete entry.name;
+        return Object.keys(entry).length === 1 ? id : entry;
+      });
       if (this._config.controls === undefined && JSON.stringify(config.controls) === JSON.stringify(this._presetControls)) delete config.controls;
     }
+    if (ctlAdded) { this._ctlPicked = ctlAdded; setTimeout(() => { this._ctlPicked = ''; this._render(); }); }
+    delete config.control_add;
+    Object.keys(config).filter((k) => /^control_name_\d+$/.test(k)).forEach((k) => { delete config[k]; });
     delete config.error_ok_text; delete config.all_entities; delete config.assistant_device; delete config.expert_view; delete config.sensor_add; delete config.new_keys;
     // Valve states (#126): untouched fields keep the YAML map as it is; edited ones write back only what differs from the preset.
     delete config.valve_dhw_text; delete config.valve_heating_text;
@@ -13673,6 +13773,8 @@ HeatpumpFlowCard.hfcOwner = 'sturmi77';
 HeatpumpFlowCardEditor.hfcOwner = 'sturmi77';
 // The version marker tells this script whether another copy of the card took the element names first (#171).
 HeatpumpFlowCard.hfcVersion = HFC_VERSION;
+// The address of this script, for the version check (#699); the self-test sets another one.
+HeatpumpFlowCard.hfcScriptUrl = HFC_SCRIPT_URL;
 HeatpumpFlowCardEditor.hfcVersion = HFC_VERSION;
 class HeatpumpHydraulicCard extends HeatpumpFlowCard {
   static getConfigElement() { return document.createElement('heatpump-hydraulic-card-editor'); }

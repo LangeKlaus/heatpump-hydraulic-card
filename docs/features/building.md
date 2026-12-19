@@ -58,7 +58,7 @@ entities:
   heating_limit: number.my_controller_heating_limit   # only if the preset does not fill it
 ```
 
-The flat keys `design_outdoor_temperature` and `building_start` work as well; the editor writes the block.
+The flat keys `design_outdoor_temperature` and `building_start` work as well. The editor keeps the form your card uses: it writes the block only if the card already has it.
 
 ## When it does not appear
 

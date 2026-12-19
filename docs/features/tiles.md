@@ -18,6 +18,16 @@ The row of tiles under the drawing shows statistics (COP, electricity, heat, sta
 
 Switching **Own tile selection** off returns to the default tiles.
 
+### Quick controls
+
+In the same section, above the tiles:
+
+1. **Add a quick control** appends a switch, button, select, number, climate or water heater entity.
+2. Drag an entry of **Quick controls** to change the order; the cross removes it.
+3. **Names of the quick controls** gives each one a name of its own, for example "Silent" instead of "Heizung Silent mode". An empty field shows the name from Home Assistant.
+
+The controls of a preset are listed as well; they are written to the configuration only once you change them.
+
 ## The same in YAML
 
 ```yaml

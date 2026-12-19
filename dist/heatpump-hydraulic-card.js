@@ -4617,7 +4617,8 @@ const hfcFanDur = (rpm) => Math.min(Math.max(2.4 - rpm / 500, 0.5), 2.4);
 // Grouped options (#682): the blocks `building` and `timeline` are read as the flat options the card has always used, in this one
 // place, so the rest of the card reads one form and every existing configuration keeps working. A key in a block wins over the same
 // flat key. `timeline` stays a switch as well: `timeline: true` alone is still valid, a block turns the timeline on unless it says
-// `show: false`. The editor writes the blocks (hfcGroupConfig).
+// `show: false`. The editor writes a block only where the configuration already uses it (hfcGroupConfig), so a card saved in the
+// editor stays readable by an older version of the card.
 const HFC_BLOCKS = {
   building: { design_outdoor_temperature: 'design_outdoor_temperature', start: 'building_start' },
   timeline: { show: 'timeline', hours: 'timeline_hours', details: 'timeline_details', marks: 'timeline_marks' },
@@ -4640,11 +4641,16 @@ const hfcFlatConfig = (config) => {
   });
   return out;
 };
-// The editor's output: the flat options of a block go into it; an empty block is left out.
-const hfcGroupConfig = (config) => {
+// The blocks a configuration writes as blocks (`timeline: true` alone is the switch, not a block).
+const hfcBlockForms = (config) => Object.keys(HFC_BLOCKS)
+  .filter((block) => config && config[block] && typeof config[block] === 'object' && !Array.isArray(config[block]));
+// The editor's output: the flat options of each block in `blocks` go into it; an empty block is left out. A block not in `blocks`
+// keeps its flat keys. The editor passes the blocks the configuration already used: 0.23 and older reject `timeline` as a block,
+// so a card that is saved in the editor and then runs on an older version again must not have gained one.
+const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
   const out = { ...config };
   const set = (v) => v !== undefined && v !== null && v !== '';
-  Object.entries(HFC_BLOCKS).forEach(([block, keys]) => {
+  Object.entries(HFC_BLOCKS).filter(([block]) => blocks.includes(block)).forEach(([block, keys]) => {
     const b = {};
     Object.entries(keys).forEach(([k, flat]) => {
       if (k === 'show') return;
@@ -12882,7 +12888,17 @@ HeatpumpFlowCard.styles = `
 // Card editor: the same form as getConfigForm, but entity pickers show what the preset found,
 // only the configured number of circuits is offered, and the preset field reports the detection.
 class HeatpumpFlowCardEditor extends HTMLElement {
-  setConfig(config) { this._config = hfcFlatConfig(config); this._resolved = null; this._loadEnergyInfo(); this._loadRegistry(); this._render(); }
+  setConfig(config) {
+    // The blocks this card already writes as blocks stay blocks; every other option stays flat (#682). Home Assistant passes the
+    // editor's own output back here, so the set only grows while the editor is open.
+    this._blockForms = [...new Set([...(this._blockForms || []), ...hfcBlockForms(config)])];
+    this._config = hfcFlatConfig(config); this._resolved = null; this._loadEnergyInfo(); this._loadRegistry(); this._render();
+  }
+
+  // Every change leaves the editor here, in the form the configuration already uses.
+  _emit(config) {
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: hfcGroupConfig(config, this._blockForms || []) }, bubbles: true, composed: true }));
+  }
 
   _loadRegistry() { HeatpumpFlowCard._loadPresetRegistry(this, () => this._render()); this._loadDisabled(); }
 
@@ -12996,7 +13012,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       const count = choice === 'yes' ? q.count : this._layoutCount.hc_count;
       if (count === undefined || count === 1) delete config.hc_count; else config.hc_count = count;
       this._config = config;
-      this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+      this._emit(config);
       this._render();
       return;
     }
@@ -13008,7 +13024,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // The pump question only applies without a buffer: a buffer after all takes back its answer from this session.
     if (q.key === 'buffer' && config.buffer !== false && this._layoutShown?.has('primary_pump')) { delete config.primary_pump; this._layoutShown.delete('primary_pump'); }
     this._config = config;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+    this._emit(config);
     this._render();
   }
 
@@ -13017,7 +13033,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     proposals.forEach(({ key, id }) => { if (key && id) entities[key] = id; });
     const config = { ...this._config, entities };
     this._config = config;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+    this._emit(config);
     this._render();
   }
 
@@ -13340,8 +13356,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._config = config;
     this._loadEnergyInfo();
     this._loadRegistry();
-    // The editor writes the grouped form (#682); it reads both.
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: hfcGroupConfig(config) }, bubbles: true, composed: true }));
+    // The editor reads both forms and writes the one the configuration uses (#682).
+    this._emit(config);
     this._render();
   }
 }

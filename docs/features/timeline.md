@@ -29,7 +29,7 @@ timeline:
 run_target_tank: dhw_middle   # the tank sensor that "target reached" judges (YAML only)
 ```
 
-A block turns the timeline on; `show: false` keeps it off with its settings. `timeline: true` and the flat keys `timeline_hours`, `timeline_details`, `timeline_marks` work as well; the editor writes the block.
+A block turns the timeline on; `show: false` keeps it off with its settings. `timeline: true` and the flat keys `timeline_hours`, `timeline_details`, `timeline_marks` work as well. The editor keeps the form your card uses: it writes the block only if the card already has it.
 
 `run_signal` (YAML only) takes the runs from the power of the units or of the heat pump instead of the compressor, for integrations whose compressor state updates rarely.
 

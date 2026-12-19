@@ -5890,7 +5890,7 @@
       ed.setConfig({ timeline: true, timeline_marks: marks }); ed.hass = hassOf(toStates({})); await wait(10);
       check(ed._form.data.timeline_marks === true && C._formSchema({ timeline: true }).schema.flatMap(keysOf).includes('timeline_marks') && !C._formSchema({}).schema.flatMap(keysOf).includes('timeline_marks'), 'editor shows the lanes as a switch, only with the timeline on');
       ed._changed({ timeline: true, timeline_marks: true });
-      check(JSON.stringify(out.timeline?.marks) === JSON.stringify(marks), 'the editor keeps a YAML list while the switch stays on');
+      check(JSON.stringify(out.timeline_marks) === JSON.stringify(marks), 'the editor keeps a YAML list while the switch stays on');
       ed._changed({ timeline: true, timeline_marks: false });
       check(!('timeline_marks' in out), 'switching off removes the option');
       ed.remove();
@@ -10740,14 +10740,14 @@
     const h = hassOf(toStates({ 'sensor.out': ['3', '°C'], 'number.limit': ['15', '°C'] }));
     ed.setConfig({ entities: { outdoor: 'sensor.out' } }); ed.hass = h; await wait(10);
     ed._changed({ ...ed._form.data, price_fixed: 0.3, design_outdoor_temperature: -14, building_start: '2026-11-16', entities: { ...ed._form.data.entities, heating_limit: 'number.limit' } });
-    check(out.price === 0.3 && out.building?.design_outdoor_temperature === -14 && out.building?.start === '2026-11-16' && out.entities.heating_limit === 'number.limit' && !('tiles' in out),
+    check(out.price === 0.3 && out.design_outdoor_temperature === -14 && out.building_start === '2026-11-16' && out.entities.heating_limit === 'number.limit' && !('tiles' in out),
       `usability: the editor writes price, design temperature, start and heating limit with the default tiles (${JSON.stringify(out)})`);
     ed.remove();
   }
 
   // 60. #681: what the energy signature needs and what it lacks, one line per prerequisite, in the editor (section "Building and
   // costs") and in the diagnostic report; days that scatter come with the first day from which they follow one line.
-  // #682: the options building and timeline as blocks; the flat keys stay valid and the editor writes the blocks.
+  // #682: the options building and timeline as blocks; the flat keys stay valid and the editor writes the form a configuration uses.
   {
     const C = customElements.get('heatpump-hydraulic-card');
     const meas = (state, unit) => ({ state, attributes: { unit_of_measurement: unit, state_class: 'measurement' } });
@@ -10846,10 +10846,27 @@
       && !('timeline_hours' in out) && !('building_start' in out) && !('design_outdoor_temperature' in out), `#682: the editor writes the blocks (${JSON.stringify(out)})`);
     ed2._changed({ ...ed2._form.data, timeline: false, building_start: '' , design_outdoor_temperature: undefined, timeline_hours: undefined });
     check(!('timeline' in out) && !('building' in out), `#682: empty blocks are left out (${JSON.stringify(out)})`);
-    ed2.setConfig({ timeline: true, timeline_hours: 24 }); await wait(10);
-    ed2._changed({ ...ed2._form.data });
-    check(JSON.stringify(out.timeline) === JSON.stringify({ hours: 24 }), `#682: an old flat configuration is written as blocks when the editor saves it (${JSON.stringify(out)})`);
     ed2.remove();
+    // A flat configuration stays flat when the editor saves it: 0.23 and older reject `timeline` as a block, so a card saved in the
+    // beta would show an error after going back to an older version.
+    const ed3 = document.createElement('heatpump-flow-card-editor'); let out3;
+    ed3.addEventListener('config-changed', (ev) => { out3 = ev.detail.config; });
+    ed3.setConfig({ timeline: true, timeline_hours: 24 }); ed3.hass = hassOf(toStates({})); await wait(10);
+    ed3._changed({ ...ed3._form.data, timeline_hours: 36, building_start: '2026-11-16' });
+    check(out3.timeline === true && out3.timeline_hours === 36 && out3.building_start === '2026-11-16' && !('building' in out3),
+      `#682: an old flat configuration stays flat when the editor saves it (${JSON.stringify(out3)})`);
+    // Home Assistant passes the output back; a block the card used stays a block, the other block stays flat.
+    ed3.setConfig({ timeline: { hours: 12 }, design_outdoor_temperature: -10 }); await wait(10);
+    ed3._changed({ ...ed3._form.data, timeline_hours: 18, design_outdoor_temperature: -12 });
+    check(JSON.stringify(out3.timeline) === JSON.stringify({ hours: 18 }) && out3.design_outdoor_temperature === -12 && !('building' in out3),
+      `#682: each block keeps its own form (${JSON.stringify(out3)})`);
+    // Other ways out of the editor keep the form as well: the layout questions write flat.
+    const ed4 = document.createElement('heatpump-flow-card-editor'); let out4;
+    ed4.addEventListener('config-changed', (ev) => { out4 = ev.detail.config; });
+    ed4.setConfig({ timeline: true, timeline_hours: 24 }); ed4.hass = hassOf(toStates({})); await wait(10);
+    ed4._answerLayout({ id: 'buffer', key: 'buffer' }, 'yes');
+    check(out4.timeline === true && out4.timeline_hours === 24 && out4.buffer === true, `#682: a layout answer keeps the flat form (${JSON.stringify(out4)})`);
+    ed3.remove(); ed4.remove();
   }
 
   // 61. #173 for 0.24: keys of a single unit. `defrost` of a unit keeps the defrost with that unit: while it defrosts it adds no
@@ -11006,6 +11023,55 @@
     check('run|old' in card._statCache, 'the cache is looked through at most every ten minutes');
     check(card._wsCached('days|today', { type: 'x' }, (r) => r)?.[0] === 1 && card._statCache['days|today'].used >= now, 'a read marks the answer as used');
     card.remove();
+  }
+  // 64. #699: the browser still runs an older script after an update. The card compares its version with the one HACS installed,
+  // read from the card's update entity, which is found by its link to this repository's releases (its id follows the repository
+  // name at install time). Only a card loaded from /hacsfiles/ is compared. Administrators see a hint on the card, the editor shows
+  // it above everything else and the diagnostic report names both versions.
+  {
+    const upd = (url, installed) => ({ state: 'on', attributes: { installed_version: installed, latest_version: installed, release_url: url } });
+    const mine = 'https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.24.0';
+    const states = {
+      'update.heatpump_flow_card_update': upd(mine, 'v0.24.0'),
+      'update.heatpump_flow_card_update_2': upd('https://github.com/Xerolux/heatpump-flow-card/releases/tag/v2.0.0', 'v2.0.0'),
+      'sensor.out': { state: '3', attributes: { unit_of_measurement: '°C' } },
+    };
+    const h = { ...hassOf(states), connection: {} };
+    check(hfcInstalledVersion(h) === '0.24.0', '#699: the installed version comes from the update entity with this repository\'s releases, without the v');
+    check(hfcInstalledVersion({ ...hassOf({ 'update.x': upd('https://github.com/Sturmi77/heatpump-flow-card/releases/tag/v0.9.0', '0.9.0') }), connection: {} }) === '0.9.0',
+      '#699: an installation from before the rename links to the old repository name');
+    check(hfcInstalledVersion({ ...hassOf({ 'update.heatpump_flow_card_update': upd('https://github.com/Xerolux/heatpump-flow-card/releases/tag/v2.0.0', '2.0.0') }), connection: {} }) === null,
+      '#699: the update entity of another project\'s card with the same name is not this card');
+    const hacs = '/hacsfiles/heatpump-hydraulic-card/heatpump-hydraulic-card.js?hacstag=1';
+    check(JSON.stringify(hfcStaleVersion(h, hacs, '0.23.1')) === JSON.stringify({ running: '0.23.1', installed: '0.24.0' })
+      && hfcStaleVersion(h, hacs, '0.24.0') === null && hfcStaleVersion(h, '/local/hfc-test/heatpump-hydraulic-card.js', '0.23.1') === null
+      && hfcStaleVersion({ ...hassOf({}), connection: {} }, hacs, '0.23.1') === null,
+      '#699: a different version only counts for a card loaded by HACS and with an update entity');
+    const url = C.hfcScriptUrl; const ver = HFC_VERSION;
+    const other = `${ver}-old`;
+    const hs = { ...hassOf({ ...states, 'update.heatpump_flow_card_update': upd(mine, `v${other}`) }), connection: {} };
+    try {
+      C.hfcScriptUrl = hacs;
+      const s = setups.find((x) => x.config.preset === 'lambda') || setups[0];
+      const admin = mount(s.config, { ...hassOf(toStates(s.states('heat'))), ...hs, states: { ...toStates(s.states('heat')), ...hs.states }, user: { is_admin: true } });
+      const user = mount(s.config, { ...hassOf(toStates(s.states('heat'))), ...hs, states: { ...toStates(s.states('heat')), ...hs.states }, user: { is_admin: false } });
+      await wait(20);
+      const hint = (c) => c.shadowRoot.getElementById('version-hint');
+      check(ok(admin) && !hint(admin).hidden && hint(admin).textContent.includes(`still runs version ${ver}`) && hint(admin).textContent.includes(`${other} installed`)
+        && /Reset frontend cache/.test(hint(admin).textContent), `#699: an administrator sees which version runs and which is installed (${hint(admin)?.textContent})`);
+      check(ok(user) && hint(user).hidden && !hint(user).textContent, '#699: other users see nothing');
+      admin.hass = { ...admin._hass, states: { ...admin._hass.states, 'update.heatpump_flow_card_update': upd(mine, `v${ver}`) } };
+      check(hint(admin).hidden, '#699: the hint goes away when the versions match');
+      const report = C._diagnosticReport(s.config, hs);
+      check(report.includes(`Installed by HACS: ${other} (this browser still runs ${ver}`), '#699: the diagnostic report names both versions');
+      check(!C._diagnosticReport(s.config, hassOf(toStates({}))).includes('Installed by HACS'), '#699: no line while the versions match or nothing is known');
+      admin.remove(); user.remove();
+      const ed = document.createElement('heatpump-flow-card-editor');
+      ed.setConfig({ ...s.config }); ed.hass = hs; await wait(10);
+      const alert = ed.shadowRoot?.querySelector('#version-stale') || ed.querySelector?.('#version-stale') || ed._warn?.querySelector('#version-stale');
+      check(!!alert && alert.textContent.includes(other), '#699: the editor shows the hint above everything else');
+      ed.remove();
+    } finally { C.hfcScriptUrl = url; }
   }
 
   // 65. #688: the quick controls in the editor as a list in the card's order, sorted by dragging, with a field to add one and a name

@@ -16,6 +16,33 @@ const HFC_SCRIPT_URL = (() => {
     return names.find((n) => /heatpump-hydraulic-card[^/?]*\.js/.test(n)) || names.find((n) => /heatpump-flow-card[^/?]*\.js/.test(n)) || '';
   } catch (e) { return ''; }
 })();
+// The version Home Assistant has installed, from the HACS update entity of this card (#699). Its entity id follows the repository
+// name at install time (update.heatpump_flow_card_update on installations from before the rename) and another project's card has
+// the same generic name, so the entity is found by the link to this repository's releases. Searched once per Home Assistant
+// connection; only the found entity is read after that.
+const HFC_RELEASES = /github\.com\/sturmi77\/heatpump-(hydraulic|flow)-card\/releases/i;
+const hfcUpdateIds = new WeakMap();
+const hfcInstalledVersion = (hass) => {
+  const states = hass?.states;
+  if (!states || typeof states !== 'object') return null;
+  const key = hass.connection && typeof hass.connection === 'object' ? hass.connection : states;
+  let id = hfcUpdateIds.get(key);
+  if (id === undefined) {
+    const ids = Object.keys(states);
+    if (!ids.length) return null;
+    id = ids.find((x) => x.startsWith('update.') && HFC_RELEASES.test(String(states[x]?.attributes?.release_url || ''))) || null;
+    hfcUpdateIds.set(key, id);
+  }
+  const v = id && states[id]?.attributes?.installed_version;
+  return v ? String(v).trim().replace(/^v/i, '') : null;
+};
+// The browser still runs another version than Home Assistant has installed: it kept the old script after an update. Only for a
+// card loaded by HACS (/hacsfiles/); a copy loaded from elsewhere, such as a test copy under /local/, has its own version.
+const hfcStaleVersion = (hass, url = HeatpumpFlowCard.hfcScriptUrl, running = HFC_VERSION) => {
+  if (!/\/hacsfiles\//.test(String(url))) return null;
+  const installed = hfcInstalledVersion(hass);
+  return installed && installed !== running ? { running, installed } : null;
+};
 
 /* ------------------------------------------------------------------ */
 /* Presets                                                             */
@@ -2453,6 +2480,7 @@ const HFC_LANGUAGES = { en: 'English', de: 'Deutsch', pl: 'Polski', sk: 'Sloven�
 const HFC_I18N = {
   en: {
     not_found: 'No entities of this preset found. Check the integration and the prefix, or open the card editor.',
+    version_stale: 'This browser still runs version {running} of the card; Home Assistant has {installed} installed. Reload the page. In the companion app: Settings → Companion app → Troubleshooting (Android) or Debugging (iOS) → Reset frontend cache.',
     start: 'No supported heat pump integration found. Open the card editor to pick a preset or to map your entities.', start_link: 'Supported integrations',
     title: 'Heat pump', heat_pump: 'Heat pump', boiler: 'Boiler', boiler_off: 'Boiler off', dhw: 'Hot water', buffer: 'Buffer', series_tank: 'Series buffer', combined_tank: 'Combined storage', heating_zone: 'Heating', fresh_water_station: 'Fresh-water station', heating_circuit: 'Heating circuit', separator: 'Separator', hp_off_below: 'off < {t}',
     house: 'Rooms', room: 'Room', room_target: 'Room target', humidity: 'Humidity', dew_point: 'Dew point', dew_margin: 'Dew-point margin', dew_warning: 'condensation risk', flow_short: 'Flow', comfort_below: 'below target', comfort_on: 'at target', comfort_above: 'above target', running: 'running', compressor_off: 'Compressor off', source_in: 'Air inlet', outdoor: 'Outdoor',
@@ -2502,6 +2530,7 @@ const HFC_I18N = {
   },
   de: {
     not_found: 'Keine Entitäten dieser Voreinstellung gefunden. Integration und Präfix prüfen oder den Karteneditor öffnen.',
+    version_stale: 'Dieser Browser verwendet noch Version {running} der Karte, installiert ist {installed}. Seite neu laden. In der Companion-App: Einstellungen → Companion-App → Fehlerbehebung (Android) bzw. Debugging (iOS) → Frontend-Cache zurücksetzen.',
     start: 'Keine unterstützte Wärmepumpen-Integration gefunden. Im Karteneditor eine Voreinstellung wählen oder die Entitäten selbst zuordnen.', start_link: 'Unterstützte Integrationen',
     title: 'Wärmepumpe', heat_pump: 'Wärmepumpe', boiler: 'Heizkessel', boiler_off: 'Kessel aus', dhw: 'Warmwasser', buffer: 'Puffer', series_tank: 'Reihenpuffer', combined_tank: 'Kombispeicher', heating_zone: 'Heizung', fresh_water_station: 'Frischwasserstation', heating_circuit: 'Heizkreis', separator: 'Weiche', hp_off_below: 'aus < {t}',
     house: 'Wohnräume', room: 'Raum', room_target: 'Raum-Soll', humidity: 'Luftfeuchte', dew_point: 'Taupunkt', dew_margin: 'Taupunktabstand', dew_warning: 'Kondensationsgefahr', flow_short: 'VL', comfort_below: 'unter Soll', comfort_on: 'im Soll', comfort_above: 'über Soll', running: 'läuft', compressor_off: 'Verdichter aus', source_in: 'Luft-Eintritt', outdoor: 'Außen',
@@ -4594,7 +4623,8 @@ const hfcFanDur = (rpm) => Math.min(Math.max(2.4 - rpm / 500, 0.5), 2.4);
 // Grouped options (#682): the blocks `building` and `timeline` are read as the flat options the card has always used, in this one
 // place, so the rest of the card reads one form and every existing configuration keeps working. A key in a block wins over the same
 // flat key. `timeline` stays a switch as well: `timeline: true` alone is still valid, a block turns the timeline on unless it says
-// `show: false`. The editor writes the blocks (hfcGroupConfig).
+// `show: false`. The editor writes a block only where the configuration already uses it (hfcGroupConfig), so a card saved in the
+// editor stays readable by an older version of the card.
 const HFC_BLOCKS = {
   building: { design_outdoor_temperature: 'design_outdoor_temperature', start: 'building_start' },
   timeline: { show: 'timeline', hours: 'timeline_hours', details: 'timeline_details', marks: 'timeline_marks' },
@@ -4617,11 +4647,16 @@ const hfcFlatConfig = (config) => {
   });
   return out;
 };
-// The editor's output: the flat options of a block go into it; an empty block is left out.
-const hfcGroupConfig = (config) => {
+// The blocks a configuration writes as blocks (`timeline: true` alone is the switch, not a block).
+const hfcBlockForms = (config) => Object.keys(HFC_BLOCKS)
+  .filter((block) => config && config[block] && typeof config[block] === 'object' && !Array.isArray(config[block]));
+// The editor's output: the flat options of each block in `blocks` go into it; an empty block is left out. A block not in `blocks`
+// keeps its flat keys. The editor passes the blocks the configuration already used: 0.23 and older reject `timeline` as a block,
+// so a card that is saved in the editor and then runs on an older version again must not have gained one.
+const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
   const out = { ...config };
   const set = (v) => v !== undefined && v !== null && v !== '';
-  Object.entries(HFC_BLOCKS).forEach(([block, keys]) => {
+  Object.entries(HFC_BLOCKS).filter(([block]) => blocks.includes(block)).forEach(([block, keys]) => {
     const b = {};
     Object.entries(keys).forEach(([k, flat]) => {
       if (k === 'show') return;
@@ -6196,6 +6231,8 @@ class HeatpumpFlowCard extends HTMLElement {
       'Privacy: entity ids can contain personal names. Review this text before sharing it.',
       '',
       `Card version: ${HFC_VERSION}`,
+      // The version HACS installed, when it differs: the browser kept the old script (#699).
+      ...(hfcStaleVersion(hass) ? [`Installed by HACS: ${hfcStaleVersion(hass).installed} (this browser still runs ${HFC_VERSION}: reload the page)`] : []),
       `Loaded from: ${clean(HFC_SCRIPT_URL.replace(/[?#].*$/, '')) || 'unknown'}`,
       // Two scripts of this card mean an old resource next to the new one: the first loaded wins the element names (#171).
       ...(hfcCardScripts().length > 1 ? [`Card scripts on this page: ${hfcCardScripts().map(clean).join(', ')} (only one should be loaded)`] : []),
@@ -6426,6 +6463,21 @@ class HeatpumpFlowCard extends HTMLElement {
       this._needsBuild = true; this._rendered = false; this.hass = this._hass;
     });
     try { this._apply(); } catch (err) { this._fail(err); }
+    this._showStale();
+  }
+
+  // An old script in this browser after an update (#699): only administrators see it, as they can act on it.
+  _staleText() {
+    const s = this._hass?.user?.is_admin ? hfcStaleVersion(this._hass) : null;
+    return s ? String(this._i?.version_stale || '').replace('{running}', s.running).replace('{installed}', s.installed) : '';
+  }
+
+  _showStale() {
+    const el = this._ownedRoot?.querySelector('#version-hint');
+    if (!el) return;
+    const text = this._staleText();
+    if (el.textContent !== text) el.textContent = text;
+    el.hidden = !text;
   }
 
   // Only this container belongs to the card. card-mod and other integrations may add styles beside it in the shadow root;
@@ -7610,6 +7662,7 @@ class HeatpumpFlowCard extends HTMLElement {
         </div>
         ${this._needsBuild && this._preset ? `<div class="hint">${this._esc(i.not_found)}</div>` : ''}
         ${energyHint ? `<div class="hint">${this._esc(energyHint)}</div>` : ''}
+        <div class="hint" id="version-hint"${this._staleText() ? '' : ' hidden'}>${this._esc(this._staleText())}</div>
         <div class="body">
         <div class="stage">
         <svg viewBox="0 0 1000 ${H}" id="svg" role="group" tabindex="-1" aria-label="${T}">
@@ -12862,7 +12915,17 @@ HeatpumpFlowCard.styles = `
 // Card editor: the same form as getConfigForm, but entity pickers show what the preset found,
 // only the configured number of circuits is offered, and the preset field reports the detection.
 class HeatpumpFlowCardEditor extends HTMLElement {
-  setConfig(config) { this._config = hfcFlatConfig(config); this._resolved = null; this._loadEnergyInfo(); this._loadRegistry(); this._render(); }
+  setConfig(config) {
+    // The blocks this card already writes as blocks stay blocks; every other option stays flat (#682). Home Assistant passes the
+    // editor's own output back here, so the set only grows while the editor is open.
+    this._blockForms = [...new Set([...(this._blockForms || []), ...hfcBlockForms(config)])];
+    this._config = hfcFlatConfig(config); this._resolved = null; this._loadEnergyInfo(); this._loadRegistry(); this._render();
+  }
+
+  // Every change leaves the editor here, in the form the configuration already uses.
+  _emit(config) {
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: hfcGroupConfig(config, this._blockForms || []) }, bubbles: true, composed: true }));
+  }
 
   _loadRegistry() { HeatpumpFlowCard._loadPresetRegistry(this, () => this._render()); this._loadDisabled(); }
 
@@ -12976,7 +13039,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       const count = choice === 'yes' ? q.count : this._layoutCount.hc_count;
       if (count === undefined || count === 1) delete config.hc_count; else config.hc_count = count;
       this._config = config;
-      this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+      this._emit(config);
       this._render();
       return;
     }
@@ -12988,7 +13051,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // The pump question only applies without a buffer: a buffer after all takes back its answer from this session.
     if (q.key === 'buffer' && config.buffer !== false && this._layoutShown?.has('primary_pump')) { delete config.primary_pump; this._layoutShown.delete('primary_pump'); }
     this._config = config;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+    this._emit(config);
     this._render();
   }
 
@@ -12997,7 +13060,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     proposals.forEach(({ key, id }) => { if (key && id) entities[key] = id; });
     const config = { ...this._config, entities };
     this._config = config;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+    this._emit(config);
     this._render();
   }
 
@@ -13104,7 +13167,10 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     const list = (items) => `<ul style="margin:0;padding-left:18px">${items.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
     // A valve that does not fit at all needs no hint about its value map.
     const info = checks.some((f) => f.key === 'valve') ? warn.filter((w) => w !== L.warn_valve) : warn;
-    const html = (checks.length ? `<ha-alert alert-type="warning" title="${esc(L.checks_title)}">${list(checks.map((f) => HeatpumpFlowCard._checkText(f, L, fieldName)))}</ha-alert>` : '')
+    // An old script in this browser after an update (#699), above everything else: every other hint may be out of date.
+    const stale = hfcStaleVersion(this._hass);
+    const html = (stale ? `<ha-alert alert-type="warning" id="version-stale">${esc(HeatpumpFlowCard._texts(this._config, this._hass).version_stale.replace('{running}', stale.running).replace('{installed}', stale.installed))}</ha-alert>` : '')
+      + (checks.length ? `<ha-alert alert-type="warning" title="${esc(L.checks_title)}">${list(checks.map((f) => HeatpumpFlowCard._checkText(f, L, fieldName)))}</ha-alert>` : '')
       + (info.length ? `<ha-alert alert-type="info" title="${esc(L.warn_title)}">${list(info)}</ha-alert>` : '');
     if (this._warn._html !== html) { this._warn.innerHTML = html; this._warn._html = html; this._warn.style.marginBottom = html ? '12px' : '0'; }
     const proposals = assistant ? HeatpumpFlowCard._assistantProposals(this._hass, this._assistantDevice, this._config) : [];
@@ -13340,8 +13406,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._config = config;
     this._loadEnergyInfo();
     this._loadRegistry();
-    // The editor writes the grouped form (#682); it reads both.
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: hfcGroupConfig(config) }, bubbles: true, composed: true }));
+    // The editor reads both forms and writes the one the configuration uses (#682).
+    this._emit(config);
     this._render();
   }
 }
@@ -13351,6 +13417,8 @@ HeatpumpFlowCard.hfcOwner = 'sturmi77';
 HeatpumpFlowCardEditor.hfcOwner = 'sturmi77';
 // The version marker tells this script whether another copy of the card took the element names first (#171).
 HeatpumpFlowCard.hfcVersion = HFC_VERSION;
+// The address of this script, for the version check (#699); the self-test sets another one.
+HeatpumpFlowCard.hfcScriptUrl = HFC_SCRIPT_URL;
 HeatpumpFlowCardEditor.hfcVersion = HFC_VERSION;
 class HeatpumpHydraulicCard extends HeatpumpFlowCard {
   static getConfigElement() { return document.createElement('heatpump-hydraulic-card-editor'); }

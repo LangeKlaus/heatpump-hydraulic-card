@@ -11303,6 +11303,120 @@
     });
   }
 
+  // 68. #682 / #693, PR 3: the blocks boiler, pressure and pumps, the run options in timeline, and circuits as a list. Each reads as
+  // the flat keys of before (same card from both forms); `pumps.hide` stands for the entities of a pump set to null; an entry of
+  // `circuits` carries name, type, pump name and its entities. The editor writes the form the card uses.
+  {
+    // Key order does not matter: compare with sorted keys.
+    const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
+    const same = (a, b) => canon(hfcFlatConfig(a)) === canon(b);
+    const pairs = [
+      [{ boiler: { parallel: true, bivalence_heating: -5, alternative_point: 'number.ap' } }, { boiler_parallel: true, bivalence_heating: -5, alternative_point: 'number.ap' }],
+      [{ pressure: { brine: { min: 0.8, max: 2.5 }, heating: { crit: 0.6 } } }, { brine_pressure_min: 0.8, brine_pressure_max: 2.5, hc_pressure_crit: 0.6 }],
+      [{ pumps: { primary: true, dhw: true, names: { primary: 'Para', hc2: 'UP2', circulation: 'Z' } } }, { primary_pump: true, dhw_pump: true, primary_pump_name: 'Para', hc2_pump_name: 'UP2', circulation_pump_name: 'Z' }],
+      [{ pumps: { hide: ['hc2', 'primary'] } }, { primary_pump: false, entities: { hc2_pump: null, primary_pump_state: null } }],
+      [{ timeline: { hours: 48, run_signal: 'fast', run_target_tank: 'dhw_middle' } }, { timeline: true, timeline_hours: 48, run_target_tank: 'dhw_middle', run_signal: 'fast' }],
+      [{ circuits: [{ name: 'EG', type: 'underfloor', pump_name: 'UP1' }, { name: 'OG', type: 'radiator', entities: { flow: 'sensor.f2', room: 'sensor.r2' } }] },
+        { hc_name: 'EG', hc_type: 'underfloor', hc_pump_name: 'UP1', hc2_name: 'OG', hc2_type: 'radiator', entities: { hc2_flow: 'sensor.f2', hc2_room: 'sensor.r2' }, hc_count: 2 }],
+      [{ circuits: [{ entities: { flow: 'sensor.f', room: 'sensor.r', heating_limit: 'number.hl' } }] }, { entities: { hc_flow: 'sensor.f', room: 'sensor.r', heating_limit: 'number.hl' }, hc_count: 1 }],
+      [{ circuits: [{ number: 3, name: 'Bad' }] }, { hc3_name: 'Bad', hc_count: 3 }],
+    ];
+    const wrong = pairs.filter(([n, o]) => !same(n, o)).map(([n]) => `${JSON.stringify(n)} > ${JSON.stringify(hfcFlatConfig(n))}`);
+    check(!wrong.length, `#682: every block reads as the flat keys of before (${wrong.join(' | ')})`);
+    // The same drawing from both forms on demos with two circuits, pumps and a boiler.
+    const flatOf = (s) => { const c = { ...s.config }; return c; };
+    const blockOf = (c) => hfcGroupConfig(c, ['circuits', 'circuit_entities', 'pumps', 'boiler', 'pressure', 'timeline', 'building']);
+    const diff = [];
+    // Every demo, as it is and with pump, boiler and pressure options added.
+    const extra = { primary_pump: true, primary_pump_name: 'P', dhw_pump: true, hc_pump_name: 'UP1', boiler_parallel: true, bivalence_heating: -5, brine_pressure_min: 1, hc_pressure_max: 2.5 };
+    let compared = 0;
+    for (const s of setups) {
+      const h = hassOf(toStates(s.states('heat')));
+      for (const add of [{}, extra]) {
+        const a = mount({ ...flatOf(s), ...add }, h); await wait(2); const sa = a._layoutSignature(); a.remove();
+        const b = mount(blockOf({ ...flatOf(s), ...add }), h); await wait(2); const sb = b._layoutSignature(); b.remove();
+        compared++;
+        if (sa !== sb) diff.push(`${s.name || s.config.preset}${add.boiler_parallel ? ' +options' : ''}`);
+      }
+    }
+    check(compared > 20 && !diff.length, `#682: both forms draw the same installation (${compared} compared; ${diff.join(', ')})`);
+    // Round trip: each form comes back as it was.
+    const trip = (c) => canon(hfcGroupConfig(hfcFlatConfig(c), hfcBlockForms(c)));
+    const forms = [
+      { circuits: [{ name: 'EG', type: 'underfloor', pump_name: 'UP1' }, { name: 'OG' }], pumps: { primary: true, names: { primary: 'Para' }, hide: ['circulation'] }, boiler: { parallel: true } },
+      { circuits: [{ entities: { flow: 'sensor.f' } }, { name: 'OG', entities: { room: 'sensor.r2', pump: null } }] },
+      { pressure: { heating: { min: 1.2, crit: 0.8, max: 2.5 } }, timeline: { hours: 48, run_signal: 'fast' } },
+      { hc_count: 2, hc2_name: 'OG', hc2_pump_name: 'UP2', primary_pump: false, entities: { primary_pump_state: null } },
+    ];
+    const broken = forms.filter((c) => trip(c) !== canon(c)).map((c) => `${JSON.stringify(c)} > ${trip(c)}`);
+    check(!broken.length, `#682: each form comes back as it was (${broken.join(' | ')})`);
+    // pumps.hide takes the pump out of the drawing.
+    const st = toStates({ 'sensor.f': ['36', '°C'], 'sensor.r': ['31', '°C'], 'sensor.c': ['40', 'Hz'], 'binary_sensor.p': 'on', 'sensor.hf': ['33', '°C'] });
+    const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', hc_pump: 'binary_sensor.p', hc_flow: 'sensor.hf' };
+    let card = mount({ entities: ents }, hassOf(st)); await wait(20); const pumped = !!card._parts.hcPump; card.remove();
+    card = mount({ entities: ents, pumps: { hide: ['hc'] } }, hassOf(st)); await wait(20);
+    check(pumped && !card._parts.hcPump, '#693: pumps.hide takes a circuit pump out of the drawing');
+    card.remove();
+    // Errors name what is allowed.
+    const err = (c) => { try { document.createElement('heatpump-flow-card').setConfig(c); return ''; } catch (e) { return e.message; } };
+    check(/pumps\.hide must be a list of: primary, hc, hc2/.test(err({ pumps: { hide: ['boiler'] } })) && /pressure\.brine must be a block/.test(err({ pressure: { brine: 1 } }))
+      && /pressure\.heating: unknown option low/.test(err({ pressure: { heating: { low: 1 } } })) && /circuits: number must be 1 to 6, each once/.test(err({ circuits: [{}, { number: 1 }] }))
+      && /circuits: unknown entity outdoor in circuit 2/.test(err({ circuits: [{}, { entities: { outdoor: 'sensor.o' } }] })) && /at most 6/.test(err({ circuits: [] })),
+      `#682: wrong blocks are refused with what is allowed (${err({ circuits: [{}, { entities: { outdoor: 'sensor.o' } }] })})`);
+    // Given twice: the block wins and the conflict is named.
+    const conflicts = hfcAliasConflicts({ circuits: [{ name: 'EG' }], hc_name: 'Haus', hc_count: 2, pumps: { hide: ['hc'] }, entities: { hc_pump: 'binary_sensor.p' } });
+    check(same({ circuits: [{ name: 'EG' }], hc_name: 'Haus', hc_count: 2 }, { hc_name: 'EG', hc_count: 1 })
+      && JSON.stringify(conflicts) === JSON.stringify([{ key: 'pumps', old: ['entities.hc_pump'] }, { key: 'circuits', old: ['hc_name', 'hc_count'] }]),
+      `#682: given twice, the block wins and the conflict is named (${JSON.stringify(conflicts)})`);
+    // Editor: a card with circuits stays a list; a flat card stays flat.
+    const h = hassOf(st);
+    const ed = document.createElement('heatpump-flow-card-editor'); let out;
+    ed.addEventListener('config-changed', (ev) => { out = ev.detail.config; });
+    ed.setConfig({ entities: ents, circuits: [{ name: 'EG', type: 'underfloor' }], pumps: { names: { primary: 'Para' } } }); ed.hass = h; await wait(10);
+    ed._changed({ ...ed._form.data, hc_count: 2, hc2_name: 'OG' });
+    check(JSON.stringify(out.circuits) === JSON.stringify([{ name: 'EG', type: 'underfloor' }, { name: 'OG' }]) && out.pumps?.names?.primary === 'Para' && !('hc_count' in out) && !('hc2_name' in out),
+      `#682: the editor writes the circuits as a list where the card has one (${JSON.stringify(out)})`);
+    ed.remove();
+    // A new editor: the forms of a card only grow while one editor is open (Home Assistant passes its output back).
+    const ed2 = document.createElement('heatpump-flow-card-editor');
+    ed2.addEventListener('config-changed', (ev) => { out = ev.detail.config; });
+    ed2.setConfig({ entities: ents, hc_count: 2, hc2_name: 'OG', primary_pump_name: 'Para' }); ed2.hass = h; await wait(10);
+    ed2._changed({ ...ed2._form.data, title: 'x' });
+    check(out.hc_count === 2 && out.hc2_name === 'OG' && out.primary_pump_name === 'Para' && !('circuits' in out) && !('pumps' in out), `#682: a flat card stays flat (${JSON.stringify(out)})`);
+    ed2.remove();
+  }
+
+  // 69. #682: "Use the new keys". A card in the flat form gets the switch in Expert settings; it writes the same card in the grouped
+  // form from then on. A card the card picker has just made (only what getStubConfig sets) gets the grouped form at once.
+  {
+    const st = toStates({ 'sensor.f': ['36', '°C'], 'sensor.r': ['31', '°C'], 'sensor.c': ['40', 'Hz'] });
+    const h = hassOf(st); const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c' };
+    const editor = (config) => { const ed = document.createElement('heatpump-flow-card-editor'); const got = {}; ed.addEventListener('config-changed', (ev) => { got.config = ev.detail.config; }); ed.setConfig(config); ed.hass = h; return [ed, got]; };
+    const fields = (ed) => ed._form.schema.flatMap(function all(n) { return n.schema ? n.schema.flatMap(all) : [n]; }).map((f) => f.name);
+    let [ed, got] = editor({ entities: ents, hc_count: 2, hc2_name: 'OG', series_buffer: true, timeline: true, timeline_hours: 48, primary_pump_name: 'Para' }); await wait(10);
+    check(fields(ed).includes('new_keys') && !ed._form.data.new_keys, '#682: a card in the flat form is offered the new keys (Expert view)');
+    ed._changed({ ...ed._form.data, new_keys: true });
+    const want = { entities: ents, storage: 'series_buffer', timeline: { hours: 48 }, pumps: { names: { primary: 'Para' } }, circuits: [{}, { name: 'OG' }] };
+    const sorted = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
+    check(sorted(got.config) === sorted(want) && !('new_keys' in got.config), `#682: the switch writes the same card with the grouped keys (${JSON.stringify(got.config)})`);
+    ed.setConfig(got.config); await wait(10);
+    check(!fields(ed).includes('new_keys'), '#682: the offer goes once the card uses the new keys');
+    ed._changed({ ...ed._form.data, hc_count: 3 });
+    check(JSON.stringify(got.config.circuits) === JSON.stringify([{}, { name: 'OG' }, {}]) && !('hc_count' in got.config), `#682: then further changes stay in the grouped form (${JSON.stringify(got.config.circuits)})`);
+    ed.remove();
+    // A card with nothing to group is not offered the switch.
+    [ed, got] = editor({ entities: ents, title: 'WP' }); await wait(10);
+    check(!fields(ed).includes('new_keys'), '#682: nothing to group, no offer');
+    ed.remove();
+    // A new card from the card picker writes the grouped form from the start.
+    [ed, got] = editor({ type: 'custom:heatpump-hydraulic-card', preset: 'lambda', hc_count: 2 }); await wait(10);
+    ed._changed({ ...ed._form.data, storage: 'buffer', hc2_name: 'OG' });
+    check(got.config.storage === 'buffer' && JSON.stringify(got.config.circuits) === JSON.stringify([{}, { name: 'OG' }]) && !('buffer' in got.config) && !('hc_count' in got.config),
+      `#682: a new card gets the new keys (${JSON.stringify(got.config)})`);
+    ed.remove();
+    check(hfcNewCard({ type: 'x', preset: 'lambda', hc_count: 2, source_type: 'brine' }) && !hfcNewCard({ preset: 'lambda', title: 'WP' }), '#682: a new card is one with only what the card picker sets');
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

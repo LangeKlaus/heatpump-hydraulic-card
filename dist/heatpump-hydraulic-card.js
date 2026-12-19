@@ -3149,6 +3149,9 @@ const HFC_EDITOR = {
     kind_counter: 'a count without unit', kind_ratio: 'a number without unit', kind_speed: 'on/off, or a frequency or speed',
     kind_onoff: 'on/off', kind_onoff_power: 'on/off, a stage or a power (W)', kind_valve: 'on/off, or a state like Tank/Room', kind_text: 'a state text',
     all_entities: 'Show all entities in the pickers',
+    sec_maps: 'State maps', smap_mode_map: 'Operating mode', smap_dhw_mode_map: 'Hot-water mode', smap_buffer_mode_map: 'Buffer mode', smap_hc_mode_map: 'Circuit mode',
+    smap_raw: 'As reported', smap_now: 'The entity reports this state now.',
+    warn_map_reversed: '{map} looks the wrong way round: on the left the states the entity reports, on the right what the card shows (heating, dhw, idle …). The editor offers one choice per state under Expert settings.',
     new_keys: 'Use the new keys', new_keys_help: 'Writes this card with the grouped keys (circuits, pumps, storage, timeline …). The card stays the same. Version 0.23 and older cannot read them.',
     all_entities_help: 'Off: measurement fields offer entities whose unit or device class fits (°C, W, kWh, bar, l/h). On: every entity, for sensors without a unit.',
     assistant_device: 'Find entities on this heat pump device',
@@ -3304,6 +3307,9 @@ const HFC_EDITOR = {
     kind_counter: 'eine Anzahl ohne Einheit', kind_ratio: 'eine Zahl ohne Einheit', kind_speed: 'ein/aus, oder eine Frequenz oder Drehzahl',
     kind_onoff: 'ein/aus', kind_onoff_power: 'ein/aus, eine Stufe oder eine Leistung (W)', kind_valve: 'ein/aus, oder ein Zustand wie Speicher/Raum', kind_text: 'ein Zustandstext',
     all_entities: 'Alle Entitäten in der Auswahl zeigen',
+    sec_maps: 'Zustandsabbildungen', smap_mode_map: 'Betriebsart', smap_dhw_mode_map: 'Warmwasser-Modus', smap_buffer_mode_map: 'Puffer-Modus', smap_hc_mode_map: 'Heizkreis-Modus',
+    smap_raw: 'Wie gemeldet', smap_now: 'Diesen Zustand meldet die Entität gerade.',
+    warn_map_reversed: '{map} scheint vertauscht: links die Zustände, die die Entität meldet, rechts was die Karte zeigt (heating, dhw, idle …). Der Editor bietet unter Experteneinstellungen je Zustand eine Auswahl.',
     new_keys: 'Auf neue Schlüssel umstellen', new_keys_help: 'Schreibt diese Karte mit den gruppierten Schlüsseln (circuits, pumps, storage, timeline …). Die Karte bleibt gleich. Version 0.23 und älter kann sie nicht lesen.',
     all_entities_help: 'Aus: Messfelder bieten Entitäten an, deren Einheit oder Geräteklasse passt (°C, W, kWh, bar, l/h). Ein: alle Entitäten, für Sensoren ohne Einheit.',
     assistant_device: 'Entitäten auf diesem Wärmepumpen-Gerät finden',
@@ -5083,6 +5089,9 @@ const HFC_DRAWING_KEYS = ['title', 'hc_type', 'hc2_type', 'hc3_type', 'hc4_type'
   'hydraulic_separator', 'boiler_parallel', ...HFC_SWITCH_POINTS];
 // Value maps of a preset or the configuration, listed in the diagnostic report.
 const HFC_MAP_KEYS = ['valve_map', 'mode_map', 'dhw_mode_map', 'buffer_mode_map', 'hc_mode_map', 'program_map', 'sg_ready_map', 'heater_map'];
+// State maps the editor offers (#693): the map, the entities whose states it translates, and the names of the card it maps to.
+const HFC_STATE_MAPS = { mode_map: ['mode'], dhw_mode_map: ['dhw_mode'], buffer_mode_map: ['buffer_mode'], hc_mode_map: ['hc_mode', 'hc2_mode', 'hc3_mode', 'hc4_mode', 'hc5_mode', 'hc6_mode'] };
+const HFC_MODE_NAMES = ['heating', 'dhw', 'cooling', 'defrost', 'idle', 'off', 'blocked', 'frost', 'circulate', 'legionella', 'trailing'];
 // How the tap water is heated: a coil in the tank, a fresh-water station on the storage, or a tank in the combined storage.
 const HFC_DHW_TYPES = ['coil', 'fresh_water', 'tank_in_tank'];
 // Tank sensors of the hot-water tank from top to bottom; run_target_tank names one of them (#565).
@@ -5708,6 +5717,14 @@ class HeatpumpFlowCard extends HTMLElement {
           { name: 'errors', selector: { entity: { multiple: true } } },
           { name: 'error_ok_text', selector: { text: {} } },
           ...(opts.valve ? [{ name: 'valve_dhw_text', selector: { text: {} } }, { name: 'valve_heating_text', selector: { text: {} } }] : []),
+          // State maps (#693): one choice per state the entity reports; the title says what the entity reports now.
+          ...(opts.stateMaps || []).map((m) => {
+            const nowRow = m.rows.find((row) => row.now);
+            const shown = (v) => (v === '-' ? L.smap_raw : opts.modeNames?.[v] || v);
+            return { type: 'expandable', name: `smap_${m.map}`, flatten: true, title: `${L[`smap_${m.map}`]}${nowRow ? ` · ${nowRow.raw} → ${shown(nowRow.value)}` : ''}`,
+              schema: m.rows.map((row) => ({ name: row.field, selector: { select: { mode: 'dropdown',
+                options: [{ value: '-', label: L.smap_raw }, ...HFC_MODE_NAMES.map((v) => ({ value: v, label: shown(v) }))] } } })) };
+          }),
           ...['brine_pressure_min', 'brine_pressure_crit', 'brine_pressure_max', 'hc_pressure_min', 'hc_pressure_crit', 'hc_pressure_max']
             .map((name) => ({ name, selector: { number: { min: 0, max: 20, step: 0.1, mode: 'box', unit_of_measurement: 'bar' } } })),
           { name: 'diagnostic', selector: { boolean: {} } },
@@ -5741,6 +5758,32 @@ class HeatpumpFlowCard extends HTMLElement {
     return out;
   }
 
+  // The state maps of the editor (#693): for each map whose entity is mapped, the states it can report (the options of an enum or
+  // select, the state now, and the states the preset and the configuration map), each with the name of the card it shows as. A map
+  // written the wrong way round (#295, discussion #528) is the common mistake: the editor offers one choice per reported state.
+  static _stateMaps(config, hass, r) {
+    const norm = (map, raw) => map[raw] ?? map[String(raw).toUpperCase()] ?? map[String(raw).toLowerCase()];
+    const named = (v) => (HFC_MODE_NAMES.includes(String(v ?? '').toLowerCase()) ? String(v).toLowerCase() : '-');
+    let field = 0;
+    return Object.entries(HFC_STATE_MAPS).flatMap(([map, keys]) => {
+      const states = keys.map((k) => r.entities[k] && hass?.states?.[r.entities[k]]).filter(Boolean);
+      if (!states.length) return [];
+      const preset = r.preset?.[map] || {}; const own = config[map] && typeof config[map] === 'object' ? config[map] : {};
+      const raws = [];
+      const add = (v) => { const t = String(v ?? '').trim(); if (t && !['unknown', 'unavailable'].includes(t.toLowerCase()) && !raws.some((x) => x.toLowerCase() === t.toLowerCase())) raws.push(t); };
+      states.forEach((st) => { add(st.state); (Array.isArray(st.attributes?.options) ? st.attributes.options : []).forEach(add); });
+      Object.keys(preset).forEach(add); Object.keys(own).forEach(add);
+      const now = String(states[0].state ?? '').trim();
+      return [{ map, now, rows: raws.slice(0, 30).map((raw) => ({ field: `smap_${map}_${field++}`, raw, now: raw.toLowerCase() === now.toLowerCase(),
+        value: named(norm({ ...preset, ...own }, raw)), preset: named(norm(preset, raw)), own: norm(own, raw) !== undefined })) }];
+    });
+  }
+  // Keys and values of a map swapped (#295): every key is a name of the card and some value is not.
+  static _mapReversed(map) {
+    const keys = map && typeof map === 'object' ? Object.keys(map) : [];
+    return keys.length > 0 && keys.every((k) => HFC_MODE_NAMES.includes(k.toLowerCase())) && Object.values(map).some((v) => !HFC_MODE_NAMES.includes(String(v).toLowerCase()));
+  }
+
   // The Simple view of the editor (#693): the fields most cards need, every option this card already sets, and the sensors as one
   // group that lists the mapped areas, with a field to add a sensor. The Expert view is the full schema. Values that are not shown
   // stay as they are: the form passes all its data back, not only the fields it shows.
@@ -5756,7 +5799,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const mapped = (k) => ownSet(k) || set(opts.shown?.[k]) || (opts.sensorAdds || []).includes(k) || (k === 'rooms' && set(config?.rooms));
     // Options: in the Simple list or set in the configuration. An entity grid (the heating limit set in the controller) only when the
     // configuration maps it itself; the preset fills it usually.
-    const keep = (n, inEntities) => (inEntities ? ownSet(n.name) : simple.has(n.name) || /^control_name_\d+$/.test(n.name) || /^bc_/.test(n.name) || optionSet(n.name));
+    const keep = (n, inEntities) => (inEntities ? ownSet(n.name) : /^smap_/.test(n.name) ? optionSet(n.name.replace(/^smap_/, '').replace(/_\d+$/, '')) : simple.has(n.name) || /^control_name_\d+$/.test(n.name) || /^bc_/.test(n.name) || optionSet(n.name));
     const filter = (nodes, inEntities = false) => nodes.flatMap((n) => {
       if (!n.schema) return keep(n, inEntities) ? [n] : [];
       const kids = filter(n.schema, inEntities || n.name === 'entities');
@@ -13443,10 +13486,13 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     const ctlChoices = HeatpumpFlowCard._controlChoices(this._config, this._hass, this._config.controls ?? this._presetControls);
     this._ctlChoices = ctlChoices;
     const derived = HeatpumpFlowCard._derivedValues(r, this._hass);
+    const stateMaps = HeatpumpFlowCard._stateMaps(this._config, this._hass, r);
+    this._stateMapRows = stateMaps.flatMap((m) => m.rows.map((row) => ({ ...row, map: m.map })));
     const newKeys = JSON.stringify(hfcGroupConfig(this._config, HFC_FORMS())) !== JSON.stringify(hfcGroupConfig(this._config, this._blockForms || []));
     const { schema, computeLabel, L } = HeatpumpFlowCard._formSchema(this._config, tiles,
       { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant, controls: ctlChoices,
         view: this._viewMode(), sensorAdds: [...(this._sensorAdds || []), ...Object.keys(derived)], newKeys,
+        stateMaps, modeNames: HeatpumpFlowCard._texts(this._config, this._hass).modes,
         buildingCheck: this._buildingReadiness(r),
         storage: stored, sourceType: HeatpumpFlowCard._sourceTypeOf(this._config, this._hass, r.entities),
         fahrenheit: hfcTempUnit(this._hass?.config?.unit_system?.temperature) === '°f' });
@@ -13466,6 +13512,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // A value map under `entities` (the mistake in #109) is ignored by the card; say so, the editor cannot show or move it.
     const misplacedMaps = HFC_MAP_KEYS.filter((name) => own && typeof own === 'object' && name in own);
     if (misplacedMaps.length) warn.push(L.warn_map_entities.replace('{maps}', misplacedMaps.join(', ')));
+    Object.keys(HFC_STATE_MAPS).filter((m) => HeatpumpFlowCard._mapReversed(this._config[m])).forEach((m) => warn.push(L.warn_map_reversed.replace('{map}', m)));
     (this._aliasConflicts || []).forEach((a) => warn.push(L.warn_alias.replace('{new}', a.key).replace('{old}', a.old.join(', '))));
     // Entities of the preset that exist but are disabled (#146), with the field they would fill.
     const disabled = HeatpumpFlowCard._disabledMappings(this._config, this._hass, this._disabled);
@@ -13501,6 +13548,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._form.computeLabel = (s) => {
       const named = tiles.names.find((t) => t.field === s.name);
       const ctl = ctlChoices.find((c) => c.field === s.name);
+      const smap = this._stateMapRows.find((row) => row.field === s.name);
+      if (smap) return `“${smap.raw}”`;
       return named ? L.tile_name.replace('{tile}', named.base) : ctl ? L.control_name.replace('{control}', ctl.base) : computeLabel(s);
     };
     this._form.computeHelper = (s) => {
@@ -13534,6 +13583,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       if (s.name === 'expert_view') return L.expert_view_help;
       if (s.name === 'sensor_add') return L.sensor_add_help;
       if (s.name === 'new_keys') return L.new_keys_help;
+      const smapRow = this._stateMapRows.find((row) => row.field === s.name);
+      if (smapRow) return smapRow.now ? L.smap_now : !smapRow.own && smapRow.preset !== '-' ? L.from_preset : '';
       if (s.name === 'storage' && this._storageShown === 'auto') return L.storage_found.replace('{found}', L[`storage_${this._storageFound}`]);
       if (s.name === 'storage' && this._storageShown === 'direct') return L.storage_direct_help;
       // A value the card works out itself (#693): the empty field says so instead of looking like a gap.
@@ -13558,6 +13609,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       theme: this._config.theme || 'auto', fullscreen: this._config.fullscreen !== false, diagnostic: this._config.diagnostic !== false, series_bypass: this._config.series_bypass !== false,
       storage: this._storageShown, narrow: this._narrowShown, dhw_type: stored.dhw, condenser: stored.condenser,
       valve_dhw_text: this._valveText.dhw, valve_heating_text: this._valveText.heating, all_entities: !!this._allEntities, new_keys: false,
+      ...Object.fromEntries(this._stateMapRows.map((row) => [row.field, row.value])),
       ...(assistant ? { assistant_device: this._assistantDevice || '' } : {}),
       expert_view: this._viewMode() === 'expert', sensor_add: '' };
     if (this._config.controls === undefined && !r.presetControls.length) delete data.controls;
@@ -13666,6 +13718,18 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     delete config.error_ok_text; delete config.all_entities; delete config.assistant_device; delete config.expert_view; delete config.sensor_add; delete config.new_keys;
     // Valve states (#126): untouched fields keep the YAML map as it is; edited ones write back only what differs from the preset.
     delete config.valve_dhw_text; delete config.valve_heating_text;
+    // State maps (#693): a choice that differs from the preset is written for that state, one equal to it is taken back.
+    const rows = this._stateMapRows || [];
+    const touched = new Set();
+    rows.forEach((row) => {
+      const v = value[row.field]; delete config[row.field];
+      if (v === undefined || v === row.value) return;
+      const map = { ...(touched.has(row.map) ? config[row.map] : this._config[row.map]) || {} };
+      Object.keys(map).filter((k) => k.toLowerCase() === row.raw.toLowerCase()).forEach((k) => { delete map[k]; });
+      if (v !== row.preset) map[row.raw] = v === '-' ? row.raw.toLowerCase() : v;
+      touched.add(row.map);
+      if (Object.keys(map).length) config[row.map] = map; else delete config[row.map];
+    });
     // ha-form may drop a text field that was cleared, so a missing value counts as empty while the fields are shown.
     const shown = this._valveShown;
     const dhwText = shown ? value.valve_dhw_text ?? '' : this._valveText?.dhw ?? ''; const heatText = shown ? value.valve_heating_text ?? '' : this._valveText?.heating ?? '';

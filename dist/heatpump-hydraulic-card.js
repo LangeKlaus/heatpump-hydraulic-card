@@ -9310,7 +9310,9 @@ class HeatpumpFlowCard extends HTMLElement {
 
   // Fresh-water station (dhw_type: fresh_water): a plate heat exchanger that heats the tap water from the storage; the tap side is not drawn.
   _stationArt(x, y, w, h) {
-    const plates = Array.from({ length: Math.floor((w - 12) / 10) + 1 }, (_, n) => `M${x + 6 + n * 10} ${y + 8} V${y + h - 8}`).join(' ');
+    // One plate every 10 units, at least 6 from each side, the set centred in the box.
+    const count = Math.floor((w - 12) / 10) + 1; const left = x + (w - (count - 1) * 10) / 2;
+    const plates = Array.from({ length: count }, (_, n) => `M${left + n * 10} ${y + 8} V${y + h - 8}`).join(' ');
     return `<rect class="fws" id="fws" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><path class="fws-plates" d="${plates}"/>`;
   }
 

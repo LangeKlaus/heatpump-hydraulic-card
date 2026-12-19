@@ -3035,7 +3035,13 @@ const HFC_EDITOR = {
     flow_speed: 'Animation speed', source_spread: 'Show source spread',
     theme: 'Card theme', theme_auto: 'Automatic (follows the dashboard)', theme_night: 'Night (own dark blue)', theme_contrast: 'High contrast', fullscreen: 'Full-screen button', diagnostic: 'Diagnostic report button',
     wall_timeout: 'Hide controls after (seconds, 0 = never)',
-    hc_flow_label: 'Show circuit flow temperature', hc_return_label: 'Show circuit return temperature', dew_point_margin: 'Minimum dew-point margin (K)', narrow_values: 'Keep tank sub-values, hot-water target, circuit return and flow rates on narrow cards', narrow_focus: 'Phone focus: larger key values on narrow cards, secondary values in one line below', flow_rate_unit: 'Unit for flow rates', spread_unit: 'Unit for spreads (temperature differences)', buffer_values: 'Buffer temperature emphasis', buffer_values_default: 'Top value prominent (default)', buffer_values_equal: 'All configured values equal', storage: 'Storage', storage_separate: 'Separate hot-water tank and buffer', storage_dhw_share: 'Hot-water share of the combined storage (%)', storage_combined: 'Combined storage (one tank, hot-water zone on top)', buffer: 'Parallel buffer (also without sensors)', dhw_type: 'Hot-water preparation', dhw_type_coil: 'Tank with heat-exchanger coil', dhw_type_fresh_water: 'Fresh-water station (on the buffer or the combined storage)', dhw_type_tank_in_tank: 'Tank in tank (combined storage)', series_buffer: 'Series buffer in the return', series_bypass: 'Series buffer with bypass valve (off: the circuits run in defrost)', primary_pump: 'Primary pump', primary_pump_name: 'Name of the primary pump', hc_pump_name: 'Name of the circuit pump', hc2_pump_name: 'Name of the circuit 2 pump', hc3_pump_name: 'Name of the circuit 3 pump', hc4_pump_name: 'Name of the circuit 4 pump', hc5_pump_name: 'Name of the circuit 5 pump', hc6_pump_name: 'Name of the circuit 6 pump', dhw_pump: 'Charging pump on the hot-water flow', hydraulic_separator: 'Hydraulic separator between the heat generators and the consumers', boiler_parallel: 'Boiler beside the heat pump with its own flow and return (parallel)', bivalence_heating: 'Boiler helps with heating below (outdoor °C)', bivalence_dhw: 'Boiler helps with hot water below (outdoor °C)', alternative_point: 'Heat pump off below (outdoor °C)', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
+    hc_flow_label: 'Show circuit flow temperature', hc_return_label: 'Show circuit return temperature', dew_point_margin: 'Minimum dew-point margin (K)', narrow_values: 'Keep tank sub-values, hot-water target, circuit return and flow rates on narrow cards', narrow_focus: 'Phone focus: larger key values on narrow cards, secondary values in one line below', flow_rate_unit: 'Unit for flow rates', spread_unit: 'Unit for spreads (temperature differences)', buffer_values: 'Buffer temperature emphasis', buffer_values_default: 'Top value prominent (default)', buffer_values_equal: 'All configured values equal', storage: 'Storage and hydraulic separation', storage_separate: 'Separate hot-water tank and buffer',
+    storage_auto: 'Automatic (from the sensors and the preset)', storage_direct: 'No buffer: the circuits hang on the heat pump', storage_buffer: 'Parallel buffer',
+    storage_series_buffer: 'Series buffer in the return, with bypass valve', storage_series_buffer_direct: 'Series buffer in the return, without bypass valve',
+    storage_separator: 'Hydraulic separator', storage_found: 'Found now: {found}.', storage_direct_help: 'Also hides a buffer whose sensors the preset maps.',
+    narrow: 'Narrow cards (below 500 px)', narrow_choice_auto: 'Automatic (as much as fits)', narrow_choice_all: 'All values',
+    narrow_choice_minimal: 'Key values only', narrow_choice_focus: 'Phone focus: key values larger, secondary values in one line below',
+    warn_alias: '{new} applies; {old} is ignored. Saving in the editor leaves {old} out.', storage_dhw_share: 'Hot-water share of the combined storage (%)', storage_combined: 'Combined storage (one tank, hot-water zone on top)', buffer: 'Parallel buffer (also without sensors)', dhw_type: 'Hot-water preparation', dhw_type_coil: 'Tank with heat-exchanger coil', dhw_type_fresh_water: 'Fresh-water station (on the buffer or the combined storage)', dhw_type_tank_in_tank: 'Tank in tank (combined storage)', series_buffer: 'Series buffer in the return', series_bypass: 'Series buffer with bypass valve (off: the circuits run in defrost)', primary_pump: 'Primary pump', primary_pump_name: 'Name of the primary pump', hc_pump_name: 'Name of the circuit pump', hc2_pump_name: 'Name of the circuit 2 pump', hc3_pump_name: 'Name of the circuit 3 pump', hc4_pump_name: 'Name of the circuit 4 pump', hc5_pump_name: 'Name of the circuit 5 pump', hc6_pump_name: 'Name of the circuit 6 pump', dhw_pump: 'Charging pump on the hot-water flow', hydraulic_separator: 'Hydraulic separator between the heat generators and the consumers', boiler_parallel: 'Boiler beside the heat pump with its own flow and return (parallel)', bivalence_heating: 'Boiler helps with heating below (outdoor °C)', bivalence_dhw: 'Boiler helps with hot water below (outdoor °C)', alternative_point: 'Heat pump off below (outdoor °C)', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
     sec_hc2: 'Heating circuit 2', sec_hc3: 'Heating circuit 3', sec_hc4: 'Heating circuit 4', sec_hc5: 'Heating circuit 5', sec_hc6: 'Heating circuit 6', sec_details: 'Details: operation', sec_refrigerant: 'Details: refrigerant circuit', sec_cutouts: 'Details: cut-out counters',
     controls: 'Quick controls (switch, button, select, number …)', details_open: 'Details open by default',
     from_preset: 'Found by the preset', more_fields: 'More fields',
@@ -3180,7 +3186,13 @@ const HFC_EDITOR = {
     flow_speed: 'Animationsgeschwindigkeit', source_spread: 'Quellenspreizung anzeigen',
     theme: 'Kartendarstellung', theme_auto: 'Automatisch (folgt dem Dashboard)', theme_night: 'Nacht (eigenes Dunkelblau)', theme_contrast: 'Hoher Kontrast', fullscreen: 'Vollbild-Schaltfläche', diagnostic: 'Diagnosebericht-Schaltfläche',
     wall_timeout: 'Bedienelemente ausblenden nach (Sekunden, 0 = nie)',
-    hc_flow_label: 'Heizkreis-Vorlauf anzeigen', hc_return_label: 'Heizkreis-Rücklauf anzeigen', dew_point_margin: 'Mindestabstand zum Taupunkt (K)', narrow_values: 'Speicher-Unterwerte, WW-Soll, Heizkreis-Rücklauf und Volumenströme auf schmalen Karten zeigen', narrow_focus: 'Handy-Fokus: Kernwerte auf schmalen Karten größer, Nebenwerte in einer Zeile darunter', flow_rate_unit: 'Einheit für Volumenströme', spread_unit: 'Einheit für Spreizungen (Temperaturdifferenzen)', buffer_values: 'Gewichtung der Puffertemperaturen', buffer_values_default: 'Oberen Wert hervorheben (Standard)', buffer_values_equal: 'Alle vorhandenen Werte gleich', storage: 'Speicher', storage_separate: 'Getrennter Warmwasserspeicher und Puffer', storage_dhw_share: 'Warmwasser-Anteil des Kombispeichers (%)', storage_combined: 'Kombispeicher (ein Speicher, Warmwasserzone oben)', buffer: 'Parallelpuffer (auch ohne Sensoren)', dhw_type: 'Warmwasserbereitung', dhw_type_coil: 'Speicher mit Wärmetauscher-Wendel', dhw_type_fresh_water: 'Frischwasserstation (am Puffer oder Kombispeicher)', dhw_type_tank_in_tank: 'Tank im Tank (Kombispeicher)', series_buffer: 'Reihenpuffer im Rücklauf', series_bypass: 'Reihenpuffer mit Bypass-Ventil (aus: die Heizkreise laufen beim Abtauen)', primary_pump: 'Primärpumpe', primary_pump_name: 'Name der Primärpumpe', hc_pump_name: 'Name der Heizkreispumpe', hc2_pump_name: 'Name der Pumpe von Heizkreis 2', hc3_pump_name: 'Name der Pumpe von Heizkreis 3', hc4_pump_name: 'Name der Pumpe von Heizkreis 4', hc5_pump_name: 'Name der Pumpe von Heizkreis 5', hc6_pump_name: 'Name der Pumpe von Heizkreis 6', dhw_pump: 'Ladepumpe im Warmwasser-Vorlauf', hydraulic_separator: 'Hydraulische Weiche zwischen Wärmeerzeugern und Verbrauchern', boiler_parallel: 'Kessel neben der Wärmepumpe mit eigenem Vor- und Rücklauf (parallel)', bivalence_heating: 'Kessel hilft beim Heizen unter (außen °C)', bivalence_dhw: 'Kessel hilft beim Warmwasser unter (außen °C)', alternative_point: 'Wärmepumpe aus unter (außen °C)', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
+    hc_flow_label: 'Heizkreis-Vorlauf anzeigen', hc_return_label: 'Heizkreis-Rücklauf anzeigen', dew_point_margin: 'Mindestabstand zum Taupunkt (K)', narrow_values: 'Speicher-Unterwerte, WW-Soll, Heizkreis-Rücklauf und Volumenströme auf schmalen Karten zeigen', narrow_focus: 'Handy-Fokus: Kernwerte auf schmalen Karten größer, Nebenwerte in einer Zeile darunter', flow_rate_unit: 'Einheit für Volumenströme', spread_unit: 'Einheit für Spreizungen (Temperaturdifferenzen)', buffer_values: 'Gewichtung der Puffertemperaturen', buffer_values_default: 'Oberen Wert hervorheben (Standard)', buffer_values_equal: 'Alle vorhandenen Werte gleich', storage: 'Speicher und hydraulische Trennung', storage_separate: 'Getrennter Warmwasserspeicher und Puffer',
+    storage_auto: 'Automatisch (aus Sensoren und Voreinstellung)', storage_direct: 'Kein Puffer: die Heizkreise hängen an der Wärmepumpe', storage_buffer: 'Parallelpuffer',
+    storage_series_buffer: 'Reihenpuffer im Rücklauf, mit Bypass-Ventil', storage_series_buffer_direct: 'Reihenpuffer im Rücklauf, ohne Bypass-Ventil',
+    storage_separator: 'Hydraulische Weiche', storage_found: 'Jetzt erkannt: {found}.', storage_direct_help: 'Blendet auch einen Puffer aus, dessen Sensoren die Voreinstellung zuordnet.',
+    narrow: 'Schmale Karten (unter 500 px)', narrow_choice_auto: 'Automatisch (so viel wie passt)', narrow_choice_all: 'Alle Werte',
+    narrow_choice_minimal: 'Nur Kernwerte', narrow_choice_focus: 'Handy-Fokus: Kernwerte größer, Nebenwerte in einer Zeile darunter',
+    warn_alias: '{new} gilt; {old} wird ignoriert. Beim Speichern im Editor entfällt {old}.', storage_dhw_share: 'Warmwasser-Anteil des Kombispeichers (%)', storage_combined: 'Kombispeicher (ein Speicher, Warmwasserzone oben)', buffer: 'Parallelpuffer (auch ohne Sensoren)', dhw_type: 'Warmwasserbereitung', dhw_type_coil: 'Speicher mit Wärmetauscher-Wendel', dhw_type_fresh_water: 'Frischwasserstation (am Puffer oder Kombispeicher)', dhw_type_tank_in_tank: 'Tank im Tank (Kombispeicher)', series_buffer: 'Reihenpuffer im Rücklauf', series_bypass: 'Reihenpuffer mit Bypass-Ventil (aus: die Heizkreise laufen beim Abtauen)', primary_pump: 'Primärpumpe', primary_pump_name: 'Name der Primärpumpe', hc_pump_name: 'Name der Heizkreispumpe', hc2_pump_name: 'Name der Pumpe von Heizkreis 2', hc3_pump_name: 'Name der Pumpe von Heizkreis 3', hc4_pump_name: 'Name der Pumpe von Heizkreis 4', hc5_pump_name: 'Name der Pumpe von Heizkreis 5', hc6_pump_name: 'Name der Pumpe von Heizkreis 6', dhw_pump: 'Ladepumpe im Warmwasser-Vorlauf', hydraulic_separator: 'Hydraulische Weiche zwischen Wärmeerzeugern und Verbrauchern', boiler_parallel: 'Kessel neben der Wärmepumpe mit eigenem Vor- und Rücklauf (parallel)', bivalence_heating: 'Kessel hilft beim Heizen unter (außen °C)', bivalence_dhw: 'Kessel hilft beim Warmwasser unter (außen °C)', alternative_point: 'Wärmepumpe aus unter (außen °C)', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
     sec_hc2: 'Heizkreis 2', sec_hc3: 'Heizkreis 3', sec_hc4: 'Heizkreis 4', sec_hc5: 'Heizkreis 5', sec_hc6: 'Heizkreis 6', sec_details: 'Details: Betrieb', sec_refrigerant: 'Details: Kältekreis', sec_cutouts: 'Details: Abschaltzähler',
     controls: 'Schnellbedienung (Schalter, Taste, Auswahl, Zahl …)', details_open: 'Details standardmäßig offen',
     from_preset: 'Von der Voreinstellung gefunden', more_fields: 'Weitere Felder',
@@ -4610,9 +4622,63 @@ const HFC_BLOCKS = {
   building: { design_outdoor_temperature: 'design_outdoor_temperature', start: 'building_start' },
   timeline: { show: 'timeline', hours: 'timeline_hours', details: 'timeline_details', marks: 'timeline_marks' },
 };
+// Merged choices (#693): `storage` names the storage and the hydraulic separation in one value, `narrow` what a narrow card shows.
+// Each value stands for the flat options the card has always read; `direct` (no buffer, also not one the preset maps) has no
+// flat form and stays `storage: direct`. `separate` and `combined` are the values of before and keep their meaning.
+const HFC_STORAGE_FORMS = {
+  auto: {}, direct: { storage: 'direct' }, buffer: { buffer: true }, series_buffer: { series_buffer: true },
+  series_buffer_direct: { series_buffer: true, series_bypass: false }, separator: { hydraulic_separator: true }, combined: { storage: 'combined' },
+};
+const HFC_STORAGE_CHOICES = Object.keys(HFC_STORAGE_FORMS);
+// The values only the merged form has: a configuration with one of them writes the merged form back (hfcGroupConfig).
+const HFC_STORAGE_NEW = ['auto', 'buffer', 'series_buffer', 'series_buffer_direct', 'separator'];
+const HFC_STORAGE_FLAGS = ['buffer', 'series_buffer', 'series_bypass', 'hydraulic_separator'];
+// The sensors of a parallel buffer, which `storage: direct` leaves out.
+const HFC_BUFFER_KEYS = ['buffer_top', 'buffer_middle', 'buffer_bottom', 'buffer_mode', 'buffer_heater', 'buffer_heater_top', 'buffer_heater_middle', 'buffer_heater_bottom'];
+const HFC_NARROW_FORMS = { auto: {}, all: { narrow_values: true }, minimal: { narrow_values: false }, focus: { narrow_focus: true } };
+const HFC_NARROW_CHOICES = Object.keys(HFC_NARROW_FORMS);
+// The merged value that the flat options of a configuration stand for. `combined` is the resolved storage (also from the preset).
+const hfcStorageChoice = (c, combined = c?.storage === 'combined') => (combined ? 'combined' : c?.storage === 'direct' ? 'direct'
+  : c?.series_buffer ? (c.series_bypass === false ? 'series_buffer_direct' : 'series_buffer') : c?.buffer === true ? 'buffer'
+    : c?.hydraulic_separator ? 'separator' : c?.buffer === false ? 'direct' : 'auto');
+const hfcNarrowChoice = (c) => (c?.narrow_focus === true ? 'focus' : c?.narrow_values === true ? 'all' : c?.narrow_values === false ? 'minimal' : 'auto');
+// Options given twice, in the merged or block form and as the flat key: the merged form wins (hfcFlatConfig), the editor says so and
+// leaves the flat key out when it saves. [{ key, old: [flat keys] }]
+const hfcAliasConflicts = (config) => {
+  if (!config || typeof config !== 'object') return [];
+  const given = (k) => config[k] !== undefined && config[k] !== null;
+  const out = [];
+  if (HFC_STORAGE_NEW.includes(config.storage) || config.storage === 'direct') {
+    const old = HFC_STORAGE_FLAGS.filter(given);
+    if (old.length) out.push({ key: `storage: ${config.storage}`, old });
+  }
+  if (given('narrow')) {
+    const old = ['narrow_values', 'narrow_focus'].filter(given);
+    if (old.length) out.push({ key: `narrow: ${config.narrow}`, old });
+  }
+  Object.entries(HFC_BLOCKS).forEach(([block, keys]) => {
+    const b = config[block];
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return;
+    const old = Object.entries(keys).filter(([k, flat]) => k !== 'show' && b[k] !== undefined && given(flat)).map(([, flat]) => flat);
+    if (old.length) out.push({ key: block, old });
+  });
+  return out;
+};
 const hfcFlatConfig = (config) => {
   if (!config || typeof config !== 'object') return config;
   let out = config;
+  if (HFC_STORAGE_NEW.includes(config.storage) || config.storage === 'direct') {
+    out = { ...config };
+    const form = HFC_STORAGE_FORMS[config.storage];
+    delete out.storage; HFC_STORAGE_FLAGS.forEach((k) => { delete out[k]; });
+    Object.assign(out, form);
+  }
+  if (config.narrow !== undefined && config.narrow !== null) {
+    if (!HFC_NARROW_CHOICES.includes(config.narrow)) throw new Error(`narrow must be one of: ${HFC_NARROW_CHOICES.join(', ')}`);
+    if (out === config) out = { ...config };
+    delete out.narrow; delete out.narrow_values; delete out.narrow_focus;
+    Object.assign(out, HFC_NARROW_FORMS[config.narrow]);
+  }
   Object.entries(HFC_BLOCKS).forEach(([block, keys]) => {
     const b = config[block];
     if (b === undefined || b === null || (block === 'timeline' && typeof b === 'boolean')) return;
@@ -4628,9 +4694,10 @@ const hfcFlatConfig = (config) => {
   });
   return out;
 };
-// The blocks a configuration writes as blocks (`timeline: true` alone is the switch, not a block).
-const hfcBlockForms = (config) => Object.keys(HFC_BLOCKS)
-  .filter((block) => config && config[block] && typeof config[block] === 'object' && !Array.isArray(config[block]));
+// The blocks a configuration writes as blocks (`timeline: true` alone is the switch, not a block), and the merged choices it uses.
+const hfcBlockForms = (config) => [...Object.keys(HFC_BLOCKS)
+  .filter((block) => config && config[block] && typeof config[block] === 'object' && !Array.isArray(config[block])),
+...(HFC_STORAGE_NEW.includes(config?.storage) ? ['storage'] : []), ...(config && config.narrow !== undefined && config.narrow !== null ? ['narrow'] : [])];
 // The editor's output: the flat options of each block in `blocks` go into it; an empty block is left out. A block not in `blocks`
 // keeps its flat keys. The editor passes the blocks the configuration already used: 0.23 and older reject `timeline` as a block,
 // so a card that is saved in the editor and then runs on an older version again must not have gained one.
@@ -4651,6 +4718,17 @@ const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
     } else if (Object.keys(b).length) out[block] = b;
     else delete out[block];
   });
+  // The merged choices (#693) in the form the configuration uses: one value instead of the flat options.
+  if (blocks.includes('storage')) {
+    const choice = hfcStorageChoice(out);
+    HFC_STORAGE_FLAGS.forEach((k) => { delete out[k]; });
+    if (choice !== 'auto') out.storage = choice; else if (out.storage !== 'separate') delete out.storage;
+  }
+  if (blocks.includes('narrow')) {
+    const choice = hfcNarrowChoice(out);
+    delete out.narrow_values; delete out.narrow_focus;
+    if (choice !== 'auto') out.narrow = choice; else delete out.narrow;
+  }
   return out;
 };
 const hfcHcCount = (config) => Math.min(Math.max(Math.round(+config?.hc_count) || 1, 1), HFC_MAX_HC);
@@ -4823,7 +4901,7 @@ const HFC_NARROW_FOCUS = 'narrow_focus';
 const HFC_ANIMATIONS = ['auto', 'always', 'off'];
 const HFC_THEMES = ['auto', 'night', 'contrast'];
 // Storage: a hot-water tank and a buffer, or one combined (layered) tank with the hot-water zone on top (docs/TOPOLOGY.md, phase 1).
-const HFC_STORAGES = ['separate', 'combined'];
+const HFC_STORAGES = ['separate', 'combined', 'direct'];
 // Share of the hot-water zone in a combined storage, in percent of the tank height (#316). The heating zone keeps its pipe ports
 // (flow at y 360, return at 495), so the zone line stays above them; below 30 % the hot-water values no longer fit under the title.
 const HFC_DHW_SHARE = { min: 30, max: 55, step: 5, def: 50 };
@@ -5246,7 +5324,8 @@ class HeatpumpFlowCard extends HTMLElement {
   // else the defaults. A condenser in the tank implies the combined storage; a configured buffer keeps separate storages.
   static _storageOf(config, defaults = {}) {
     const asked = config.condenser || defaults.condenser;
-    const storage = config.storage || (asked === 'tank' && !config.buffer && !config.series_buffer ? 'combined' : 'separate');
+    // `direct` is a separate storage without a buffer (#693).
+    const storage = (config.storage === 'direct' ? 'separate' : config.storage) || (asked === 'tank' && !config.buffer && !config.series_buffer ? 'combined' : 'separate');
     const condenser = storage === 'combined' && asked === 'tank' ? 'tank' : 'water';
     const found = condenser === 'tank' || defaults.dhw_type !== 'tank_in_tank' ? defaults.dhw_type : undefined;
     return { storage, condenser, dhw: config.dhw_type || found || 'coil' };
@@ -5338,14 +5417,11 @@ class HeatpumpFlowCard extends HTMLElement {
         // and works out, how it looks, and the expert values last. Every section writes the flat options of the configuration.
         section('sec_system', [
           { name: 'source_type', selector: { select: { mode: 'dropdown', options: HFC_SOURCES.map((v) => ({ value: v, label: L[`src_${v}`] })) } } },
-              { name: 'storage', selector: { select: { mode: 'dropdown', options: HFC_STORAGES.map((v) => ({ value: v, label: L[`storage_${v}`] })) } } },
+              // Storage and hydraulic separation in one choice (#693): the values exclude each other.
+              { name: 'storage', selector: { select: { mode: 'dropdown', options: HFC_STORAGE_CHOICES.map((v) => ({ value: v, label: L[`storage_${v}`] })) } } },
               { name: 'dhw_type', selector: { select: { mode: 'dropdown', options: HFC_DHW_TYPES.filter((v) => v !== 'tank_in_tank' || combined).map((v) => ({ value: v, label: L[`dhw_type_${v}`] })) } } },
               ...(combined ? [{ name: 'storage_dhw_share', selector: { number: { min: HFC_DHW_SHARE.min, max: HFC_DHW_SHARE.max, step: HFC_DHW_SHARE.step, mode: 'slider', unit_of_measurement: '%' } } }] : []),
-              ...(combined ? [{ name: 'condenser', selector: { select: { mode: 'dropdown', options: HFC_CONDENSERS.map((v) => ({ value: v, label: L[`condenser_${v}`] })) } } }]
-                : [{ name: 'buffer', selector: { boolean: {} } }, { name: 'series_buffer', selector: { boolean: {} } }]),
-              ...(config && config.series_buffer && !combined ? [{ name: 'series_bypass', selector: { boolean: {} } }] : []),
-              // The hydraulic separator is the other kind of hydraulic separation (#493): offered where no buffer is chosen.
-              ...(combined || (config && (config.buffer || config.series_buffer)) ? [] : [{ name: 'hydraulic_separator', selector: { boolean: {} } }]),
+              ...(combined ? [{ name: 'condenser', selector: { select: { mode: 'dropdown', options: HFC_CONDENSERS.map((v) => ({ value: v, label: L[`condenser_${v}`] })) } } }] : []),
               // A parallel boiler and the switch points need a boiler; a switch point given as an entity (YAML) keeps its value.
               ...(config && ['boiler_state', 'boiler_power', 'boiler_flow'].some((k) => config.entities?.[k]) ? [
                 { name: 'boiler_parallel', selector: { boolean: {} } },
@@ -5454,8 +5530,7 @@ class HeatpumpFlowCard extends HTMLElement {
           { name: 'language', selector: { select: { mode: 'dropdown', options: languageOptions } } },
           { name: 'animations', selector: { select: { mode: 'dropdown', options: HFC_ANIMATIONS.map((v) => ({ value: v, label: L[`animations_${v}`] })) } } },
           { name: 'flow_speed', selector: { number: { min: 0.2, max: 3, step: 0.1, mode: 'slider' } } },
-          { name: 'narrow_values', selector: { boolean: {} } },
-          { name: HFC_NARROW_FOCUS, selector: { boolean: {} } },
+          { name: 'narrow', selector: { select: { mode: 'dropdown', options: HFC_NARROW_CHOICES.map((v) => ({ value: v, label: L[`narrow_choice_${v}`] })) } } },
           { name: 'flow_rate_unit', selector: { select: { mode: 'dropdown', options: HFC_FLOW_UNITS.map((v) => ({ value: v, label: v })) } } },
           { name: 'spread_unit', selector: { select: { mode: 'dropdown', options: HFC_SPREAD_UNITS.map((v) => ({ value: v, label: v })) } } },
           { name: 'buffer_values', selector: { select: { mode: 'dropdown', options: HFC_BUFFER_VALUES.map((v) => ({ value: v, label: L[`buffer_values_${v}`] })) } } },
@@ -5509,11 +5584,12 @@ class HeatpumpFlowCard extends HTMLElement {
   // stay as they are: the form passes all its data back, not only the fields it shows.
   static _simpleSchema(full, config, opts, L, keyLabel) {
     const simple = new Set(['expert_view', 'preset', 'assistant_device', 'title', 'hc_count', 'layout', 'source_type', 'storage', 'dhw_type',
-      'buffer', 'series_buffer', 'series_bypass', 'hydraulic_separator', ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`hc${n === 1 ? '' : n}_type`, `hc${n === 1 ? '' : n}_name`]),
+      ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`hc${n === 1 ? '' : n}_type`, `hc${n === 1 ? '' : n}_name`]),
       'controls', 'control_add', 'tiles_custom', 'tiles', 'tile_pick', 'tile_period', 'tile_entity', 'price_fixed', 'price_entity',
       'design_outdoor_temperature', 'building_start', 'timeline']);
     const set = (v) => v !== undefined && v !== null && v !== '' && v !== 'none' && !(Array.isArray(v) && !v.length);
-    const optionSet = (name) => set(config?.[name]);
+    // A merged choice (#693) is set where one of its flat options is.
+    const optionSet = (name) => (name === 'narrow' ? set(config?.narrow_values) || set(config?.narrow_focus) : set(config?.[name]));
     const ownSet = (k) => set(config?.entities?.[k]);
     const mapped = (k) => ownSet(k) || set(opts.shown?.[k]) || (opts.sensorAdds || []).includes(k) || (k === 'rooms' && set(config?.rooms));
     // Options: in the Simple list or set in the configuration. An entity grid (the heating limit set in the controller) only when the
@@ -5695,7 +5771,7 @@ class HeatpumpFlowCard extends HTMLElement {
       }
     }
     if (config.storage !== undefined && config.storage !== null && !HFC_STORAGES.includes(config.storage)) {
-      throw new Error(`storage must be one of: ${HFC_STORAGES.join(', ')}`);
+      throw new Error(`storage must be one of: ${[...HFC_STORAGE_CHOICES, 'separate'].join(', ')}`);
     }
     // One tank holds hot water and the heating zone; a separate parallel or series buffer cannot be drawn with it.
     if (config.storage_dhw_share !== undefined && config.storage_dhw_share !== null
@@ -5711,7 +5787,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (config.condenser !== undefined && config.condenser !== null && !HFC_CONDENSERS.includes(config.condenser)) {
       throw new Error(`condenser must be one of: ${HFC_CONDENSERS.join(', ')}`);
     }
-    if (config.condenser === 'tank' && (config.storage === 'separate' || config.buffer || config.series_buffer)) throw new Error('condenser: tank needs storage: combined');
+    if (config.condenser === 'tank' && (config.storage === 'separate' || config.storage === 'direct' || config.buffer || config.series_buffer)) throw new Error('condenser: tank needs storage: combined');
     if (config.dhw_type === 'tank_in_tank' && config.storage !== 'combined' && config.condenser !== 'tank') throw new Error('dhw_type: tank_in_tank needs storage: combined');
     const lossSensor = config.entities?.dhw_loss_sensor;
     if (lossSensor !== undefined && lossSensor !== null && lossSensor !== 'none'
@@ -5956,6 +6032,8 @@ class HeatpumpFlowCard extends HTMLElement {
     // it did while presets mapped hc_pressure, unless the configuration sets system_pressure as well.
     const given = config.entities || {};
     if (given.hc_pressure !== undefined && given.hc_pressure !== '' && given.system_pressure === undefined) delete e.system_pressure;
+    // `storage: direct` (#693): the installation has no buffer, also where the preset maps buffer sensors (Open3E, discussion #439).
+    if (config.storage === 'direct') HFC_BUFFER_KEYS.forEach((k) => { delete e[k]; delete sums[k]; });
     const presetErrors = preset && preset.errors ? preset.errors(prefix, idx, ctx) : [];
     const errors = config.errors !== undefined ? config.errors : presetErrors;
     // Stat tile entities: { tile: { period: entity } }, only entities that exist, those with a value first.
@@ -6116,9 +6194,10 @@ class HeatpumpFlowCard extends HTMLElement {
     const out = [];
     const storageFixed = HeatpumpFlowCard._storageOf(config, found).storage === 'combined' || !!config.series_buffer;
     const bufferSensors = ['buffer_top', 'buffer_middle', 'buffer_bottom', 'buffer_mode'].some(has);
-    const bufferKnown = storageFixed || bufferSensors || typeof found.buffer === 'boolean';
+    const direct = config.storage === 'direct';
+    const bufferKnown = storageFixed || direct || bufferSensors || typeof found.buffer === 'boolean';
     if (!bufferKnown) out.push({ id: 'buffer', key: 'buffer', answered: typeof config.buffer === 'boolean' });
-    const noBuffer = !storageFixed && !bufferSensors && (config.buffer === false || (config.buffer === undefined && found.buffer === false));
+    const noBuffer = direct || (!storageFixed && !bufferSensors && (config.buffer === false || (config.buffer === undefined && found.buffer === false)));
     const ownPump = config.entities?.hc_pump;
     if (noBuffer && r.preset?.shared_pump && hfcHcCount(config) === 1 && has('hc_pump') && (ownPump === undefined || ownPump === null)
       && typeof found.primary_pump !== 'boolean' && !has('primary_pump_state')) {
@@ -6241,7 +6320,7 @@ class HeatpumpFlowCard extends HTMLElement {
     let found = {};
     try { found = typeof r.preset?.defaults === 'function' ? r.preset.defaults(r.entities, hass) || {} : {}; } catch (err) { found = {}; }
     const stored = HeatpumpFlowCard._storageOf(config, found);
-    const foundBuffer = typeof config.buffer !== 'boolean' && stored.storage !== 'combined' && !config.series_buffer && found.buffer === true;
+    const foundBuffer = typeof config.buffer !== 'boolean' && stored.storage !== 'combined' && config.storage !== 'direct' && !config.series_buffer && found.buffer === true;
     // A buffer from entities, as the card draws it: only an entity that exists counts, not a mapped id that is not found (#502).
     const bufferEntities = ['buffer_top', 'buffer_mode'].some((k) => r.entities[k] && hass.states[r.entities[k]]);
     const sharedPump = !!r.preset?.shared_pump && hfcHcCount(config) === 1 && !!r.entities.hc_pump && (ownPump === undefined || ownPump === null)
@@ -6296,7 +6375,7 @@ class HeatpumpFlowCard extends HTMLElement {
       `Source type: ${config.source_type || (found.source_type ? `${found.source_type}, read from the installation` : 'air')}`,
       `Heating circuits: ${hfcHcCount(config)}`,
       // The hydraulic options decide what the schematic draws, so a report of a storage or flow problem needs them.
-      `Storage: ${stored.storage} · hot water: ${stored.dhw}${stored.condenser === 'tank' ? ` · condenser: tank${config.condenser ? '' : ', read from the installation'}` : ''} · parallel buffer: ${stored.storage === 'combined' ? 'combined storage' : config.buffer ? 'yes, configured' : foundBuffer ? 'yes, from the heat generator' : bufferEntities ? 'yes, from entities' : 'no'} · series buffer: ${config.series_buffer ? (config.series_bypass === false ? 'yes, no bypass valve' : 'yes') : 'no'} · primary pump: ${sharedPump && config.primary_pump !== false ? 'yes, the circuit pump of the preset (one circuit, no buffer)' : stored.condenser !== 'tank' && (config.primary_pump ?? ((!!r.preset?.primary_pump && found.primary_pump !== false) || found.primary_pump === true)) ? 'yes' : 'no'}`,
+      `Storage: ${stored.storage} · hot water: ${stored.dhw}${stored.condenser === 'tank' ? ` · condenser: tank${config.condenser ? '' : ', read from the installation'}` : ''} · parallel buffer: ${stored.storage === 'combined' ? 'combined storage' : config.storage === 'direct' ? 'no, storage: direct' : config.buffer ? 'yes, configured' : foundBuffer ? 'yes, from the heat generator' : bufferEntities ? 'yes, from entities' : 'no'} · series buffer: ${config.series_buffer ? (config.series_bypass === false ? 'yes, no bypass valve' : 'yes') : 'no'} · primary pump: ${sharedPump && config.primary_pump !== false ? 'yes, the circuit pump of the preset (one circuit, no buffer)' : stored.condenser !== 'tank' && (config.primary_pump ?? ((!!r.preset?.primary_pump && found.primary_pump !== false) || found.primary_pump === true)) ? 'yes' : 'no'}`,
       `Layout: ${config.layout || 'default'}`,
       // Where runs and the running state come from (#365).
       `Runs from: ${(() => {
@@ -9587,7 +9666,7 @@ class HeatpumpFlowCard extends HTMLElement {
   // A parallel buffer from the configuration, else from the preset's defaults; a combined storage or a series buffer has none.
   _bufferConfigured() {
     const c = this._config;
-    if (this._stored().storage === 'combined') return false;
+    if (this._stored().storage === 'combined' || c.storage === 'direct') return false;
     if (typeof c.buffer === 'boolean') return c.buffer;
     return !c.series_buffer && this._presetDefaults().buffer === true;
   }
@@ -12941,6 +13020,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // The blocks this card already writes as blocks stay blocks; every other option stays flat (#682). Home Assistant passes the
     // editor's own output back here, so the set only grows while the editor is open.
     this._blockForms = [...new Set([...(this._blockForms || []), ...hfcBlockForms(config)])];
+    // An option given in both forms (#693): the merged form applies; the editor says so and saves only that one.
+    this._aliasConflicts = hfcAliasConflicts(config);
     this._config = hfcFlatConfig(config); this._resolved = null; this._loadEnergyInfo(); this._loadRegistry(); this._render();
   }
 
@@ -13160,6 +13241,12 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     const defaults = HeatpumpFlowCard._defaultsOf(this._config, this._hass, r.entities);
     const stored = HeatpumpFlowCard._storageOf(this._config, defaults);
     this._storedDefaults = defaults;
+    // The merged choices as the editor shows them (#693); _changed compares with them to see whether the user picked another.
+    this._storageShown = hfcStorageChoice(this._config, stored.storage === 'combined');
+    this._narrowShown = hfcNarrowChoice(this._config);
+    // What "Automatic" finds now: the combined storage, a buffer from the sensors or the heat generator, or none.
+    this._storageFound = stored.storage === 'combined' ? 'combined'
+      : ['buffer_top', 'buffer_mode'].some((k) => r.entities[k] && this._hass.states[r.entities[k]]) || defaults.buffer === true ? 'buffer' : 'direct';
     const derived = HeatpumpFlowCard._derivedValues(r, this._hass);
     const { schema, computeLabel, L } = HeatpumpFlowCard._formSchema(this._config, tiles,
       { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant,
@@ -13183,6 +13270,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // A value map under `entities` (the mistake in #109) is ignored by the card; say so, the editor cannot show or move it.
     const misplacedMaps = HFC_MAP_KEYS.filter((name) => own && typeof own === 'object' && name in own);
     if (misplacedMaps.length) warn.push(L.warn_map_entities.replace('{maps}', misplacedMaps.join(', ')));
+    (this._aliasConflicts || []).forEach((a) => warn.push(L.warn_alias.replace('{new}', a.key).replace('{old}', a.old.join(', '))));
     // Entities of the preset that exist but are disabled (#146), with the field they would fill.
     const disabled = HeatpumpFlowCard._disabledMappings(this._config, this._hass, this._disabled);
     if (disabled.length) {
@@ -13241,6 +13329,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       if (s.name === 'all_entities') return L.all_entities_help;
       if (s.name === 'expert_view') return L.expert_view_help;
       if (s.name === 'sensor_add') return L.sensor_add_help;
+      if (s.name === 'storage' && this._storageShown === 'auto') return L.storage_found.replace('{found}', L[`storage_${this._storageFound}`]);
+      if (s.name === 'storage' && this._storageShown === 'direct') return L.storage_direct_help;
       // A value the card works out itself (#693): the empty field says so instead of looking like a gap.
       if (derived[s.name]) return L[derived[s.name]];
       if (s.name === 'assistant_device') return L.assistant_device_help;
@@ -13261,7 +13351,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       animations: this._config.animations || 'auto', flow_speed: this._config.flow_speed ?? 1, source_spread: this._config.source_spread !== false,
       hc_flow_label: this._config.hc_flow_label !== false,
       theme: this._config.theme || 'auto', fullscreen: this._config.fullscreen !== false, diagnostic: this._config.diagnostic !== false, series_bypass: this._config.series_bypass !== false,
-      storage: stored.storage, dhw_type: stored.dhw, condenser: stored.condenser,
+      storage: this._storageShown, narrow: this._narrowShown, dhw_type: stored.dhw, condenser: stored.condenser,
       valve_dhw_text: this._valveText.dhw, valve_heating_text: this._valveText.heating, all_entities: !!this._allEntities,
       ...(assistant ? { assistant_device: this._assistantDevice || '' } : {}),
       expert_view: this._viewMode() === 'expert', sensor_add: '' };
@@ -13280,6 +13370,29 @@ class HeatpumpFlowCardEditor extends HTMLElement {
   }
 
   // Writes back only what differs from the preset: other entities as overrides, cleared preset entities as null.
+  // The merged choices (#693) as the flat options the rest of _changed works with: a choice left as shown keeps the options as they
+  // are, another one sets them. `storage` keeps the value the storage logic below expects (separate, combined or direct).
+  _mergedChoices(value) {
+    const c = this._config; const out = { ...value };
+    if (Object.prototype.hasOwnProperty.call(value, 'storage') && HFC_STORAGE_CHOICES.includes(value.storage)) {
+      const before = HeatpumpFlowCard._storageOf(c, this._storedDefaults || {}).storage;
+      if (value.storage === this._storageShown) {
+        Object.assign(out, { storage: c.storage === 'direct' ? 'direct' : before, buffer: c.buffer, series_buffer: c.series_buffer,
+          series_bypass: c.series_bypass !== false, hydraulic_separator: c.hydraulic_separator });
+      } else {
+        const form = HFC_STORAGE_FORMS[value.storage];
+        Object.assign(out, { buffer: undefined, series_buffer: undefined, series_bypass: true, hydraulic_separator: undefined, ...form,
+          storage: form.storage || (value.storage === 'auto' ? undefined : 'separate') });
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(value, 'narrow')) {
+      Object.assign(out, value.narrow === this._narrowShown ? { narrow_values: c.narrow_values, narrow_focus: c.narrow_focus }
+        : { narrow_values: undefined, narrow_focus: undefined, ...HFC_NARROW_FORMS[value.narrow] });
+      delete out.narrow;
+    }
+    return out;
+  }
+
   _changed(value) {
     // The device choice belongs to the assistant, not to the card. Changing it only computes proposals; no configuration is emitted.
     if (Object.prototype.hasOwnProperty.call(value, 'assistant_device')
@@ -13295,6 +13408,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       this._viewMode(value.expert_view ? 'expert' : 'simple'); this._render(); return;
     }
     if (value.sensor_add) { this._sensorAdds = new Set([...(this._sensorAdds || []), value.sensor_add]); this._render(); return; }
+    value = this._mergedChoices(value);
     const own = this._config.entities || {};
     const shownBefore = { ...this._fromPreset, ...Object.fromEntries(Object.entries(own).filter(([, v]) => v)) };
     const { rooms: roomList, ...next } = value.entities || {};
@@ -13425,6 +13539,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       this._tilePicked = picked;
       setTimeout(() => { this._tilePicked = ''; this._render(); });
     }
+    // Flat options that a merged choice leaves unset (#693).
+    [...HFC_STORAGE_FLAGS, 'storage', 'narrow_values', 'narrow_focus'].forEach((k) => { if (config[k] === undefined) delete config[k]; });
     this._config = config;
     this._loadEnergyInfo();
     this._loadRegistry();

@@ -1,1 +1,0 @@
-- A card left open for a long time, such as on a wall panel, no longer keeps the history of every past heating run and day: answers of statistics and history queries that have not been read for an hour are dropped and asked again when needed.

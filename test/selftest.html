@@ -2269,13 +2269,13 @@
     const set = (patch) => { ed._changed({ ...ed._form.data, ...patch }); return ['storage', 'condenser', 'dhw_type', 'buffer', 'primary_pump', 'source_type'].filter((k) => k in out).map((k) => `${k}=${out[k]}`).join(); };
     check(ed._form.data.storage === 'combined' && ed._form.data.condenser === 'tank' && ed._form.data.dhw_type === 'tank_in_tank' && keysOf(ed._form.schema).includes('condenser') && !keysOf(ed._form.schema).includes('buffer')
       && !/No flow or return/.test(ed._warn.textContent), 'NIBE F470: the editor shows what the preset found and misses no water temperatures');
-    const steps = [set({ title: 'x' }), set({ storage: 'separate' }), set({ storage: 'combined' }), set({ condenser: 'water' }), set({ title: 'y' }), set({ condenser: 'tank' }), set({ dhw_type: 'coil' }), set({ dhw_type: 'tank_in_tank' })];
-    check(steps.join(' | ') === ' | storage=separate |  | storage=combined,condenser=water | storage=combined,condenser=water |  | dhw_type=coil | ', `NIBE F470: the editor writes only what differs from the preset (${steps.join(' | ')})`);
+    const steps = [set({ title: 'x' }), set({ storage: 'direct' }), set({ storage: 'combined' }), set({ condenser: 'water' }), set({ title: 'y' }), set({ condenser: 'tank' }), set({ dhw_type: 'coil' }), set({ dhw_type: 'tank_in_tank' })];
+    check(steps.join(' | ') === ' | storage=direct |  | storage=combined,condenser=water | storage=combined,condenser=water |  | dhw_type=coil | ', `NIBE F470: the editor writes only what differs from the preset (${steps.join(' | ')})`);
     // Combined storage chosen against a configured buffer (Codex review of #494).
     const back = ['buffer', 'series_buffer'].map((k) => { ed.setConfig({ preset: 'nibe', [k]: true }); const before = ed._form.data.storage; const left = set({ storage: 'combined', [k]: true }); return `${before} > ${left || 'nothing'} > ${ed._form.data.storage}${k in out ? ' kept' : ''}`; });
-    check(back.every((x) => x === 'separate > nothing > combined'), `NIBE F470: choosing the combined storage takes back a buffer (${back.join(' | ')})`);
+    check(back.every((x, n) => x === `${['buffer', 'series_buffer'][n]} > nothing > combined`), `NIBE F470: choosing the combined storage takes back a buffer (${back.join(' | ')})`);
     ed.setConfig({ storage: 'combined', entities: { flow: 'sensor.bt2_supply_temp_s1_40008', mode: 'sensor.prio_43086' } }); await wait(5);
-    const plain = [set({ title: 'x' }), set({ condenser: 'tank' }), set({ condenser: 'water' }), set({ storage: 'separate' })];
+    const plain = [set({ title: 'x' }), set({ condenser: 'tank' }), set({ condenser: 'water' }), set({ storage: 'auto' })];
     check(plain.join(' | ') === 'storage=combined | storage=combined,condenser=tank | storage=combined | ', `the condenser of a combined storage without preset (${plain.join(' | ')})`);
     ed.remove();
     // Brine models (F1x55) take the brine sensors and the inverter frequency; a room sensor that reports gives the room.
@@ -2985,10 +2985,10 @@
     check(reportLine === 'Storage: separate · hot water: coil · parallel buffer: yes, from the heat generator · series buffer: no · primary pump: yes', `the report names the buffer of the heat generator (${reportLine})`);
     const editor = document.createElement('heatpump-flow-card-editor'); editor.setConfig(cfg); editor.hass = hassOf(st, both.registry); await wait(20);
     let emitted; editor.addEventListener('config-changed', (ev) => { emitted = ev.detail.config; });
-    editor._changed({ ...editor._form.data, buffer: false });
-    check(emitted?.buffer === false, 'the editor keeps buffer: false where the preset reads the buffer from the installation');
-    editor._changed({ ...editor._form.data, buffer: undefined });
-    check(emitted && !('buffer' in emitted), 'an untouched buffer switch writes nothing');
+    editor._changed({ ...editor._form.data, storage: 'direct' });
+    check(emitted?.storage === 'direct' && !('buffer' in emitted), 'the editor writes "no buffer" where the preset reads the buffer from the installation (#693: storage: direct)');
+    editor._changed({ ...editor._form.data, storage: 'auto' });
+    check(emitted && !('buffer' in emitted) && !('storage' in emitted), 'back to automatic writes nothing');
     editor.remove();
     const keysOf = (n) => (n.schema ? n.schema.flatMap(keysOf) : [n]);
     const sizes = (c) => C._formSchema(c).schema.flatMap(keysOf).find((x) => x.name === 'unit_size')?.selector.select.options.map((x) => x.label).join();
@@ -6745,9 +6745,9 @@
       card.remove();
     }
     const keys = C._formSchema({}).schema.flatMap(function keysOf(n) { return n.schema ? n.schema.flatMap(keysOf) : [n.name]; });
-    check(keys.includes('series_buffer') && keys.includes('bypass_valve'), 'editor offers the series buffer and its bypass valve');
-    const keysWith = C._formSchema({ series_buffer: true }).schema.flatMap(function keysOf(n) { return n.schema ? n.schema.flatMap(keysOf) : [n.name]; });
-    check(!keys.includes('series_bypass') && keysWith.includes('series_bypass'), 'editor offers series_bypass only with a series buffer');
+    const choices = C._formSchema({}).schema.flatMap(function all(n) { return n.schema ? n.schema.flatMap(all) : [n]; }).find((n) => n.name === 'storage').selector.select.options.map((o) => o.value);
+    check(choices.includes('series_buffer') && keys.includes('bypass_valve'), 'editor offers the series buffer and its bypass valve');
+    check(!keys.includes('series_bypass') && choices.includes('series_buffer_direct'), 'editor offers the series buffer without bypass valve as a choice of the storage (#693)');
   }
 
   // 18n. fan speed: the fan follows its own speed entity (it runs on after the compressor stops), else the running state
@@ -7133,14 +7133,15 @@
     card.remove();
     // Configuration rules and editor.
     const err = (config) => { try { document.createElement('heatpump-flow-card').setConfig(config); return ''; } catch (e) { return e.message; } };
-    check(/storage must be one of: separate, combined/.test(err({ storage: 'layered' })), 'storage accepts separate or combined');
+    check(/storage must be one of: auto, direct, buffer, series_buffer, series_buffer_direct, separator, combined, separate/.test(err({ storage: 'layered' })), 'storage accepts its values (#693)');
     check(/cannot be used with series_buffer/.test(err({ storage: 'combined', series_buffer: true })), 'combined storage with a series buffer is rejected');
     check(err({ storage: 'separate' }) === '', 'storage: separate is accepted');
     const keysOf = (n) => (n.schema ? n.schema.flatMap(keysOf) : [n.name]);
     const keys = C._formSchema({}).schema.flatMap(keysOf); const keysCs = C._formSchema({ storage: 'combined', series_buffer: true }).schema.flatMap(keysOf);
-    check(keys.includes('storage') && keys.includes('series_buffer') && !keysCs.includes('series_buffer') && !keysCs.includes('series_bypass'), 'editor offers storage and hides the series buffer for a combined storage');
+    check(keys.includes('storage') && !keys.includes('series_buffer') && !keys.includes('buffer') && !keysCs.includes('series_bypass') && keysCs.includes('condenser'),
+      'editor offers storage as one choice (#693), the condenser with a combined storage');
     const sel = C._formSchema({}).schema.flatMap(function all(n) { return n.schema ? n.schema.flatMap(all) : [n]; }).find((n) => n.name === 'storage');
-    check(sel.selector.select.options.map((o) => o.value).join() === 'separate,combined', 'the storage field offers separate and combined');
+    check(sel.selector.select.options.map((o) => o.value).join() === 'auto,direct,buffer,series_buffer,series_buffer_direct,separator,combined', 'the storage field offers every hydraulic separation (#693)');
   }
 
   // 18s. hot-water preparation (dhw_type): coil, fresh-water station on the combined storage or the buffer, tank in tank
@@ -7254,10 +7255,10 @@
     let out;
     ed.addEventListener('config-changed', (ev) => { out = ev.detail.config; });
     ed.setConfig({ entities: ents, series_buffer: true, series_bypass: false }); ed.hass = hassOf(st());
-    ed._changed({ ...ed._form.data, buffer: true });
+    ed._changed({ ...ed._form.data, storage: 'buffer' });
     check(out.buffer === true && !('series_buffer' in out) && !('series_bypass' in out), `choosing the parallel buffer clears the series buffer (${JSON.stringify(out)})`);
     ed.setConfig({ entities: ents, buffer: true }); ed.hass = hassOf(st());
-    ed._changed({ ...ed._form.data, series_buffer: true });
+    ed._changed({ ...ed._form.data, storage: 'series_buffer' });
     check(out.series_buffer === true && !('buffer' in out), `choosing the series buffer clears the parallel buffer (${JSON.stringify(out)})`);
     ed.setConfig({ entities: ents, series_buffer: true, series_bypass: false }); ed.hass = hassOf(st());
     ed._changed({ ...ed._form.data, storage: 'combined' });
@@ -7265,7 +7266,7 @@
     check(out.storage === 'combined' && !('series_buffer' in out) && !('series_bypass' in out) && !bad, `choosing combined storage clears the series buffer (${JSON.stringify(out)} ${bad})`);
     ed._changed({ ...ed._form.data, dhw_type: 'tank_in_tank' });
     check(out.dhw_type === 'tank_in_tank', 'tank in tank is kept with a combined storage');
-    ed._changed({ ...ed._form.data, storage: 'separate' });
+    ed._changed({ ...ed._form.data, storage: 'auto' });
     bad = ''; try { document.createElement('heatpump-flow-card').setConfig(out); } catch (e) { bad = e.message; }
     check(!('storage' in out) && !('dhw_type' in out) && !bad, `back to separate storages: the default and the tank in tank are cleared (${JSON.stringify(out)} ${bad})`);
     ed._changed({ ...ed._form.data, title: 'Renamed' });
@@ -7471,7 +7472,7 @@
     [ed, out] = editor({ entities: ents, series_buffer: true, series_bypass: false });
     ed._changed({ ...ed._form.data, title: 'Renamed' });
     check(out.config.series_buffer === true && out.config.series_bypass === false, 'series_bypass: false next to a series buffer is kept');
-    ed._changed({ ...ed._form.data, series_bypass: true });
+    ed._changed({ ...ed._form.data, storage: 'series_buffer' });
     check(out.config.series_buffer === true && !('series_bypass' in out.config), 'switching the bypass valve back on removes the option (default)');
     // Report: storage, hot-water preparation, parallel/series buffer and primary pump in one line.
     const line = (cfg) => (/\nStorage: [^\n]+/.exec(C._diagnosticReport(cfg, hass)) || [''])[0].trim();
@@ -8424,8 +8425,9 @@
     check(threw, 'narrow_focus: a value other than true or false is rejected');
     const keysOf = (n) => (n.schema ? n.schema.flatMap(keysOf) : [n.name]);
     // A language may start with the card texts only (TRANSLATING.md); every language with editor texts labels the switch.
-    check(C._formSchema({}).schema.flatMap(keysOf).includes('narrow_focus') && Object.keys(HFC_LANGUAGES).filter((l) => HFC_EDITOR[l]).every((l) => HFC_EDITOR[l].narrow_focus),
-      'narrow_focus: switch in the editor, labelled in every built-in language with editor texts');
+    const narrowSel = C._formSchema({}).schema.flatMap(function all(n) { return n.schema ? n.schema.flatMap(all) : [n]; }).find((n) => n.name === 'narrow');
+    check(!C._formSchema({}).schema.flatMap(keysOf).includes('narrow_focus') && narrowSel?.selector.select.options.map((o) => o.value).join() === 'auto,all,minimal,focus',
+      'narrow_focus: one choice "narrow" in the editor with the phone focus (#693)');
 
     // option off: nothing of the focus view is drawn
     let off = await at(lambda, 400);
@@ -9796,7 +9798,8 @@
 
     const fieldNames = (cfg) => { const out = []; const walk = (list) => (list || []).forEach((f) => { if (f.name) out.push(f.name); walk(f.schema); }); walk(C._formSchema(cfg).schema); return out; };
     const plainFields = fieldNames({ entities: {} });
-    check(plainFields.includes('hydraulic_separator') && !plainFields.includes('boiler_parallel') && !plainFields.includes('bivalence_heating'), 'editor: the separator always, the boiler options wait for a boiler entity');
+    const storageChoices = C._formSchema({ entities: {} }).schema.flatMap(function all(n) { return n.schema ? n.schema.flatMap(all) : [n]; }).find((n) => n.name === 'storage').selector.select.options.map((o) => o.value);
+    check(storageChoices.includes('separator') && !plainFields.includes('boiler_parallel') && !plainFields.includes('bivalence_heating'), 'editor: the separator always, the boiler options wait for a boiler entity');
     const boilerFields = fieldNames({ entities: { boiler_state: 'binary_sensor.boiler' }, bivalence_dhw: 'number.biv' });
     // On a °F installation the switch point fields take °F (#625): unit, range and label.
     const fieldOf = (form, name) => { let hit = null; const walk = (list) => (list || []).forEach((f) => { if (f.name === name) hit = f; walk(f.schema); }); walk(form.schema); return hit; };
@@ -10718,11 +10721,11 @@
     const expected = ['sec_system', 'sec_circuits', 'entities', 'tiles_section', 'analysis', 'sec_timeline', 'sec_display', 'sec_advanced'];
     check(JSON.stringify([...new Set(order)]) === JSON.stringify(expected) && order[order.length - 1] === 'sec_advanced',
       `usability: the editor sections follow the topics (${[...new Set(order)].join(', ')})`);
-    const where = { storage: 'sec_system', buffer: 'sec_system', unit_style: 'sec_system', primary_pump: 'sec_system', source_type: 'sec_system',
+    const where = { storage: 'sec_system', unit_style: 'sec_system', primary_pump: 'sec_system', source_type: 'sec_system',
       hc_type: 'sec_circuits', hc2_name: 'sec_circuits', hc2_pump_name: 'sec_circuits', hc_flow_label: 'sec_circuits',
       controls: 'tiles_section', tiles_custom: 'tiles_section', tiles: 'tiles_section',
       price_fixed: 'analysis', price_entity: 'analysis', design_outdoor_temperature: 'analysis', building_start: 'analysis', heating_limit: 'analysis', hc2_heating_limit: 'analysis',
-      timeline: 'sec_timeline', details_open: 'sec_timeline', language: 'sec_display', narrow_focus: 'sec_display', flow_rate_unit: 'sec_display',
+      timeline: 'sec_timeline', details_open: 'sec_timeline', language: 'sec_display', narrow: 'sec_display', flow_rate_unit: 'sec_display',
       prefix: 'sec_advanced', power_threshold: 'sec_advanced', errors: 'sec_advanced', diagnostic: 'sec_advanced', brine_pressure_min: 'sec_advanced',
       hc_count: '', layout: '', theme: '', title: '' };
     const misplaced = Object.entries(where).filter(([field, sec]) => sectionOf({ hc_count: 2, tiles: ['spread'] }, field) !== sec).map(([f]) => `${f} in ${sectionOf({ hc_count: 2, tiles: ['spread'] }, f)}`);
@@ -11179,6 +11182,125 @@
       && !C._derivedValues({ ...r, preset: { refrigerant_derived: false } }, hs).superheat, '#693: the state from the compressor; no superheat where the preset rules it out');
     check(HFC_EDITOR.en.theme_night === 'Night (own dark blue)' && /follows the dashboard/.test(HFC_EDITOR.en.theme_auto), '#693: the theme names say what they do');
     localStorage.setItem('hfc-editor-view', 'expert');
+  }
+
+  // 67. #693, PR 2: merged choices. `storage` names the storage and the hydraulic separation in one value, `narrow` what a narrow card
+  // shows. Each value reads as the flat options of before, so both forms give the same card; `storage: direct` also leaves out a buffer
+  // whose sensors are mapped. Given twice, the merged form wins and the editor says so. The editor writes the form the card uses.
+  {
+    const same = (a, b) => JSON.stringify(hfcFlatConfig(a)) === JSON.stringify(b);
+    const base = { preset: 'lambda', title: 'WP' };
+    const pairs = [[{ storage: 'auto' }, {}], [{ storage: 'buffer' }, { buffer: true }], [{ storage: 'series_buffer' }, { series_buffer: true }],
+      [{ storage: 'series_buffer_direct' }, { series_buffer: true, series_bypass: false }], [{ storage: 'separator' }, { hydraulic_separator: true }],
+      [{ storage: 'combined' }, { storage: 'combined' }], [{ storage: 'separate' }, { storage: 'separate' }],
+      [{ narrow: 'auto' }, {}], [{ narrow: 'all' }, { narrow_values: true }], [{ narrow: 'minimal' }, { narrow_values: false }], [{ narrow: 'focus' }, { narrow_focus: true }]];
+    const wrong = pairs.filter(([n, o]) => !same({ ...base, ...n }, { ...base, ...o })).map(([n]) => JSON.stringify(n));
+    check(!wrong.length, `#693: every merged value reads as the flat options of before (${wrong.join(' ')})`);
+    // The same drawing from both forms, on demos with each kind of separation.
+    const sig = async (s, extra) => { const c = mount({ ...s.config, ...extra }, hassOf(toStates(s.states('heat')))); await wait(5); const v = c._layoutSignature(); c.remove(); return v; };
+    const demo = setups.find((x) => x.config.preset === 'lambda') || setups[0];
+    const diff = [];
+    for (const [n, o] of pairs.filter(([n]) => n.storage && n.storage !== 'combined')) { if (await sig(demo, n) !== await sig(demo, o)) diff.push(JSON.stringify(n)); }
+    check(!diff.length, `#693: both forms draw the same installation (${diff.join(' ')})`);
+    // Round trip: the editor's output keeps the form of the configuration.
+    const trip = (c) => JSON.stringify(hfcGroupConfig(hfcFlatConfig(c), hfcBlockForms(c)));
+    const forms = [{ ...base, storage: 'series_buffer_direct', narrow: 'focus' }, { ...base, series_buffer: true, series_bypass: false, narrow_focus: true },
+      { ...base, storage: 'separator' }, { ...base, hydraulic_separator: true }, { ...base, storage: 'direct' }, { ...base, storage: 'combined' }, { ...base, narrow: 'minimal' }];
+    const broken = forms.filter((c) => trip(c) !== JSON.stringify(c)).map((c) => `${JSON.stringify(c)} > ${trip(c)}`);
+    check(!broken.length, `#693: each form comes back as it was (${broken.join(' | ')})`);
+    // storage: direct leaves out a buffer that the sensors would draw.
+    const st = toStates({ 'sensor.f': ['36', '°C'], 'sensor.r': ['31', '°C'], 'sensor.t4': ['40', '°C'], 'sensor.c': ['40', 'Hz'] });
+    const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', buffer_top: 'sensor.t4' };
+    let card = mount({ entities: ents }, hassOf(st)); await wait(20);
+    const withSensor = !!card._parts.buffer; card.remove();
+    card = mount({ entities: ents, storage: 'direct' }, hassOf(st)); await wait(20);
+    check(withSensor && !card._parts.buffer && !C._resolve(hfcFlatConfig({ entities: ents, storage: 'direct' }), hassOf(st)).entities.buffer_top,
+      '#693: storage: direct hides a buffer whose sensor is mapped');
+    card.remove();
+    check(/parallel buffer: no, storage: direct/.test(C._diagnosticReport({ entities: ents, storage: 'direct' }, hassOf(st))), '#693: the report names storage: direct');
+    // Both forms at once: the merged one wins and the conflict is named.
+    check(same({ storage: 'buffer', series_buffer: true, hydraulic_separator: true }, { buffer: true }) && same({ narrow: 'all', narrow_focus: true }, { narrow_values: true }),
+      '#693: given twice, the merged form wins');
+    const conflicts = hfcAliasConflicts({ storage: 'buffer', series_buffer: true, narrow: 'all', narrow_focus: true, timeline: { hours: 12 }, timeline_hours: 24 });
+    check(JSON.stringify(conflicts) === JSON.stringify([{ key: 'storage: buffer', old: ['series_buffer'] }, { key: 'narrow: all', old: ['narrow_focus'] }, { key: 'timeline', old: ['timeline_hours'] }])
+      && !hfcAliasConflicts({ buffer: true, narrow_focus: true }).length, `#693: the conflicts are listed (${JSON.stringify(conflicts)})`);
+    // Values that do not exist are refused with the list.
+    let msg = ''; try { document.createElement('heatpump-flow-card').setConfig({ storage: 'tank' }); } catch (e) { msg = e.message; }
+    let msg2 = ''; try { document.createElement('heatpump-flow-card').setConfig({ narrow: 'tiny' }); } catch (e) { msg2 = e.message; }
+    check(/auto, direct, buffer, series_buffer, series_buffer_direct, separator, combined, separate/.test(msg) && /narrow must be one of: auto, all, minimal, focus/.test(msg2),
+      `#693: unknown values are refused (${msg} / ${msg2})`);
+    // Editor: one choice each; the form the card uses is the form written.
+    const h = hassOf(st);
+    const ed = document.createElement('heatpump-flow-card-editor'); let out;
+    ed.addEventListener('config-changed', (ev) => { out = ev.detail.config; });
+    ed.setConfig({ entities: ents, series_buffer: true }); ed.hass = h; await wait(10);
+    check(ed._form.data.storage === 'series_buffer' && ed._form.data.narrow === 'auto', '#693: the editor shows the flat options as one choice');
+    ed._changed({ ...ed._form.data, storage: 'buffer' });
+    check(out.buffer === true && !('series_buffer' in out) && !('storage' in out), `#693: a flat card stays flat (${JSON.stringify(out)})`);
+    ed._changed({ ...ed._form.data, storage: 'direct' });
+    check(out.storage === 'direct' && !('buffer' in out), `#693: "no buffer" is storage: direct (${JSON.stringify(out)})`);
+    ed._changed({ ...ed._form.data, narrow: 'focus' });
+    check(out.narrow_focus === true && !('narrow' in out), `#693: the narrow choice writes the flat option on a flat card (${JSON.stringify(out)})`);
+    ed.setConfig({ entities: ents, storage: 'series_buffer', narrow: 'all', series_bypass: false }); ed.hass = h; await wait(10);
+    check(ed._form.data.storage === 'series_buffer' && ed._warn.textContent.includes('storage: series_buffer applies; series_bypass is ignored'),
+      `#693: the editor names a key given twice (${ed._warn.textContent.slice(0, 160)})`);
+    ed._changed({ ...ed._form.data, title: 'x' });
+    check(out.storage === 'series_buffer' && out.narrow === 'all' && !('series_bypass' in out) && !('narrow_values' in out), `#693: a card in the merged form stays merged (${JSON.stringify(out)})`);
+    ed._changed({ ...ed._form.data, storage: 'series_buffer_direct', narrow: 'minimal' });
+    check(out.storage === 'series_buffer_direct' && out.narrow === 'minimal' && !('series_buffer' in out), `#693: another choice in the merged form (${JSON.stringify(out)})`);
+    ed._changed({ ...ed._form.data, storage: 'auto', narrow: 'auto' });
+    check(!('storage' in out) && !('narrow' in out) && !('series_buffer' in out), `#693: automatic writes nothing (${JSON.stringify(out)})`);
+    // "Automatic" says what it finds; "no buffer" says what it hides.
+    ed.setConfig({ entities: ents }); ed.hass = h; await wait(10);
+    const help = (name) => ed._form.computeHelper({ name });
+    check(help('storage') === HFC_EDITOR.en.storage_found.replace('{found}', HFC_EDITOR.en.storage_buffer), `#693: automatic names what it finds (${help('storage')})`);
+    ed.setConfig({ entities: ents, storage: 'direct' }); ed.hass = h; await wait(10);
+    const plain = { entities: { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c' } };
+    const asks = (c) => C._layoutQuestions(hfcFlatConfig(c), h, C._resolve(hfcFlatConfig(c), h)).some((q) => q.key === 'buffer');
+    check(help('storage') === HFC_EDITOR.en.storage_direct_help && asks(plain) && !asks({ ...plain, storage: 'direct' }),
+      '#693: "no buffer" says that it hides the sensors, and the assistant asks no buffer question then');
+    ed.remove();
+  }
+
+  // 67b. Review of #710: `buffer: false` with a mapped buffer sensor still draws the buffer, so the editor does not show it as
+  // "No buffer"; picking "No buffer" then writes storage: direct. "No buffer" next to a condenser in the tank also takes the
+  // condenser back, or the card would reject the configuration.
+  {
+    const st = toStates({ 'sensor.f': ['36', '°C'], 'sensor.r': ['31', '°C'], 'sensor.c': ['40', 'Hz'], 'sensor.bt': ['40', '°C'] });
+    const h = hassOf(st); const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', buffer_top: 'sensor.bt' };
+    const editor = (config) => { const ed = document.createElement('heatpump-flow-card-editor'); const got = {}; ed.addEventListener('config-changed', (ev) => { got.config = ev.detail.config; }); ed.setConfig(config); ed.hass = h; return [ed, got]; };
+    check(hfcStorageChoice({ buffer: false }) === 'auto', '#710: buffer: false is not "No buffer"');
+    let [ed, got] = editor({ entities: ents, buffer: false }); await wait(10);
+    check(ed._form.data.storage === 'auto', `#710: a card with buffer: false and a buffer sensor shows Automatic (${ed._form.data.storage})`);
+    ed._changed({ ...ed._form.data, storage: 'direct' });
+    check(got.config.storage === 'direct' && !('buffer' in got.config), `#710: "No buffer" then writes storage: direct (${JSON.stringify(got.config)})`);
+    const card = await mount(got.config, h);
+    check(!card._parts.buffer, '#710: and the sensor buffer is gone');
+    card.remove(); ed.remove();
+    [ed, got] = editor({ entities: ents, storage: 'combined', condenser: 'tank' }); await wait(10);
+    ed._changed({ ...ed._form.data, storage: 'direct' });
+    let err = '';
+    try { new C().setConfig(got.config); } catch (e) { err = e.message; }
+    check(got.config.storage === 'direct' && !('condenser' in got.config) && !err, `#710: "No buffer" takes the tank condenser back (${JSON.stringify(got.config)} ${err})`);
+    ed.remove();
+  }
+
+  // 67c. Review of #711/#712: writing the grouped form keeps what no single value stands for. buffer: false overrides a buffer the
+  // preset assumes, narrow_focus with narrow_values keeps the values in the focus view; both stay flat.
+  {
+    const all = ['storage', 'narrow'];
+    const g1 = hfcGroupConfig({ buffer: false }, all);
+    check(g1.buffer === false && !('storage' in g1), `#711: buffer: false stays (${JSON.stringify(g1)})`);
+    const g2 = hfcGroupConfig({ narrow_focus: true, narrow_values: true }, all);
+    check(g2.narrow_focus === true && g2.narrow_values === true && !('narrow' in g2), `#711: focus with all values stays flat (${JSON.stringify(g2)})`);
+    const g3 = hfcGroupConfig({ series_buffer: true, series_bypass: false, narrow_focus: true }, all);
+    check(g3.storage === 'series_buffer_direct' && g3.narrow === 'focus' && !('series_buffer' in g3) && !('narrow_focus' in g3), `#711: what one value stands for is still grouped (${JSON.stringify(g3)})`);
+    const g4 = hfcGroupConfig({ buffer: true, narrow_values: false }, all);
+    check(g4.storage === 'buffer' && g4.narrow === 'minimal' && !('buffer' in g4), `#711: buffer and minimal are grouped (${JSON.stringify(g4)})`);
+    [{ buffer: false }, { narrow_focus: true, narrow_values: true }, { series_buffer: true }, { hydraulic_separator: true, narrow_values: true }].forEach((c) => {
+      const back = hfcFlatConfig(hfcGroupConfig(c, all));
+      check(Object.keys(c).every((k) => back[k] === c[k]), `#711: the round trip keeps ${JSON.stringify(c)} (${JSON.stringify(back)})`);
+    });
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

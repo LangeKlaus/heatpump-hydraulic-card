@@ -7,6 +7,8 @@ The card works out how the house loses heat from the daily statistics that Home 
 - **Heating load** (`building_load`): the heating power at the design outdoor temperature, with the loss of the house beside it, the value to compare with a heat load calculation to EN 12831.
 - **Energy signature**: a chart in the details, section "Building", button "Energy signature": one point per heating day, the line through them, the loss of the house and the free heat between them.
 
+![The three building tiles and the energy signature in the details of the card (demo data)](../energy-signature.png)
+
 ## What it needs
 
 | | Needed | Where |

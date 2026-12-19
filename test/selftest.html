@@ -11024,6 +11024,55 @@
     check(card._wsCached('days|today', { type: 'x' }, (r) => r)?.[0] === 1 && card._statCache['days|today'].used >= now, 'a read marks the answer as used');
     card.remove();
   }
+  // 64. #699: the browser still runs an older script after an update. The card compares its version with the one HACS installed,
+  // read from the card's update entity, which is found by its link to this repository's releases (its id follows the repository
+  // name at install time). Only a card loaded from /hacsfiles/ is compared. Administrators see a hint on the card, the editor shows
+  // it above everything else and the diagnostic report names both versions.
+  {
+    const upd = (url, installed) => ({ state: 'on', attributes: { installed_version: installed, latest_version: installed, release_url: url } });
+    const mine = 'https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.24.0';
+    const states = {
+      'update.heatpump_flow_card_update': upd(mine, 'v0.24.0'),
+      'update.heatpump_flow_card_update_2': upd('https://github.com/Xerolux/heatpump-flow-card/releases/tag/v2.0.0', 'v2.0.0'),
+      'sensor.out': { state: '3', attributes: { unit_of_measurement: '°C' } },
+    };
+    const h = { ...hassOf(states), connection: {} };
+    check(hfcInstalledVersion(h) === '0.24.0', '#699: the installed version comes from the update entity with this repository\'s releases, without the v');
+    check(hfcInstalledVersion({ ...hassOf({ 'update.x': upd('https://github.com/Sturmi77/heatpump-flow-card/releases/tag/v0.9.0', '0.9.0') }), connection: {} }) === '0.9.0',
+      '#699: an installation from before the rename links to the old repository name');
+    check(hfcInstalledVersion({ ...hassOf({ 'update.heatpump_flow_card_update': upd('https://github.com/Xerolux/heatpump-flow-card/releases/tag/v2.0.0', '2.0.0') }), connection: {} }) === null,
+      '#699: the update entity of another project\'s card with the same name is not this card');
+    const hacs = '/hacsfiles/heatpump-hydraulic-card/heatpump-hydraulic-card.js?hacstag=1';
+    check(JSON.stringify(hfcStaleVersion(h, hacs, '0.23.1')) === JSON.stringify({ running: '0.23.1', installed: '0.24.0' })
+      && hfcStaleVersion(h, hacs, '0.24.0') === null && hfcStaleVersion(h, '/local/hfc-test/heatpump-hydraulic-card.js', '0.23.1') === null
+      && hfcStaleVersion({ ...hassOf({}), connection: {} }, hacs, '0.23.1') === null,
+      '#699: a different version only counts for a card loaded by HACS and with an update entity');
+    const url = C.hfcScriptUrl; const ver = HFC_VERSION;
+    const other = `${ver}-old`;
+    const hs = { ...hassOf({ ...states, 'update.heatpump_flow_card_update': upd(mine, `v${other}`) }), connection: {} };
+    try {
+      C.hfcScriptUrl = hacs;
+      const s = setups.find((x) => x.config.preset === 'lambda') || setups[0];
+      const admin = mount(s.config, { ...hassOf(toStates(s.states('heat'))), ...hs, states: { ...toStates(s.states('heat')), ...hs.states }, user: { is_admin: true } });
+      const user = mount(s.config, { ...hassOf(toStates(s.states('heat'))), ...hs, states: { ...toStates(s.states('heat')), ...hs.states }, user: { is_admin: false } });
+      await wait(20);
+      const hint = (c) => c.shadowRoot.getElementById('version-hint');
+      check(ok(admin) && !hint(admin).hidden && hint(admin).textContent.includes(`still runs version ${ver}`) && hint(admin).textContent.includes(`${other} installed`)
+        && /Reset frontend cache/.test(hint(admin).textContent), `#699: an administrator sees which version runs and which is installed (${hint(admin)?.textContent})`);
+      check(ok(user) && hint(user).hidden && !hint(user).textContent, '#699: other users see nothing');
+      admin.hass = { ...admin._hass, states: { ...admin._hass.states, 'update.heatpump_flow_card_update': upd(mine, `v${ver}`) } };
+      check(hint(admin).hidden, '#699: the hint goes away when the versions match');
+      const report = C._diagnosticReport(s.config, hs);
+      check(report.includes(`Installed by HACS: ${other} (this browser still runs ${ver}`), '#699: the diagnostic report names both versions');
+      check(!C._diagnosticReport(s.config, hassOf(toStates({}))).includes('Installed by HACS'), '#699: no line while the versions match or nothing is known');
+      admin.remove(); user.remove();
+      const ed = document.createElement('heatpump-flow-card-editor');
+      ed.setConfig({ ...s.config }); ed.hass = hs; await wait(10);
+      const alert = ed.shadowRoot?.querySelector('#version-stale') || ed.querySelector?.('#version-stale') || ed._warn?.querySelector('#version-stale');
+      check(!!alert && alert.textContent.includes(other), '#699: the editor shows the hint above everything else');
+      ed.remove();
+    } finally { C.hfcScriptUrl = url; }
+  }
 
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');

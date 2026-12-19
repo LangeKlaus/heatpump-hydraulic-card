@@ -114,7 +114,10 @@ mode_map:
 
 ## The card looks like an old version, or options are missing
 
-An old copy of the card is still loaded, usually the resource from before the rename. Delete the old resource and its folder ([Upgrading an installation from before the rename](INSTALLATION.md#upgrading-an-installation-from-before-the-rename)); the card shows a notification when it notices this.
+There are two causes:
+
+- **The browser still runs the old script after an update.** This is the common one. Reload the page; in the companion app use Settings → Companion app → Troubleshooting (Android) or Debugging (iOS) → Reset frontend cache. The card notices this when HACS installed it: administrators see a hint on the card ("This browser still runs version …"), the editor shows it at the top, and the diagnostic report has a line "Installed by HACS". The check needs the card's update entity from HACS; a card installed by hand is not compared.
+- **An old copy of the card is still loaded**, usually the resource from before the rename. Delete the old resource and its folder ([Upgrading an installation from before the rename](INSTALLATION.md#upgrading-an-installation-from-before-the-rename)); the card shows a notification when it notices this.
 
 ## Which entities does the card use, and where do they come from?
 

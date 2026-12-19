@@ -4703,7 +4703,8 @@ const HFC_NARROW_CHOICES = Object.keys(HFC_NARROW_FORMS);
 // The merged value that the flat options of a configuration stand for. `combined` is the resolved storage (also from the preset).
 const hfcStorageChoice = (c, combined = c?.storage === 'combined') => (combined ? 'combined' : c?.storage === 'direct' ? 'direct'
   : c?.series_buffer ? (c.series_bypass === false ? 'series_buffer_direct' : 'series_buffer') : c?.buffer === true ? 'buffer'
-    : c?.hydraulic_separator ? 'separator' : c?.buffer === false ? 'direct' : 'auto');
+    // buffer: false only turns off a buffer the preset assumes; a mapped buffer sensor still draws one, so it is not "No buffer".
+    : c?.hydraulic_separator ? 'separator' : 'auto');
 const hfcNarrowChoice = (c) => (c?.narrow_focus === true ? 'focus' : c?.narrow_values === true ? 'all' : c?.narrow_values === false ? 'minimal' : 'auto');
 // Options given twice, in the merged or block form and as the flat key: the merged form wins (hfcFlatConfig), the editor says so and
 // leaves the flat key out when it saves. [{ key, old: [flat keys] }]
@@ -13434,7 +13435,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._narrowShown = hfcNarrowChoice(this._config);
     // What "Automatic" finds now: the combined storage, a buffer from the sensors or the heat generator, or none.
     this._storageFound = stored.storage === 'combined' ? 'combined'
-      : ['buffer_top', 'buffer_mode'].some((k) => r.entities[k] && this._hass.states[r.entities[k]]) || defaults.buffer === true ? 'buffer' : 'direct';
+      : ['buffer_top', 'buffer_mode'].some((k) => r.entities[k] && this._hass.states[r.entities[k]]) || (defaults.buffer === true && this._config.buffer !== false) ? 'buffer' : 'direct';
     const ctlChoices = HeatpumpFlowCard._controlChoices(this._config, this._hass, this._config.controls ?? this._presetControls);
     this._ctlChoices = ctlChoices;
     const derived = HeatpumpFlowCard._derivedValues(r, this._hass);
@@ -13697,7 +13698,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     if (!value.storage || (value.storage === storedBefore.storage && this._config.storage === undefined)
       || value.storage === HeatpumpFlowCard._storageOf({}, found).storage) delete config.storage;
     // The condenser belongs to the combined storage; back to separate storages also takes it back.
-    if (value.storage === 'separate' || !value.condenser || value.condenser === HeatpumpFlowCard._storageOf({ storage: 'combined' }, found).condenser
+    if (value.storage === 'separate' || ['separate', 'direct'].includes(config.storage) || config.buffer === true || config.series_buffer === true
+      || !value.condenser || value.condenser === HeatpumpFlowCard._storageOf({ storage: 'combined' }, found).condenser
       || (value.condenser === storedBefore.condenser && this._config.condenser === undefined)) delete config.condenser;
     // Water lines chosen where the preset found a condenser in the tank: the combined storage stays, now by configuration.
     if (config.condenser === 'water' && value.storage === 'combined') config.storage = 'combined';

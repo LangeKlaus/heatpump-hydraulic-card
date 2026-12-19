@@ -11262,6 +11262,29 @@
     ed.remove();
   }
 
+  // 67b. Review of #710: `buffer: false` with a mapped buffer sensor still draws the buffer, so the editor does not show it as
+  // "No buffer"; picking "No buffer" then writes storage: direct. "No buffer" next to a condenser in the tank also takes the
+  // condenser back, or the card would reject the configuration.
+  {
+    const st = toStates({ 'sensor.f': ['36', '°C'], 'sensor.r': ['31', '°C'], 'sensor.c': ['40', 'Hz'], 'sensor.bt': ['40', '°C'] });
+    const h = hassOf(st); const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', buffer_top: 'sensor.bt' };
+    const editor = (config) => { const ed = document.createElement('heatpump-flow-card-editor'); const got = {}; ed.addEventListener('config-changed', (ev) => { got.config = ev.detail.config; }); ed.setConfig(config); ed.hass = h; return [ed, got]; };
+    check(hfcStorageChoice({ buffer: false }) === 'auto', '#710: buffer: false is not "No buffer"');
+    let [ed, got] = editor({ entities: ents, buffer: false }); await wait(10);
+    check(ed._form.data.storage === 'auto', `#710: a card with buffer: false and a buffer sensor shows Automatic (${ed._form.data.storage})`);
+    ed._changed({ ...ed._form.data, storage: 'direct' });
+    check(got.config.storage === 'direct' && !('buffer' in got.config), `#710: "No buffer" then writes storage: direct (${JSON.stringify(got.config)})`);
+    const card = await mount(got.config, h);
+    check(!card._parts.buffer, '#710: and the sensor buffer is gone');
+    card.remove(); ed.remove();
+    [ed, got] = editor({ entities: ents, storage: 'combined', condenser: 'tank' }); await wait(10);
+    ed._changed({ ...ed._form.data, storage: 'direct' });
+    let err = '';
+    try { new C().setConfig(got.config); } catch (e) { err = e.message; }
+    check(got.config.storage === 'direct' && !('condenser' in got.config) && !err, `#710: "No buffer" takes the tank condenser back (${JSON.stringify(got.config)} ${err})`);
+    ed.remove();
+  }
+
   // 68. #682 / #693, PR 3: the blocks boiler, pressure and pumps, the run options in timeline, and circuits as a list. Each reads as
   // the flat keys of before (same card from both forms); `pumps.hide` stands for the entities of a pump set to null; an entry of
   // `circuits` carries name, type, pump name and its entities. The editor writes the form the card uses.

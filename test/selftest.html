@@ -9482,7 +9482,8 @@
       card.remove(); return out;
     };
     const heat = await view('heat');
-    check(heat.slot && heat.height === '0 0 1000 650' && heat.name === 'Unit 2', `the unit at the buffer is drawn under the heat pump, the drawing 650 units high (${heat.height}, ${heat.name})`);
+    // The demo gives unit 2 its own keys (block 61): a status line makes its box taller, its air inlet the drawing 686 units high.
+    check(heat.slot && heat.height === '0 0 1000 686' && heat.name === 'Unit 2', `the unit at the buffer is drawn under the heat pump, the drawing 686 units high (${heat.height}, ${heat.name})`);
     check(heat.box && heat.fan && heat.ubVl && heat.ubRl && heat.vl && heat.vlBuf, 'both units heat: the unit at the buffer and its pipes run, the heat pump heats the buffer through the valve');
     check(/^2,150 W → 7\.4 kW$/.test(heat.hp) && heat.cop === 'COP 3.4', `the heat pump box shows the unit at the valve, without the meter of the unit at the buffer (${heat.hp} · ${heat.cop})`);
     // A two-line status pushes the COP down to y 420, where the pipes of a ground loop leave the box: in the larger type of a narrow
@@ -9813,7 +9814,7 @@
   }
 
 
-  // 45. #392: further room temperatures. Each entry of `rooms` is one row below the rows of the circuits, with name, temperature and
+  // 46. #392: further room temperatures. Each entry of `rooms` is one row below the rows of the circuits, with name, temperature and
   // humidity only: no target, no comfort dot, a tap opens its temperature. A plain entity id takes the friendly name; an entry without
   // a sensor is left out; at most six rows in the house; the editor field stands after the room temperature and writes to the top level.
   {
@@ -9891,7 +9892,7 @@
     ed.remove();
   }
 
-  // 45. Discussion #423: the tray heater line alone was hard to make out on a phone. Its right end carries a small heating element,
+  // 47. Discussion #423: the tray heater line alone was hard to make out on a phone. Its right end carries a small heating element,
   // a plate with a heating wire across the bottom edge of the heat pump block: grey while off, in the heater colour while on. It stays
   // on the straight part of the edge, right of the COP (also with two status lines) and clear of the air inlet line in every language.
   {
@@ -9943,7 +9944,7 @@
     check(!clash.length, `the heating element keeps 2 units from the COP, the power and the air inlet line (${clash.join(', ') || 'no clash'})`);
   }
 
-  // 46. #173: with a unit at the buffer the heat pump box showed "Heating · 2 of 2 units" (and "Defrost · 2 of 2 units"), although
+  // 48. #173: with a unit at the buffer the heat pump box showed "Heating · 2 of 2 units" (and "Defrost · 2 of 2 units"), although
   // its values are those of the units at the valve only. The count now takes the units at the valve, and none for a single one;
   // without a unit at the buffer it stays as it was.
   {
@@ -9966,7 +9967,7 @@
     check(three.includes('UNITS 1/2'), `two units at the valve, one running, and one at the buffer: the box counts 1 of 2 (${three})`);
   }
 
-  // 45. COP per month: a heat counter whose statistics began late in a month (a template helper made on 30 November) has only
+  // 49. COP per month: a heat counter whose statistics began late in a month (a template helper made on 30 November) has only
   // the last hours of that month, the electricity counter all of it; the row showed 8.0 kWh heat, 395 kWh electricity, COP 0.02.
   // The month in which a counter's statistics began (its sum equals its change: nothing was summed before) is left out.
   {
@@ -10008,7 +10009,7 @@
     card.remove();
   }
 
-  // 46. COP per month without a heat total: a Nefit EnviLine on EMS-ESP has no usable "total energy supplied" (it reads the heater
+  // 50. COP per month without a heat total: a Nefit EnviLine on EMS-ESP has no usable "total energy supplied" (it reads the heater
   // rod's energy, #349), so the table was missing or needed a template helper whose statistics began only when it was made. The
   // heat counters of heating, hot water and cooling add up to the heat instead, with their whole history (the owner's figures).
   {
@@ -10049,7 +10050,7 @@
     card.remove();
   }
 
-  // 47. HeishaMon: the second fan of a T-CAP (#574) and the rod in the hot-water tank (HeishaMon discussion #1025). Fan 2 only
+  // 51. HeishaMon: the second fan of a T-CAP (#574) and the rod in the hot-water tank (HeishaMon discussion #1025). Fan 2 only
   // on a T-CAP; the rod from the external heater output only with hot water installed, an external DHW heater and the tank
   // heater permitted. In every other case the keys stay empty, as before.
   {
@@ -10076,7 +10077,7 @@
     check(!without.length, `no rod in the tank otherwise (${without.map(([name]) => name).join(', ') || 'none mapped'})`);
   }
 
-  // 48. COP per month with a counter that never moves (review of #610): a cooling counter on a heat pump that never cools has sum 0
+  // 52. COP per month with a counter that never moves (review of #610): a cooling counter on a heat pump that never cools has sum 0
   // and change 0 in every month. Each of those rows looked like the month its statistics began, the cooling counter had no month
   // left and the whole table was gone. Statistics begin only in the first row a counter returns; a later month whose sum equals
   // its change (the first summer of cooling) is a counter that did not move before.
@@ -10109,7 +10110,7 @@
     card.remove();
   }
 
-  // 49. #612: the outdoor unit drawing covered the heat pump title: the Vitocal started at the title's baseline, the large Aquarea, the
+  // 53. #612: the outdoor unit drawing covered the heat pump title: the Vitocal started at the title's baseline, the large Aquarea, the
   // large aroTHERM plus, the EnviLine and, in Firefox, the cap of the white Bosch tall casings reached into its descenders on a narrow card. Every drawing in every size starts below the
   // title at its largest type and ends above the status line.
   {
@@ -10136,7 +10137,7 @@
     }
   }
 
-  // 50. #616: long runs leave few earlier heating runs in the timeline window. With fewer than two there, the comparison reads the
+  // 54. #616: long runs leave few earlier heating runs in the timeline window. With fewer than two there, the comparison reads the
   // runs of the last 7 days: a 6-hour window with one run (4 to 2 h ago), earlier runs 30 to 22 h and 60 to 50 h ago. The window
   // query stays as it is; the query of the last days is made only once the comparison needs it.
   {
@@ -10197,7 +10198,7 @@
     k2.remove();
   }
 
-  // 51. #427: energy signature of the building. One line over the heating days, mean heating power = H × (room − outdoor) − G, from
+  // 55. #427: energy signature of the building. One line over the heating days, mean heating power = H × (room − outdoor) − G, from
   // one query of the daily statistics; the heating limit is where the line reaches zero. A value needs enough days over enough
   // outdoor spread; a loose fit is only a guide value.
   {
@@ -10520,7 +10521,7 @@
       '#427: HeishaMon maps the one heating cutoff of the heat pump');
   }
 
-  // 52. #630: a series buffer with temperature sensors of its own (top, middle, bottom) shows their values in the tank and takes its
+  // 56. #630: a series buffer with temperature sensors of its own (top, middle, bottom) shows their values in the tank and takes its
   // colour from them; its name moves above the tank. Without them the tank keeps the tint of the return. The sensors do not turn it
   // into a parallel buffer.
   {
@@ -10568,7 +10569,7 @@
       `#630: the editor offers the three sensors (${lab({ name: 'series_buffer_top' })})`);
   }
 
-  // 53. #315: the house overview wrote "19.4 / 20.0 °C" without saying which value is the target. A row now shows the room
+  // 57. #315: the house overview wrote "19.4 / 20.0 °C" without saying which value is the target. A row now shows the room
   // temperature and names the target ("Target 20.0") only while the room is more than 0.5 K off it, as the comfort dot does; the
   // label names both values in words. The named target stands in smaller type and fits beside the name column in every language.
   {
@@ -10661,7 +10662,7 @@
     check(nfBad.length === 0 && nfShrunk === 2, `#315: the named target of a two-line row fits the house in ${langs.length} languages, in a wide font by smaller type (${nfShrunk}; ${nfBad.join(' | ')})`);
   }
 
-  // 54. 0.23.1, Codex review of #661 and #664–#670: a rolling COP over a summed electricity takes the days every counter has; the
+  // 58. 0.23.1, Codex review of #661 and #664–#670: a rolling COP over a summed electricity takes the days every counter has; the
   // colours of the PV legend; a layout rebuild when the energy signature or a series buffer sensor comes; the editor asks the
   // building start with the default tiles too; the lt and hu texts of the run comparison keep their number of days.
   {
@@ -10702,7 +10703,7 @@
     check(/\{d\}/.test(HFC_I18N.lt.run_cmp_loading) && /\{d\}/.test(HFC_I18N.hu.run_cmp_loading), `0.23.1: lt and hu name the days of the run comparison (${HFC_I18N.lt.run_cmp_loading} / ${HFC_I18N.hu.run_cmp_loading})`);
   }
 
-  // 55. Usability: the editor groups its options by topic instead of one long "Advanced" list: installation and drawing, heating
+  // 59. Usability: the editor groups its options by topic instead of one long "Advanced" list: installation and drawing, heating
   // circuits, the sensors, tiles and quick controls, building and costs, timeline and details, display, expert settings. The building
   // (design outdoor temperature, start, heating limit of each circuit) and the price stand in one section, whichever tiles are chosen.
   {
@@ -10744,7 +10745,7 @@
     ed.remove();
   }
 
-  // 56. #681: what the energy signature needs and what it lacks, one line per prerequisite, in the editor (section "Building and
+  // 60. #681: what the energy signature needs and what it lacks, one line per prerequisite, in the editor (section "Building and
   // costs") and in the diagnostic report; days that scatter come with the first day from which they follow one line.
   // #682: the options building and timeline as blocks; the flat keys stay valid and the editor writes the blocks.
   {
@@ -10849,6 +10850,162 @@
     ed2._changed({ ...ed2._form.data });
     check(JSON.stringify(out.timeline) === JSON.stringify({ hours: 24 }), `#682: an old flat configuration is written as blocks when the editor saves it (${JSON.stringify(out)})`);
     ed2.remove();
+  }
+
+  // 61. #173 for 0.24: keys of a single unit. `defrost` of a unit keeps the defrost with that unit: while it defrosts it adds no
+  // heat and has no live COP (unit 1 showed COP 17.3 during its defrost), and the defrost of the unit at the buffer stays out of
+  // the heat pump box. The unit at the buffer draws its status after the name (`mode`, `defrost`), its fan by `fan_speed`, its air
+  // inlet under its box (`source_in`) and the temperatures of its own pipes (`flow`, `return`), which also colour them. The status
+  // has its own line under the name (the box grows to y 652), so the card's words are never shortened for a long name. Without
+  // these keys the slot stays as in 0.22.
+  {
+    const demo = setups.find((s) => s.name === 'Cascade, second unit at the buffer');
+    const [u1, u2] = demo.config.units;
+    const view = async (scenario, patch = {}, cfg = demo.config) => {
+      const card = mount(cfg, hassOf(toStates({ ...demo.states(scenario), ...patch }))); await wait(20);
+      const root = card.shadowRoot; const txt = (id) => root.getElementById(id)?.textContent ?? null;
+      const cls = (id, c) => !!root.getElementById(id)?.classList.contains(c);
+      const out = { card, units: card._units(), hp: txt('t-hp-power'), cop: txt('t-hp-cop'), hpThaw: cls('hp-box', 'defrost'), name: txt('t-ub-name'), status: txt('t-ub-status'),
+        boxH: root.getElementById('ub-box')?.getAttribute('height'),
+        ub: txt('t-ub-power'), ubCop: txt('t-ub-cop'), ubOn: cls('ub-box', 'on'), ubThaw: cls('ub-box', 'defrost'), fan: cls('fan-ub', 'on'),
+        vl: txt('t-ub-vl'), rl: txt('t-ub-rl'), src: txt('t-ub-src'), vlColor: root.getElementById('p-ub-vl')?.style.getPropertyValue('--pc'),
+        rlColor: root.getElementById('p-ub-rl')?.style.getPropertyValue('--pc'), height: root.getElementById('svg')?.getAttribute('viewBox') };
+      return out;
+    };
+    // Unit 1 defrosts, unit 2 heats the buffer (the case of the report).
+    const thaw = await view('defrost');
+    check(thaw.units[0].defrost && thaw.units[0].heat === 0 && Number.isNaN(thaw.units[0].cop) && thaw.units[0].complete && !thaw.units[1].defrost,
+      `unit 1 defrosts by its own defrost: no heat, no live COP, its pair still complete; unit 2 does not defrost (${JSON.stringify(thaw.units.map((u) => [u.defrost, u.heat, u.cop]))})`);
+    check(thaw.hpThaw && thaw.hp === '180 W' && thaw.cop === '', `the heat pump box defrosts and shows the power alone, no heat and no COP (${thaw.hp} · "${thaw.cop}")`);
+    check(thaw.name === 'Unit 2' && thaw.status === 'Heating' && thaw.ub === '1,390 W → 4.6 kW' && thaw.ubCop === 'COP 3.3' && !thaw.ubThaw, `unit 2 keeps heating with its own COP (${thaw.status} · ${thaw.ub} · ${thaw.ubCop})`);
+    thaw.card.remove();
+    const tiles = mount({ ...demo.config, tiles: ['power', 'cop_live'] }, hassOf(toStates(demo.states('defrost')))); await wait(20);
+    const tileText = [...tiles.shadowRoot.querySelectorAll('#stats .stat .sv')].map((x) => x.textContent.trim()).join(' | '); tiles.remove();
+    check(tileText === '1,570 W | 2.9', `the tiles count the defrosting unit with its power and no heat: 4.6 kW / 1,570 W (${tileText})`);
+    // Unit 2 defrosts, unit 1 heats: the heat pump box keeps heating with its COP, the box of unit 2 says defrost.
+    const thaw2 = await view('heat', { 'sensor.cc_unit2_mode': 'defrost' });
+    check(!thaw2.hpThaw && thaw2.hp === '2,150 W → 7.4 kW' && thaw2.cop === 'COP 3.4' && !thaw2.card._defrostOn(),
+      `the defrost of the unit at the buffer stays out of the heat pump box (${thaw2.hp} · ${thaw2.cop})`);
+    check(thaw2.status === 'Defrost' && thaw2.ub === '1,370 W' && thaw2.ubCop === '' && thaw2.ubOn && thaw2.ubThaw,
+      `the box of unit 2 says defrost, shows its power alone and takes the defrost colour (${thaw2.status} · ${thaw2.ub})`);
+    const ids = thaw2.card._thawIds(); const valveIds = thaw2.card._thawIds('valve');
+    check(ids.join() === 'binary_sensor.cc_defrost,sensor.cc_unit2_mode' && valveIds.join() === 'binary_sensor.cc_defrost',
+      `the timeline and the defrost counts take the defrost of every unit, the heat pump box only those at the valve (${ids.join()} / ${valveIds.join()})`);
+    thaw2.card.remove();
+    // A `defrost` of the card and of a unit together: the list holds each entity once.
+    const both = mount({ ...demo.config, entities: { ...demo.config.entities, defrost: 'binary_sensor.cc_defrost' } }, hassOf(toStates(demo.states('heat')))); await wait(20);
+    check(both._thawIds().join() === 'binary_sensor.cc_defrost,sensor.cc_unit2_mode', `a defrost entity of the card and of a unit counts once (${both._thawIds().join()})`);
+    both.remove();
+    // Status, fan, air inlet and the unit's own pipe temperatures.
+    const heat = await view('heat');
+    check(heat.vl === 'VL 39.0 °C' && heat.rl === 'RL 33.1 °C' && heat.src === 'Air inlet -2.1 °C' && heat.boxH === '104' && heat.height === '0 0 1000 686',
+      `unit 2 shows its own flow and return at its pipes, its status in a taller box and its air inlet under it (${heat.vl} · ${heat.rl} · ${heat.src} · box ${heat.boxH} · ${heat.height})`);
+    check(heat.vlColor === heat.card._vlColor(39) && heat.rlColor === heat.card._rlColor(33.1), `its pipes take the colours of its own flow and return (${heat.vlColor} / ${heat.rlColor})`);
+    check(heat.fan, 'its fan turns with its own fan speed');
+    heat.card.remove();
+    const still = await view('heat', { 'sensor.cc_unit2_fan': ['0', 'rpm'] });
+    check(!still.fan && still.ubOn, 'a fan speed of 0 stops the fan of the running unit');
+    still.card.remove();
+    const off = await view('idle');
+    check(off.status === 'Off' && !off.ubOn, `a standing unit with mode off says off (${off.status})`);
+    off.card.remove();
+    const standby = await view('idle', { 'sensor.cc_unit2_mode': 'heating' });
+    check(standby.status === 'Standby', `a mode that says heating while the unit stands reads as standby (${standby.status})`);
+    standby.card.remove();
+    // Without the keys the slot is drawn as in 0.22; the pipes take the buffer's colours.
+    const plainCfg = { ...demo.config, units: [u1, { name: 'Unit 2', power: u2.power, heat: u2.heat, heat_max_age: 0, target: 'buffer' }] };
+    const plain = await view('heat', {}, plainCfg);
+    check(plain.name === 'Unit 2' && plain.status === null && plain.vl === null && plain.rl === null && plain.src === null && plain.boxH === '78' && plain.height === '0 0 1000 650'
+      && plain.vlColor === plain.card._vlColor(38.4), `without own keys the unit at the buffer keeps the slot of 0.22 (${plain.name} · box ${plain.boxH} · ${plain.height})`);
+    plain.card.remove();
+    const onlyThaw = await view('heat', {}, { ...demo.config, units: [u1, { ...u2, mode: undefined, fan_speed: undefined, source_in: undefined, flow: undefined, return: undefined }] });
+    check(onlyThaw.status === 'Heating' && onlyThaw.vl === null && onlyThaw.height === '0 0 1000 664', `with only its defrost the unit shows heating or defrost by its power, in the taller box (${onlyThaw.status} · ${onlyThaw.height})`);
+    onlyThaw.card.remove();
+    // Unavailable entities of the unit: no status, no values, the colours of the buffer.
+    const gone = await view('heat', { 'sensor.cc_unit2_mode': 'unavailable', 'sensor.cc_unit2_flow': 'unavailable', 'sensor.cc_unit2_air': 'unknown' });
+    check(gone.vl === '' && gone.src === '' && gone.vlColor === gone.card._vlColor(38.4) && gone.status === 'Heating',
+      `unavailable entities of the unit leave their values out and fall back to the buffer (${gone.status} · "${gone.vl}")`);
+    gone.card.remove();
+    // Diagnostic report and validation.
+    const report = C._diagnosticReport(demo.config, hassOf(toStates(demo.states('heat'))));
+    check(['unit 1 defrost: binary_sensor.cc_defrost', 'unit 2 mode: sensor.cc_unit2_mode', 'unit 2 fan_speed: sensor.cc_unit2_fan', 'unit 2 source_in: sensor.cc_unit2_air',
+      'unit 2 flow: sensor.cc_unit2_flow', 'unit 2 return: sensor.cc_unit2_return'].every((t) => report.includes(t)), 'the diagnostic report lists the keys of each unit');
+    const refuse = (cfg) => { try { new C().setConfig(cfg); return ''; } catch (err) { return err.message; } };
+    const u = (extra) => ({ power: 'sensor.p', heat: 'sensor.h', ...extra });
+    check(refuse({ units: [u({ defrost: ['sensor.a', 'sensor.b'], mode: 'sensor.m', fan_speed: 'sensor.f', source_in: 'sensor.s', flow: 'sensor.v', return: 'sensor.r' })] }) === '',
+      'a unit accepts defrost (also a list), mode, fan_speed, source_in, flow and return');
+    check(/units: mode must be an entity id$/.test(refuse({ units: [u({ mode: ['sensor.m'] })] })) && /units: defrost must be an entity id or a list of them/.test(refuse({ units: [u({ defrost: 5 })] }))
+      && /units: flow must be an entity id/.test(refuse({ units: [u({ flow: '' })] })), 'a wrong key of a unit is rejected with its name');
+  }
+
+  // 62. Review of #173 for 0.24: a unit defrosts only while it runs, as the heat pump box does; with two units at the valve the box
+  // counts the defrosting units, not the running ones ("Defrost · 2 of 2 units" read as if both defrosted). The unit's own flow and
+  // return are read in their unit (°F), the editor keeps the keys of a unit, and the run details and defrost counts ask the history
+  // of every unit's defrost.
+  {
+    const demo = setups.find((s) => s.name === 'Cascade, second unit at the buffer');
+    const [u1, u2] = demo.config.units;
+    const show = async (cfg, scenario, patch = {}) => {
+      const card = mount(cfg, hassOf(toStates({ ...demo.states(scenario), ...patch }))); await wait(20);
+      return { card, units: card._units(), hp: card.shadowRoot.getElementById('t-hp-status')?.textContent || '', status: card.shadowRoot.getElementById('t-ub-status')?.textContent ?? null,
+        vl: card.shadowRoot.getElementById('t-ub-vl')?.textContent ?? null, rl: card.shadowRoot.getElementById('t-ub-rl')?.textContent ?? null,
+        vlColor: card.shadowRoot.getElementById('p-ub-vl')?.style.getPropertyValue('--pc') };
+    };
+    // Both units at the valve (no buffer slot), unit 1 defrosts while unit 2 heats.
+    const valveCfg = { ...demo.config, units: [u1, { ...u2, target: undefined }] };
+    const both = await show(valveCfg, 'defrost');
+    check(both.units[0].defrost && both.units[1].running && !both.units[1].defrost && /Defrost/.test(both.hp) && /1 of 2 units/.test(both.hp) && !/2 of 2/.test(both.hp),
+      `the heat pump box counts the defrosting unit, not both running ones (${both.hp})`);
+    both.card.remove();
+    const heating = await show(valveCfg, 'heat');
+    check(/2 of 2 units/.test(heating.hp) && !/Defrost/.test(heating.hp), `without a defrost the box counts the running units (${heating.hp})`);
+    heating.card.remove();
+    // A defrost flag of a standing unit: no defrost, the status follows the mode.
+    const standing = await show(demo.config, 'idle', { 'sensor.cc_unit2_mode': 'defrost' });
+    check(!standing.units[1].running && !standing.units[1].defrost && standing.status === 'Standby', `a standing unit does not defrost; its box says standby (${standing.status})`);
+    standing.card.remove();
+    // Flow and return of the unit in °F.
+    const fahr = await show(demo.config, 'heat', { 'sensor.cc_unit2_flow': ['102.2', '°F'], 'sensor.cc_unit2_return': ['91.58', '°F'] });
+    check(fahr.vl === 'VL 39.0 °C' && fahr.rl === 'RL 33.1 °C' && fahr.vlColor === fahr.card._vlColor(39), `the unit's own flow and return in °F are read in °C (${fahr.vl} · ${fahr.rl})`);
+    // Run details and defrost counts ask the history of the defrost of every unit.
+    const asked = [];
+    fahr.card._wsCached = (key, msg) => { asked.push(msg.entity_ids); return null; };
+    fahr.card._runFigures({ from: Date.now() - 3600000, to: Date.now() - 60000, kind: 'heating', ongoing: false });
+    fahr.card._historyCount({ counter: null }, 'today');
+    check(asked.length === 2 && asked.every((ids) => ids.includes('binary_sensor.cc_defrost') && ids.includes('sensor.cc_unit2_mode')),
+      `the run details and the defrost counts read the defrost of both units (${JSON.stringify(asked)})`);
+    fahr.card.remove();
+    // The editor keeps the keys of a unit when another option changes.
+    const ed = document.createElement('heatpump-flow-card-editor'); let out;
+    ed.addEventListener('config-changed', (ev) => { out = ev.detail.config; });
+    ed.setConfig(demo.config); ed.hass = hassOf(toStates(demo.states('heat'))); await wait(20);
+    ed._changed({ ...ed._form.data, title: 'Cascade' });
+    check(out?.title === 'Cascade' && JSON.stringify(out.units) === JSON.stringify(demo.config.units), `the editor keeps every key of the units (${JSON.stringify(out?.units?.[1])})`);
+  }
+
+  // 63. Review for 0.24: the answers of statistics and history queries were kept for good. Every heating run (the tile of the last
+  // run, the comparison) and every day has a key of its own, so a wall panel left open for weeks kept the history of hundreds of
+  // runs. An answer nobody has read for an hour is dropped when a new query starts (at most every ten minutes); one still asked
+  // for, read recently or under way stays.
+  {
+    const card = mount({ preset: 'none', entities: {} }, hassOf(toStates({}))); await wait(10);
+    const now = Date.now(); const hour = HFC_STAT_CACHE.unused;
+    let asked = 0; card._hass = { ...card._hass, callWS: () => { asked++; return new Promise(() => {}); } };
+    card._statCache = {
+      'run|old': { v: { a: 1 }, t: now - 3 * hour },
+      'run|read': { v: { b: 1 }, t: now - 3 * hour, used: now - 60000 },
+      'run|loading': { req: true, t: now - 3 * hour },
+      'days|today': { v: [1], t: now - 60000 },
+    };
+    card._statPruned = 0;
+    card._wsCached('run|new', { type: 'x' }, (r) => r);
+    const keys = Object.keys(card._statCache).sort().join();
+    check(keys === 'days|today,run|loading,run|new,run|read' && asked === 1, `answers unread for an hour are dropped, the rest stays (${keys})`);
+    card._statCache['run|old'] = { v: 1, t: now - 3 * hour };
+    card._wsCached('run|newer', { type: 'x' }, (r) => r);
+    check('run|old' in card._statCache, 'the cache is looked through at most every ten minutes');
+    check(card._wsCached('days|today', { type: 'x' }, (r) => r)?.[0] === 1 && card._statCache['days|today'].used >= now, 'a read marks the answer as used');
+    card.remove();
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

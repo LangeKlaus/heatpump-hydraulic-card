@@ -8,5 +8,6 @@ Each guide explains one feature from start to finish: what it shows, what it nee
 | [Tiles](tiles.md) | Tiles and quick controls, Building and costs (price) |
 | [Heat loss of the building](building.md) | Building and costs |
 | [Timeline and runs](timeline.md) | Timeline and details |
+| [Cascade of outdoor units](cascade.md) | YAML only |
 
 The editor sections, top to bottom: the basics (preset, title, circuits, layout, theme), **Installation and drawing**, **Heating circuits**, the sensors of each component, **Tiles and quick controls**, **Building and costs**, **Timeline and details**, **Display** and **Expert settings**.

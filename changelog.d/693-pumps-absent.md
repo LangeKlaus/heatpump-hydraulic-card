@@ -1,1 +1,0 @@
-- "Pumps that do not exist" in the editor, in the Simple and the Expert view (#693): it lists every pump the card finds an entity for, and a ticked pump is not drawn. It writes `pumps.hide` on a card with the pumps block, otherwise the null entities and switches of before.

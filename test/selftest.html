@@ -49,14 +49,19 @@
       : m.type === 'energy/get_prefs' && energy ? Promise.resolve(energy) : Promise.reject(new Error('n/a'))),
     callService: () => Promise.resolve(),
   });
-  const mount = (config, hass) => {
+  // Since 0.24 a card without a narrow option shows the phone focus below 500 px (#694). The tests written for the older choice by
+  // room keep it with narrow_focus: false; mountPhone draws the default, and the tests of #694 use it.
+  const legacy = (config) => (config && typeof config === 'object' && !Array.isArray(config)
+    && !['narrow', 'narrow_values', 'narrow_focus'].some((k) => k in config) ? { ...config, narrow_focus: false } : config);
+  const mount = (config, hass, phone = false) => {
     C._energyPrefs = null; C._energyPrefsValue = null;
     const card = document.createElement('heatpump-flow-card');
-    card.setConfig(config);
+    card.setConfig(phone ? config : legacy(config));
     document.body.appendChild(card);
     card.hass = hass; card.hass = { ...hass };
     return card;
   };
+  const mountPhone = (config, hass) => mount(config, hass, true);
   // Rendered without an error: the drawing, or the start state of a card without preset and entities (#142).
   const ok = (card) => !card._failed && (!!card.shadowRoot.getElementById('svg') || !!card.shadowRoot.getElementById('start-hint'));
 
@@ -6033,12 +6038,12 @@
     check(q(c, 'house-row2').getAttribute('role') === 'button' && /Attic: Room 19\.4 °C, Target 20\.0 °C; below target/.test(q(c, 'house-row2').getAttribute('aria-label') || ''),
       'room row has a complete accessible label');
     const longName = 'Very long upstairs heating circuit name';
-    c.setConfig({ ...cfg, hc2_name: longName }); c.hass = hassOf(toStates(states)); await wait(20); c._a11y(true);
+    c.setConfig(legacy({ ...cfg, hc2_name: longName })); c.hass = hassOf(toStates(states)); await wait(20); c._a11y(true);
     const clippedName = q(c, 'house-row2').querySelector('.house-row-name');
     check(/polygon\(.+80px/.test(getComputedStyle(clippedName).clipPath)
       && (q(c, 'house-row2').getAttribute('aria-label') || '').startsWith(longName),
     'long room names are visually constrained before the temperatures and remain complete for assistive technology');
-    c.setConfig(cfg); c.hass = hassOf(toStates(states)); await wait(20);
+    c.setConfig(legacy(cfg)); c.hass = hassOf(toStates(states)); await wait(20);
     let ev = []; c.addEventListener('hass-more-info', (e) => ev.push(e.detail.entityId)); tap(c, 't-house-room2');
     check(ev.join() === 'sensor.attic', 'a tap on the overview row opens the room sensor');
     states['sensor.attic'] = { ...states['sensor.attic'], state: 'unavailable' }; c.hass = hassOf(toStates(states));
@@ -6050,7 +6055,7 @@
     'narrow cards keep every room-row label inside the house');
     // The name column clips at 80 units: a name that does not fit ends in "…", and a circuit without a name keeps its number, so the
     // rows can be told apart ("Obieg grzewczy 1" and "Obieg grzewczy 2" both read "Obieg grze" before).
-    c.setConfig({ ...cfg, language: 'pl', hc_name: undefined, hc2_name: undefined, hc3_name: longName }); c.hass = hassOf(toStates(states)); await wait(60);
+    c.setConfig(legacy({ ...cfg, language: 'pl', hc_name: undefined, hc2_name: undefined, hc3_name: longName })); c.hass = hassOf(toStates(states)); await wait(60);
     const rowNames = [...c.shadowRoot.querySelectorAll('.house-row-name')];
     check(/ 1$/.test(rowNames[0].textContent) && / 2$/.test(rowNames[1].textContent) && rowNames[2].textContent.endsWith('…')
       && rowNames.every((el) => el.getComputedTextLength() <= 80.5),
@@ -7588,7 +7593,10 @@
     let copied = '';
     card._writeClipboard = async (text) => { copied = text; };
     card.shadowRoot.getElementById('diagnostic-copy').click(); await wait(0);
-    check(copied === report && /copied/i.test(card.shadowRoot.getElementById('tool-status').textContent), 'diagnostic button copies the local report and announces success');
+    // The card adds what only it has asked: the heating days and the feature checks (#681).
+    check(copied === C._diagnosticReport(s.config, h, card._building(), card._featureChecks(), card._whyEmpty())
+      && copied.replace(/\nFeatures:\n(- [^\n]*\n)+\n/, '\n').replace(/\nEmpty values:\n(- [^\n]*\n)+\n/, '\n') === report
+      && /copied/i.test(card.shadowRoot.getElementById('tool-status').textContent), 'diagnostic button copies the local report and announces success');
 
     const oldOverflow = document.body.style.overflow;
     card.shadowRoot.getElementById('fullscreen-toggle').click();
@@ -8519,9 +8527,10 @@
     // 500 px and wider: the option changes nothing that is shown
     for (const s of [lambda, ground]) {
       off = await at(s, 900); c = await at(s, 900, { narrow_focus: true });
-      const look = (card) => [...card.shadowRoot.querySelectorAll('#svg text')].filter((t) => t.id !== 't-hp-heat')
+      // The large room of the phone view (#694) stands hidden in the house of a wide card.
+      const look = (card) => [...card.shadowRoot.querySelectorAll('#svg text')].filter((t) => t.id !== 't-hp-heat' && !t.closest('.nf-house'))
         .map((t) => { const cs = getComputedStyle(t); return `${t.id}|${t.textContent}|${cs.display}|${cs.fontSize}|${cs.transform}|${cs.textAnchor}`; }).join('\n');
-      check(look(off) === look(c) && !shown(c, 't-hp-heat') && getComputedStyle(el(c, 'focus-line')).display === 'none',
+      check(look(off) === look(c) && !shown(c, 't-hp-heat') && getComputedStyle(el(c, 'focus-line')).display === 'none' && !c.shadowRoot.querySelector('#svg .nf-house')?.getClientRects().length,
         `narrow_focus: no effect on a wide schematic (${s.name})`);
       off.remove(); c.remove();
     }
@@ -8806,7 +8815,8 @@
     c = await draw({}, {}, 380); const auto = vis(c); const clean = ours(c); c.remove();
     c = await draw({}, {}, 380, { narrow_values: false }); const none = vis(c); c.remove();
     c = await draw({}, {}, 380, { narrow_values: true }); const keep = vis(c); c.remove();
-    c = await draw({}, {}, 380, { narrow_focus: true }); const focus = vis(c); c.remove();
+    // The focus view draws the flow rate larger; at 480 px it reaches the smallest label size of a phone (#694).
+    c = await draw({}, {}, 480, { narrow_focus: true }); const focus = vis(c); c.remove();
     c = await draw({}, {}, 900); const wide = vis(c); c.remove();
     check(auto[0] === '1' && auto[1] === '1' && !clean.length && none === '000' && keep === '111' && focus === '001' && wide === '111', `#395: priorities of the labels (auto ${auto} false ${none} true ${keep} focus ${focus} wide ${wide}; ${clean.join()})`);
     // Codex review of #503: the backup heater value has a budget, the keyboard reaches what appears, a new font is measured again,
@@ -8831,12 +8841,18 @@
       c.remove();
     }
     // #425: with narrow_focus the flow rate stands larger where there is room; without room it is left out, not drawn small.
-    c = await draw({}, {}, 380, { narrow_focus: true });
+    c = await draw({}, {}, 480, { narrow_focus: true });
     const fs = parseFloat(getComputedStyle(q(c, 't-vol')).fontSize);
     const volHits = ours(c).filter((hit) => /t-vol/.test(hit));
     check(shown(c, 't-vol') && fs === 22 && !volHits.length, `#425: narrow_focus draws the flow rate at 22 units (${shown(c, 't-vol')} / ${fs} / ${volHits.join()})`);
     c.hass = { ...c._hass, states: { ...c._hass.states, ...toStates({ 'sensor.v': ['123456789012', 'l/h'] }) } }; await wait(20);
     check(!shown(c, 't-vol'), `#425: a flow rate without room is left out (${shown(c, 't-vol')})`);
+    c.remove();
+    // #694: at 380 px the flow rate would stand below 10 px; it is left out and counted in the line under the schematic.
+    c = await draw({}, {}, 380, { narrow_focus: true });
+    const line380 = c.shadowRoot.getElementById('nf-hidden');
+    check(!shown(c, 't-vol') && q(c, 't-vol').classList.contains('nf-small') && !line380.hidden && /^\d+ values? hidden/.test(line380.textContent),
+      `#694: a flow rate below the smallest size is left out and counted (${shown(c, 't-vol')} / ${line380.textContent})`);
     c.remove();
     // A value that grows into a neighbour goes; it comes back when there is room again.
     c = await draw({ dhw_heater: 'sensor.rod' });
@@ -9605,12 +9621,12 @@
         copY: root.getElementById('t-hp-cop').getAttribute('y'), trayTop: line ? 425 - parseFloat(getComputedStyle(line).strokeWidth) / 2 : null };
       card.remove(); return out;
     };
-    for (const [name, extra, width] of [['wide', { layout: 'wide' }, '900px'], ['narrow', {}, '400px']]) {
+    for (const [name, extra, width] of [['wide', { layout: 'wide' }, '900px'], ['narrow', { narrow_focus: false }, '400px']]) {
       const o = await draw(extra, width);
       check(o.wrapped && o.trayTop && o.cop.b + 2 <= o.trayTop && o.power.b + 2 <= o.cop.t && o.status.b <= o.power.t && o.status.t > 340,
         `${name} card, two status lines and the tray heater: the COP keeps 2 units above the tray line, power and status stay stacked above it (COP ${o.cop.t.toFixed(1)}–${o.cop.b.toFixed(1)}, line from ${o.trayTop}, status from ${o.status.t.toFixed(1)})`);
     }
-    const plain = await draw({}, '400px', false);
+    const plain = await draw({ narrow_focus: false }, '400px', false);
     check(plain.wrapped && plain.copY === '420' && plain.trayTop === null, `without the tray heater the COP stays at y 420 (${plain.copY})`);
     const focus = await draw({ narrow_focus: true }, '400px', false);
     check(focus.copY === '412' && !focus.status && focus.cop.b <= 425, `narrow focus: the status is hidden, the COP keeps y 412 inside the box (y ${focus.copY}, bottom ${focus.cop?.b.toFixed(1)})`);
@@ -10669,7 +10685,8 @@
     check(!shown(q(c, 't-house-room2').querySelector('.house-target')) && !q(c, 'house-row2').classList.contains('nf-two'),
       '#315: narrow_focus hides the target in one-line rows');
     c.remove();
-    c = mount({ ...cfg, hc_count: 2, narrow_focus: true }, hassOf(toStates(states)));
+    // Two-line rows stay in the house with all values (narrow_values: true); without, a phone shows the rooms under the schematic (#694).
+    c = mount({ ...cfg, hc_count: 2, narrow_focus: true, narrow_values: true }, hassOf(toStates(states)));
     c.style.display = 'block'; c.style.width = '380px'; await wait(30); c.hass = hassOf(toStates(states)); await wait(10);
     check(q(c, 'house-row2').classList.contains('nf-two') && shown(q(c, 't-house-room2').querySelector('.house-target')),
       '#315: narrow_focus keeps the target in two-line rows');
@@ -10680,7 +10697,7 @@
     const nfBad = []; let nfShrunk = 0;
     for (const [lang, spacing] of [...langs.map((l) => [l, '']), ['en', '2px'], ['sl', '2px']]) {
       const nfStates = { ...states, 'sensor.r2': ['-19.4', '°C'], 'sensor.t2': ['22.5', '°C'] };
-      c = mount({ ...cfg, hc_count: 2, narrow_focus: true, language: lang }, hassOf(toStates(nfStates)));
+      c = mount({ ...cfg, hc_count: 2, narrow_focus: true, narrow_values: true, language: lang }, hassOf(toStates(nfStates)));
       c.style.display = 'block'; c.style.width = '380px'; c.style.letterSpacing = spacing; await wait(30); c.hass = hassOf(toStates(nfStates)); await wait(10);
       const house = c.shadowRoot.querySelector('.house').getBoundingClientRect(); const v = q(c, 't-house-room2').getBoundingClientRect();
       if (spacing && q(c, 't-house-room2').style.fontSize) nfShrunk++;
@@ -11578,7 +11595,588 @@
     ed.remove();
   }
 
-  // 64. #414: a fresh-water station on the separate hot-water tank (dhw_type: fresh_water_tank). The tank holds heating water and is
+  // 72. #694: the phone view. Without a narrow option a card shows the focus view below 500 px, and no value of the schematic stands
+  // below 10 px: it is left out and counted in a line under the schematic, whose button lists the left-out values. Titles, the room
+  // overview and a dew-point warning are never left out. All values (narrow_values: true), narrow_focus: false and wide cards look
+  // as before.
+  {
+    const place = async (card, px) => { card.style.display = 'block'; card.style.width = `${px}px`; await wait(30); card.hass = { ...card._hass }; await wait(30); };
+    const labels = (card) => {
+      const svg = card.shadowRoot.getElementById('svg'); const k = svg.getScreenCTM().a;
+      return [...svg.querySelectorAll('text')].filter((el) => el.textContent.trim() && el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
+        .map((el) => ({ el, px: parseFloat(getComputedStyle(el).fontSize) * k }));
+    };
+    const tooSmall = [];
+    let counted = true; let anyHidden = 0; const keepMiss = []; const tileMiss = []; let suffixes = 0;
+    // Every demo at 360 px, the narrowest phone and so the smallest labels; the Lambda demo also at 390 px.
+    for (const px of [360, 390]) {
+      for (const [n, setup] of setups.entries()) {
+        if (px === 390 && setup.config.preset !== 'lambda') continue;
+        const card = mountPhone(setup.config, hassOf(toStates(setup.states('heat')), setup.registry || {}));
+        await place(card, px);
+        // Part 2 of #694: every label keeps the smallest size, titles included; only the width fit of a long name may set one smaller.
+        labels(card).filter(({ el, px: size }) => size < 9.95 && !el.style.fontSize).forEach(({ el, px: size }) => tooSmall.push(`${px} px demo ${n} ${el.id || el.getAttribute('class')} ${size.toFixed(1)}`));
+        const small = card.shadowRoot.querySelectorAll('#svg .nf-small').length; anyHidden += small;
+        // Codex on #716: the room and target of a single circuit (house-temp, house-sub) are never left out.
+        card.shadowRoot.querySelectorAll('#svg .nf-small').forEach((el) => { if (el.matches('.house-temp, .house-sub, .series-title')) keepMiss.push(`${px} demo ${n} ${el.id || el.textContent}`); });
+        const line = card.shadowRoot.getElementById('nf-hidden');
+        if (!card.shadowRoot.querySelector('ha-card').classList.contains('narrow-focus') || !line || line.hidden !== !small
+          || (small && !line.textContent.startsWith(small === 1 ? '1 value hidden' : `${small} values hidden`))) counted = false;
+        // Part 3 of #694, tiles on a phone: two columns, a lone last tile spans the row, the suffix of a value on a line of its own,
+        // a label at most two lines with its full text in the tooltip.
+        const tiles = [...card.shadowRoot.querySelectorAll('#stats .stat')];
+        if (tiles.length > 1) {
+          const box = card.shadowRoot.getElementById('stats').getBoundingClientRect();
+          const cols = new Set(tiles.map((t) => Math.round(t.getBoundingClientRect().left))).size;
+          const last = tiles[tiles.length - 1].getBoundingClientRect();
+          const lh = (el) => parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;
+          if (cols !== 2) tileMiss.push(`${px} demo ${n}: ${cols} columns`);
+          if (tiles.length % 2 && Math.abs(last.width - box.width) > 1) tileMiss.push(`${px} demo ${n}: last tile ${last.width.toFixed(0)} of ${box.width.toFixed(0)}`);
+          tiles.forEach((t) => {
+            const sl = t.querySelector('.sl'); const sfx = t.querySelector('.sv-sfx');
+            if (sl.getBoundingClientRect().height > lh(sl) * 2 + 1 || sl.title !== sl.textContent) tileMiss.push(`${px} demo ${n}: label "${sl.textContent}"`);
+            if (sfx) { suffixes++; if (getComputedStyle(sfx).display !== 'block' || t.querySelector('.sv-main').getBoundingClientRect().top >= sfx.getBoundingClientRect().top) tileMiss.push(`${px} demo ${n}: suffix "${t.querySelector('.sv').textContent}"`); }
+          });
+        }
+        card.remove();
+      }
+    }
+    check(!tileMiss.length && suffixes > 0, `#694: tiles on a phone stand in two columns, the last spans the row, suffixes on their own line, labels at most two lines (${suffixes} suffixes; ${tileMiss.slice(0, 6).join(' | ')})`);
+    check(!tooSmall.length, `#694: at 360 px (and 390 px) no label of a demo stands below 10 px (${tooSmall.slice(0, 6).join(' | ')})`);
+    check(counted && anyHidden > 0, `#694: the focus view is the default, and the line under the schematic counts the labels it leaves out (${anyHidden} in all)`);
+
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    const lamHass = () => hassOf(toStates(lam.states('heat')), lam.registry || {});
+    let card = mountPhone({ ...lam.config, details_open: false }, lamHass()); await place(card, 360);
+    const sr = card.shadowRoot;
+    const list = () => sr.getElementById('nf-hidden-list');
+    check(!!sr.getElementById('nf-hidden-btn') && list()?.hidden && sr.getElementById('nf-hidden-btn').getAttribute('aria-expanded') === 'false',
+      `#694: the line offers the left-out values, closed (${sr.getElementById('nf-hidden').textContent})`);
+    sr.getElementById('nf-hidden-btn').click(); await wait(20);
+    // Codex on #716: the details do not hold every value of the schematic, so the line lists the left-out labels themselves.
+    const hiddenEls = [...sr.querySelectorAll('#svg .nf-small')];
+    const items = [...sr.querySelectorAll('.nf-hidden-item')];
+    check(!list().hidden && sr.getElementById('nf-hidden-btn').getAttribute('aria-expanded') === 'true' && items.length === hiddenEls.length
+      && hiddenEls.every((el, n) => items[n].textContent.includes(el.textContent.trim())) && sr.activeElement === sr.getElementById('nf-hidden-btn'),
+      `#694: the button lists every left-out value (${items.map((x) => x.textContent).join(' | ')})`);
+    const named = items.find((x) => x.dataset.entity);
+    const infos = []; card.addEventListener('hass-more-info', (e) => infos.push(e.detail.entityId));
+    named?.click(); await wait(20);
+    check(!!named && infos[0] === named.dataset.entity && named.querySelector('.nf-hidden-name'), `#694: a left-out value opens its entity (${named?.textContent})`);
+    sr.getElementById('nf-hidden-btn').click(); await wait(20);
+    check(list().hidden && card.shadowRoot.getElementById('drawer-body').hidden, '#694: the button closes the list again; the details stay closed');
+    // Wider again: nothing stays left out, and the smallest size no longer applies.
+    await place(card, 900);
+    check(!card.shadowRoot.querySelector('#svg .nf-small') && !card.shadowRoot.getElementById('svg').style.getPropertyValue('--nf-min')
+      && getComputedStyle(card.shadowRoot.getElementById('nf-hidden')).display === 'none' || card.shadowRoot.getElementById('nf-hidden').hidden, '#694: on a wide card nothing is left out for size');
+    card.remove();
+
+    // Wide cards look as before: every label of every demo at 900 px has the same text, display, size and place with the new
+    // default as with narrow_focus: false (the focus view adds hidden elements only).
+    const look = (c) => [...c.shadowRoot.querySelectorAll('#svg text')].map((t) => { const cs = getComputedStyle(t); return cs.display === 'none' || !t.getClientRects().length ? '' : `${t.id}|${t.textContent}|${cs.fontSize}|${cs.transform}|${t.getAttribute('x')}`; }).filter(Boolean).join('\n');
+    const wideDiff = [];
+    for (const [n, setup] of setups.entries()) {
+      const h = hassOf(toStates(setup.states('heat')), setup.registry || {});
+      const a = mountPhone(setup.config, h); const b = mountPhone({ ...setup.config, narrow_focus: false }, h);
+      await place(a, 900); await place(b, 900);
+      if (look(a) !== look(b) || getComputedStyle(a.shadowRoot.getElementById('nf-hidden')).display !== 'none' && !a.shadowRoot.getElementById('nf-hidden').hidden) wideDiff.push(n);
+      a.remove(); b.remove();
+    }
+    check(!wideDiff.length, `#694: at 900 px every demo looks as with narrow_focus: false (${wideDiff.join()})`);
+
+    // Codex on #716: the title of a series buffer is never left out (keepMiss: the room overview of a single circuit, above).
+    // The first demo that draws a series buffer once asked to (one with a mapped buffer keeps its buffer).
+    let seriesShown = false;
+    for (const sx of setups) {
+      const c3 = mountPhone({ ...sx.config, series_buffer: true }, hassOf(toStates(sx.states('heat')), sx.registry || {})); await place(c3, 360);
+      const st = c3.shadowRoot.querySelector('#svg .series-title');
+      if (st) seriesShown = getComputedStyle(st).display !== 'none' && !st.classList.contains('nf-small');
+      c3.remove();
+      if (st) break;
+    }
+    check(!keepMiss.length && seriesShown, `#694: room overview of a single circuit and the series-buffer title stay (${keepMiss.slice(0, 4).join(' | ')}, series title ${seriesShown})`);
+
+    // Codex on #716: narrow_focus: false turns off the default phone focus; writing the grouped form keeps it.
+    const allBlocks = ['storage', 'narrow'];
+    const off = hfcGroupConfig({ narrow_focus: false }, allBlocks);
+    const back = hfcFlatConfig(off);
+    check(off.narrow_focus === false && back.narrow_focus === false && JSON.stringify(hfcGroupConfig({ narrow_focus: true }, allBlocks)) === '{"narrow":"focus"}',
+      `#694: the grouped form keeps narrow_focus: false (${JSON.stringify(off)})`);
+
+    // All values and the older choice by room keep their drawing: no focus view, nothing left out for size.
+    for (const conf of [{ narrow: 'all' }, { narrow_values: true }, { narrow_focus: false }, { narrow: 'minimal' }]) {
+      card = mountPhone({ ...lam.config, ...conf }, lamHass()); await place(card, 360);
+      check(!card.shadowRoot.querySelector('ha-card').classList.contains('narrow-focus') && !card.shadowRoot.querySelector('#svg .nf-small')
+        && !card.shadowRoot.getElementById('nf-hidden'), `#694: ${JSON.stringify(conf)} keeps the drawing of before`);
+      card.remove();
+    }
+
+    // Part 2 of #694: the rows of several circuits move under the schematic on a phone; the house shows the first room large.
+    const multi = setups.filter((x) => (x.config.hc_count || 1) > 1 || (x.config.rooms || []).length);
+    let roomsOk = multi.length > 0; const roomsBad = [];
+    for (const sx of multi) {
+      card = mountPhone(sx.config, hassOf(toStates(sx.states('heat')), sx.registry || {})); await place(card, 360);
+      const r = card.shadowRoot; const rows = [...r.querySelectorAll('#svg .house-row')];
+      const line = r.getElementById('nf-rooms'); const items = [...(line?.querySelectorAll('.nf-room') || [])];
+      const big = r.getElementById('t-nf-room'); const hb = r.querySelector('#svg .house')?.getBoundingClientRect();
+      const bb = big?.getBoundingClientRect();
+      const ok = r.getElementById('svg').classList.contains('nf-rooms') && rows.every((row) => !row.getClientRects().length)
+        && line && !line.hidden && items.length === rows.length
+        && rows.every((row, n) => items[n].textContent.includes(row.dataset.name) && items[n].textContent.includes(row.querySelector('.house-row-value').textContent.trim()))
+        && big.textContent.trim() && bb.left >= hb.left - 0.5 && bb.right <= hb.right + 0.5;
+      if (!ok) { roomsOk = false; roomsBad.push(`${sx.name || sx.config.name}: ${items.map((x) => x.textContent).join(' ')}`); }
+      card.remove();
+    }
+    check(roomsOk, `#694: on a phone the rooms of several circuits stand under the schematic, the first one large in the house (${multi.length} demos; ${roomsBad.slice(0, 2).join(' | ')})`);
+    const three = multi[0];
+    card = mountPhone(three.config, hassOf(toStates(three.states('heat')), three.registry || {})); await place(card, 360);
+    const roomInfo = []; card.addEventListener('hass-more-info', (e) => roomInfo.push(e.detail.entityId));
+    const room1 = card.shadowRoot.querySelector('.nf-room[data-entity]'); room1?.click(); await wait(20);
+    check(!!room1 && roomInfo[0] === room1.dataset.entity, `#694: a room under the schematic opens its entity (${room1?.textContent})`);
+    // Codex on #717: a room under the schematic keeps the configured actions of its entity, and a long name wraps within the card.
+    const roomKey = Object.keys(card._e).find((k) => card._e[k] === room1?.dataset.entity);
+    card.remove();
+    card = mountPhone({ ...three.config, hc_name: 'Schlafzimmer im Dachgeschoss Nordflügel mit Gästebad und Ankleide', actions: { [roomKey]: { tap_action: { action: 'navigate', navigation_path: '/rooms' } } } },
+      hassOf(toStates(three.states('heat')), three.registry || {}));
+    await place(card, 360);
+    const acts = []; card.addEventListener('hass-action', (e) => acts.push(e.detail));
+    const roomA = [...card.shadowRoot.querySelectorAll('.nf-room')].find((b) => b.dataset.entity === card._e[roomKey]); roomA?.click(); await wait(300);
+    check(acts.length === 1 && acts[0].action === 'tap' && acts[0].config.tap_action.navigation_path === '/rooms', `#694: a room under the schematic keeps its configured tap action (${roomKey}, ${JSON.stringify(acts)})`);
+    const lineBox = card.shadowRoot.getElementById('nf-rooms').getBoundingClientRect();
+    const outside = [...card.shadowRoot.querySelectorAll('.nf-room')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < lineBox.left - 0.5 || r.right > lineBox.right + 0.5; });
+    check(!outside.length, `#694: a long room name wraps within the card (${outside.map((b) => b.textContent).join(' | ')})`);
+    await place(card, 900);
+    check(!card.shadowRoot.getElementById('svg').classList.contains('nf-rooms') && card.shadowRoot.getElementById('nf-rooms').hidden
+      && [...card.shadowRoot.querySelectorAll('#svg .house-row')].every((row) => row.getClientRects().length), '#694: a wide card keeps its rows in the house');
+    card.remove();
+    card = mountPhone({ ...three.config, narrow_focus: false }, hassOf(toStates(three.states('heat')), three.registry || {})); await place(card, 360);
+    check(!card.shadowRoot.getElementById('nf-rooms') && !card.shadowRoot.getElementById('nf-house'), '#694: narrow_focus: false keeps the rows in the house');
+    card.remove();
+    // Titles in a small box (combined-tank zones, a boiler) are left out on a phone without being counted as values.
+    let drops = 0; let dropCounted = false;
+    for (const sx of setups.filter((x) => x.config.storage === 'combined' || x.config.entities?.boiler_state)) {
+      card = mountPhone(sx.config, hassOf(toStates(sx.states('heat')), sx.registry || {})); await place(card, 360);
+      const d = card.shadowRoot.querySelectorAll('#svg .nf-drop'); drops += d.length;
+      if ([...d].some((el) => el.classList.contains('nf-small'))) dropCounted = true;
+      card.remove();
+    }
+    check(drops > 0 && !dropCounted, `#694: zone and boiler titles below 10 px are left out uncounted (${drops})`);
+    // Wider cards keep their tiles: the Lambda demo at 500 px has more than two columns and its suffix inline.
+    card = mountPhone(lam.config, lamHass()); await place(card, 500);
+    const wideTiles = [...card.shadowRoot.querySelectorAll('#stats .stat')];
+    const wideCols = new Set(wideTiles.map((t) => Math.round(t.getBoundingClientRect().left))).size;
+    const wideSfx = card.shadowRoot.querySelector('#stats .sv-sfx');
+    check(wideCols > 2 && (!wideSfx || getComputedStyle(wideSfx).display === 'inline'), `#694: a card of 500 px keeps its tiles (${wideCols} columns)`);
+    // #694: a suffix that does not fit beside the value breaks at the dot, never inside the value or the suffix ("24 / % PV").
+    const oneLine = (el) => el.getClientRects().length === 1;
+    check(!wideSfx || (oneLine(wideSfx) && oneLine(wideSfx.parentElement.querySelector('.sv-main'))), `#694: a tile value breaks only at its dot (${wideSfx?.parentElement.textContent})`);
+    // The suffix stays readable to a screen reader with its separator.
+    check(!wideSfx || wideSfx.parentElement.textContent.includes(' · '), '#694: a tile value keeps its separator in the text');
+    card.remove();
+  }
+
+  // 73. #694, part 4: the details on a phone. Each section folds under a header with its number of rows, the first starts open;
+  // shortcuts beside the toggle lead to the energy signature and to the comparison of the last complete heating run. A card of
+  // 500 px shows the details as before.
+  {
+    const place = async (card, px) => { card.style.display = 'block'; card.style.width = `${px}px`; await wait(30); card.hass = { ...card._hass }; await wait(30); };
+    const vis = (el) => !!el && el.getClientRects().length > 0;
+    const lux = setups.find((x) => x.config.preset === 'luxtronik');
+    const luxHass = () => hassOf(toStates(lux.states('heat')), lux.registry || {}, lux.energy, lux);
+    let card = mountPhone({ ...lux.config, details_open: true }, luxHass()); await place(card, 390);
+    let r = card.shadowRoot;
+    const heads = [...r.querySelectorAll('.dsec-btn')];
+    const secs = heads.map((b) => b.closest('.dsec'));
+    check(heads.length >= 2 && heads.every(vis) && ![...r.querySelectorAll('.dsec-plain')].some(vis), `#694: on a phone each section of the details has a folding header (${heads.length})`);
+    check(heads.every((b, n) => b.getAttribute('aria-expanded') === String(n === 0)) && secs.every((s, n) => vis(s.querySelector('.dgrid')) === (n === 0)),
+      '#694: the first section starts open, the others closed');
+    check(heads.every((b) => b.querySelector('.dsec-n').textContent === String(b.closest('.dsec').querySelectorAll('.drow').length)), '#694: a section header shows its number of rows');
+    heads[1].click(); await wait(10);
+    check(heads[1].getAttribute('aria-expanded') === 'true' && vis(secs[1].querySelector('.dgrid')) && [...secs[1].querySelectorAll('.drow')].every((row) => row.hasAttribute('tabindex')),
+      '#694: a header opens its section, and its rows join the arrow keys');
+    heads[0].click(); await wait(10);
+    check(heads[0].getAttribute('aria-expanded') === 'false' && !vis(secs[0].querySelector('.dgrid')) && ![...secs[0].querySelectorAll('.drow')].some((row) => row.hasAttribute('tabindex')),
+      '#694: a header closes its section, and its rows leave the arrow keys');
+    // The rows of the section are no buttons of their own: a header is no target of the entity actions.
+    check(heads.every((b) => !b.closest('[data-entity]')), '#694: a section header carries no entity');
+    card.remove();
+    // The shortcut to the energy signature: shown while the details are closed, it opens them and the signature, and its button
+    // in the section of the building takes the focus.
+    card = mountPhone({ ...lux.config, details_open: false }, luxHass()); await place(card, 390);
+    r = card.shadowRoot;
+    const go = r.getElementById('d-go-sig');
+    check(vis(go) && r.getElementById('drawer-body').hidden, '#694: the energy signature has a shortcut beside the closed details');
+    go.click(); await wait(20);
+    check(!r.getElementById('drawer-body').hidden && r.getElementById('d-sig-btn').getAttribute('aria-pressed') === 'true' && r.activeElement?.id === 'd-sig-btn' && !vis(go),
+      `#694: the shortcut opens the details and the energy signature and moves the focus there (${r.activeElement?.id})`);
+    card.remove();
+    // A card of 500 px: plain titles, every row, no shortcut.
+    card = mountPhone({ ...lux.config, details_open: true }, luxHass()); await place(card, 500);
+    r = card.shadowRoot;
+    check(![...r.querySelectorAll('.dsec-btn, .drawer-go-btn')].some(vis) && [...r.querySelectorAll('.dsec-plain')].every(vis) && [...r.querySelectorAll('.drow')].every(vis),
+      '#694: a card of 500 px shows its details as before');
+    card.remove();
+    // The comparison: the shortcut shows once the timeline holds a complete heating run, selects the last one and opens its comparison.
+    // A run cut short by a gap in the compressor data is no complete run (Codex on #721): the shortcut compares the one before.
+    {
+      const H = 3600000; const now = Date.now();
+      const lu = (h, st) => ({ s: st, lu: (now - h * H) / 1000 });
+      const series = {
+        'sensor.m': [lu(20, 'idle'), lu(10, 'heating'), lu(8, 'idle'), lu(5, 'heating'), lu(2, 'idle')],
+        'sensor.c': [lu(20, 'off'), lu(10, 'on'), lu(8, 'off'), lu(5, 'on'), lu(4, 'unavailable'), lu(2, 'off')],
+      };
+      const h = { ...hassOf(toStates({ 'sensor.m': 'idle', 'sensor.c': 'off', 'sensor.h': ['1200', 'h'] })), callWS: (m) => (m.type === 'history/history_during_period'
+        ? Promise.resolve(Object.fromEntries(m.entity_ids.map((id) => [id, series[id] || []]))) : Promise.reject(new Error('not simulated'))) };
+      card = mountPhone({ timeline: true, entities: { mode: 'sensor.m', compressor: 'sensor.c', hours: 'sensor.h' }, mode_map: { heating: 'heating', idle: 'idle' } }, h);
+      await place(card, 390); await wait(80);
+      r = card.shadowRoot;
+      const runs = card._tl?.runs || [];
+      const gapRun = runs.find((x) => x.kind === 'heat' && Math.abs(x.from - (now - 5 * H)) < 60000);
+      const done = runs.find((x) => x.kind === 'heat' && Math.abs(x.from - (now - 10 * H)) < 60000);
+      const cmp = r.getElementById('d-go-cmp');
+      check(!!done && vis(cmp), '#694: the comparison has a shortcut once the timeline holds a complete heating run');
+      cmp?.click(); await wait(60);
+      check(!!gapRun && !gapRun.partial && !gapRun.ongoing && !!done && card._tlRun === card._runId(done) && card._tlCmp && !!r.getElementById('tl-cmp'),
+        `#694: the shortcut opens the comparison of the last complete heating run, not of a run cut by a gap in the data (${card._tlRun})`);
+      check(r.activeElement?.id === 'tl-run-cmp', `#694: the shortcut moves the focus to the Compare button (${r.activeElement?.id})`);
+      // The comparison draws the panel again when its runs arrive; the focus stays on its button.
+      r.getElementById('timeline')._k = null; card._updateTimeline();
+      check(r.activeElement?.id === 'tl-run-cmp', '#694: a redraw of the timeline keeps the focus on the Compare button');
+      card.remove();
+    }
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    card = mountPhone({ ...lam.config, timeline: true, timeline_details: false }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam)); await place(card, 390);
+    check(!card.shadowRoot.getElementById('d-go-cmp'), '#694: without run details there is no shortcut to the comparison');
+    card.remove();
+  }
+
+  // 74. #694, part 5: the timeline legend on a phone stands on one line; the entries that do not fit it stand behind a "+N" button
+  // that shows the whole legend, and no entry is shortened. A card of 500 px shows the whole legend as before.
+  {
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    const card = mountPhone({ ...lam.config, timeline: true }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam));
+    card.style.display = 'block'; card.style.width = '360px'; await wait(30); card.hass = { ...card._hass }; await wait(80);
+    const r = card.shadowRoot;
+    const leg = r.getElementById('tl-legend'); const btn = r.getElementById('tl-more');
+    const keys = [...leg.querySelectorAll('.tl-key')];
+    const rows = () => new Set([...leg.children].filter((c) => !c.hidden).map((c) => Math.round(c.getBoundingClientRect().top))).size;
+    const hidden = () => keys.filter((k) => k.hidden).length;
+    const whole = keys.map((k) => k.textContent).join('|');
+    check(keys.length >= 4 && rows() === 1 && !btn.hidden && hidden() > 0 && btn.textContent === `+${hidden()}`
+      && btn.getAttribute('aria-label') === `Show the whole legend (${hidden()} more)` && btn.getAttribute('aria-expanded') === 'false',
+    `#694: the timeline legend on a phone stands on one line, the rest behind +N (${rows()} lines, ${btn.hidden ? 'no button' : btn.textContent})`);
+    check(keys.filter((k) => !k.hidden).every((k) => k.getClientRects().length === 1), '#694: a legend entry never breaks inside');
+    btn.click(); await wait(10);
+    check(hidden() === 0 && rows() > 1 && btn.getAttribute('aria-expanded') === 'true' && btn.textContent === 'Hide' && keys.map((k) => k.textContent).join('|') === whole,
+      '#694: the button shows the whole legend, with every entry in full');
+    btn.click(); await wait(10);
+    check(hidden() > 0 && rows() === 1 && btn.getAttribute('aria-expanded') === 'false', '#694: a second tap folds the legend to one line again');
+    // A wider card measures again without an update of Home Assistant and shows the whole legend.
+    card.style.width = '500px'; await wait(60);
+    check(hidden() === 0 && btn.hidden, `#694: a card of 500 px shows the whole timeline legend (${hidden()} hidden)`);
+    card.style.width = '360px'; await wait(60);
+    check(hidden() > 0 && rows() === 1, '#694: back on a phone width the legend folds again');
+    // Codex on #722: a redraw of the timeline keeps the keyboard focus on the button, which stands hidden until the legend is measured.
+    r.getElementById('tl-more').focus();
+    r.getElementById('timeline')._k = null; card._updateTimeline();
+    check(r.activeElement?.id === 'tl-more' && !r.getElementById('tl-more').hidden, `#694: a redraw keeps the focus on the legend button (${r.activeElement?.id})`);
+    const mark = card._timelineMarks()[0];
+    card.remove();
+    // Codex on #722: a badge lane whose name is wider than the card breaks inside its entry instead of being cut, folded and open.
+    const long = 'Smart grid ready boost from the photovoltaic surplus of the whole house and the garage';
+    const c2 = mountPhone({ ...lam.config, timeline: true, timeline_marks: [{ entity: mark?.entity, label: long }] }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam));
+    c2.style.display = 'block'; c2.style.width = '360px'; await wait(30); c2.hass = { ...c2._hass }; await wait(80);
+    const leg2 = c2.shadowRoot.getElementById('tl-legend');
+    const inside = () => [...leg2.querySelectorAll('.tl-key')].filter((k) => !k.hidden).every((k) => k.getBoundingClientRect().right <= leg2.getBoundingClientRect().right + 1);
+    const entry = [...leg2.querySelectorAll('.tl-key')].find((k) => k.textContent === long);
+    const folded = inside();
+    c2.shadowRoot.getElementById('tl-more')?.click(); await wait(10);
+    check(!!mark && !!entry && !entry.hidden && folded && inside() && entry.textContent === long, '#694: a legend entry wider than the card breaks inside it and stays whole');
+    c2.remove();
+  }
+
+  // 75. #681: the readiness of the other features with prerequisites, as the energy signature has it: the timeline, the COP per
+  // month, the lowest brine, the cost and the units of a cascade. Each state of each prerequisite gives its line, in the editor
+  // section of the feature and in the diagnostic report; a feature that is not configured has no lines.
+  {
+    const C = customElements.get('heatpump-hydraulic-card');
+    const meas = (state, unit) => ({ state, attributes: { unit_of_measurement: unit, state_class: 'measurement' } });
+    const total = (state) => ({ state, attributes: { unit_of_measurement: 'kWh', state_class: 'total_increasing' } });
+    const pending = () => new Promise(() => {});
+    const H = 3600000; const now = Date.now();
+    // Answers of Home Assistant by query type; a missing type is refused, as without the recorder.
+    const wsOf = (answers) => (m) => (answers[m.type] ? Promise.resolve(answers[m.type](m)) : Promise.reject(new Error('n/a')));
+    const fcRun = async (config, states, ws = wsOf({})) => {
+      const hass = { ...hassOf(toStates(states)), config: { time_zone: 'UTC' }, callWS: ws };
+      // The first check asks the statistics it lacks; the second reads the answers.
+      const card = mount(config, hass); await wait(10); card._featureChecks(); await wait(10);
+      const list = card._featureChecks(); const report = C._diagnosticReport(card._config, card._hass, card._building(), list);
+      card.remove(); return { list, report };
+    };
+    const by = (list, feature) => list.filter((c) => c.feature === feature).map((c) => `${c.item}${c.item === 'unit' ? c.n : ''}=${c.level}:${c.code}`).join(' ');
+    const text = (list, feature, item) => C._featureCheckText(list.find((c) => c.feature === feature && c.item === item), HFC_EDITOR.en);
+
+    // Timeline: only with `timeline`; the mode or compressor, then its history over the window.
+    const tl = { entities: { mode: 'sensor.mode' }, timeline: true, timeline_hours: 12 };
+    const tlStates = { 'sensor.mode': 'heating' };
+    const hist = (rows) => ({ 'history/history_during_period': (m) => Object.fromEntries(m.entity_ids.map((id) => [id, rows])) });
+    check(!(await fcRun({ entities: { mode: 'sensor.mode' } }, tlStates)).list.some((c) => c.feature === 'timeline'), '#681: no timeline lines without the timeline');
+    const tlNone = await fcRun({ entities: { outdoor: 'sensor.out' }, timeline: true }, { 'sensor.out': meas('3', '°C') });
+    check(by(tlNone.list, 'timeline') === 'source=fail:missing' && /no mode and no compressor mapped/.test(text(tlNone.list, 'timeline', 'source')),
+      `#681: a timeline without mode or compressor says what to map (${by(tlNone.list, 'timeline')})`);
+    check(by((await fcRun(tl, tlStates, pending)).list, 'timeline') === 'source=ok:ok history=warn:loading', '#681: the timeline history loads');
+    const tlNoData = await fcRun(tl, tlStates);
+    check(by(tlNoData.list, 'timeline') === 'source=ok:ok history=fail:no_data' && /no history of sensor\.mode: check that the recorder keeps it/.test(text(tlNoData.list, 'timeline', 'history')),
+      `#681: without a history the timeline points at the recorder (${by(tlNoData.list, 'timeline')})`);
+    const tlEmpty = await fcRun(tl, tlStates, wsOf(hist([])));
+    check(by(tlEmpty.list, 'timeline') === 'source=ok:ok history=fail:empty' && /sensor\.mode has no recorded state in the last 12 h/.test(text(tlEmpty.list, 'timeline', 'history')),
+      `#681: an empty history is named with the window (${text(tlEmpty.list, 'timeline', 'history')})`);
+    const tlOk = await fcRun(tl, tlStates, wsOf(hist([{ s: 'heating', lu: (now - 20 * H) / 1000 }])));
+    check(by(tlOk.list, 'timeline') === 'source=ok:ok history=ok:ok' && text(tlOk.list, 'timeline', 'history') === 'last 12 h · ok', `#681: a recorded mode passes (${by(tlOk.list, 'timeline')})`);
+
+    // COP per month: an electricity and a heat counter with statistics, then complete months.
+    const mcfg = (src) => ({ entities: { outdoor: 'sensor.out' }, tile_sources: src });
+    const mStates = { 'sensor.out': meas('3', '°C'), 'sensor.e': total('500'), 'sensor.h': total('2000'), 'sensor.hh': total('1500'), 'sensor.hw': total('500'), 'sensor.env': total('1500'), 'sensor.raw': ['10', 'kWh'] };
+    const monthRows = (n) => ({ 'recorder/statistics_during_period': (m) => Object.fromEntries(m.statistic_ids.map((id) => [id,
+      Array.from({ length: n }, (_, i) => ({ start: Date.UTC(2026, 11 - n + i, 1), change: 100, sum: 100 * (i + 1) }))])) });
+    const mMissing = await fcRun(mcfg({}), mStates);
+    check(by(mMissing.list, 'months') === 'energy=fail:missing heat=fail:missing' && /tile_sources: energy/.test(text(mMissing.list, 'months', 'energy')),
+      `#681: without counters the COP per month says where to give them (${by(mMissing.list, 'months')})`);
+    const mRaw = await fcRun(mcfg({ energy: 'sensor.raw', heat: 'sensor.h' }), mStates);
+    check(/^energy=fail:no_counter heat=ok:ok$/.test(by(mRaw.list, 'months')) && /sensor\.raw keeps no statistics of a total/.test(text(mRaw.list, 'months', 'energy')),
+      `#681: a counter without statistics is named with the fix (${by(mRaw.list, 'months')})`);
+    check(by((await fcRun(mcfg({ energy: 'sensor.e', heat_heating: 'sensor.hh', heat_dhw: 'sensor.hw' }), mStates, wsOf(monthRows(3)))).list, 'months') === 'energy=ok:ok heat=ok:parts months=ok:ok',
+      '#681: heat from the counters of heating and hot water counts');
+    const mEnv = await fcRun(mcfg({ energy: 'sensor.e', env_energy: 'sensor.env' }), mStates, pending);
+    check(by(mEnv.list, 'months') === 'energy=ok:ok heat=warn:env months=warn:loading', `#681: environmental energy is a warning, the months load (${by(mEnv.list, 'months')})`);
+    check(by((await fcRun(mcfg({ energy: 'sensor.e', heat: 'sensor.h' }), mStates, wsOf(monthRows(0)))).list, 'months') === 'energy=ok:ok heat=ok:ok months=warn:none',
+      '#681: no complete month yet is a warning');
+    const mOk = await fcRun(mcfg({ energy: 'sensor.e', heat: 'sensor.h' }), mStates, wsOf(monthRows(4)));
+    check(by(mOk.list, 'months') === 'energy=ok:ok heat=ok:ok months=ok:ok' && text(mOk.list, 'months', 'months') === '3 months · ok',
+      `#681: complete months pass; the first month of a counter is left out as in the table (${text(mOk.list, 'months', 'months')})`);
+
+    // Lowest brine: only for a ground source; the brine inlet with statistics, then a daily minimum this season.
+    const bcfg = (inlet) => ({ source_type: 'brine', entities: { source_in: inlet } });
+    const bStates = { 'sensor.brine': meas('4', '°C'), 'sensor.plain': ['4', '°C'], 'climate.hp': { state: 'heat', attributes: { current_temperature: 4 } } };
+    const D = 86400000;
+    const mins = (...ts) => ({ 'recorder/statistics_during_period': (m) => ({ [m.statistic_ids[0]]: ts.map((t) => ({ start: t, min: -2 })) }) });
+    check(!(await fcRun({ entities: { source_in: 'sensor.brine' } }, bStates)).list.some((c) => c.feature === 'brine'), '#681: no brine lines for an air source');
+    check(by((await fcRun({ source_type: 'brine', entities: {} }, bStates)).list, 'brine') === 'inlet=fail:missing', '#681: a ground source without brine inlet says what to map');
+    const bPlain = await fcRun(bcfg('sensor.plain'), bStates);
+    check(by(bPlain.list, 'brine') === 'inlet=fail:no_stats' && /sensor\.plain keeps no statistics: it needs state_class measurement/.test(text(bPlain.list, 'brine', 'inlet')),
+      `#681: a brine inlet without statistics is named (${text(bPlain.list, 'brine', 'inlet')})`);
+    check(by((await fcRun(bcfg('climate.hp'), bStates)).list, 'brine') === 'inlet=fail:attr', '#681: a brine inlet in an attribute is named');
+    check(by((await fcRun(bcfg('sensor.brine'), bStates, pending)).list, 'brine') === 'inlet=ok:ok days=warn:loading', '#681: the daily minimums load');
+    check(by((await fcRun(bcfg('sensor.brine'), bStates, wsOf(mins()))).list, 'brine') === 'inlet=ok:ok days=fail:no_data', '#681: no daily minimum is a failure');
+    const bPrev = await fcRun({ ...bcfg('sensor.brine'), brine_season_start: '01-01' }, bStates, wsOf(mins(Date.UTC(new Date().getUTCFullYear() - 1, 5, 1))));
+    check(by(bPrev.list, 'brine') === 'inlet=ok:ok days=warn:season', `#681: none this season yet shows the season before (${by(bPrev.list, 'brine')})`);
+    check(by((await fcRun(bcfg('sensor.brine'), bStates, wsOf(mins(now - D)))).list, 'brine') === 'inlet=ok:ok days=ok:ok', '#681: a minimum this season passes');
+
+    // Cost: with a price or a cost tile; the price, then the electricity of the period.
+    const cStates = { 'sensor.e': total('500'), 'sensor.price': meas('0.31', 'EUR/kWh'), 'sensor.ct': ['31', 'ct/kWh'], 'sensor.bad': ['n/a', 'EUR/kWh'] };
+    check(!(await fcRun({ tile_sources: { energy: 'sensor.e' } }, cStates)).list.some((c) => c.feature === 'cost'), '#681: no cost lines without a price or a cost tile');
+    const cNoPrice = await fcRun({ tiles: ['cost:today'], tile_sources: { energy: 'sensor.e' } }, cStates);
+    check(by(cNoPrice.list, 'cost') === 'price=fail:missing energy=ok:ok' && /set a price per kWh or a price entity above/.test(text(cNoPrice.list, 'cost', 'price')),
+      `#681: a cost tile without a price says where to set it (${by(cNoPrice.list, 'cost')})`);
+    check(by((await fcRun({ price: 'sensor.gone', tile_sources: { energy: 'sensor.e' } }, cStates)).list, 'cost') === 'price=fail:not_found energy=ok:ok', '#681: a price entity that is not there');
+    check(by((await fcRun({ price: 'sensor.bad', tile_sources: { energy: 'sensor.e' } }, cStates)).list, 'cost') === 'price=fail:not_number energy=ok:ok', '#681: a price entity without a number');
+    const cFixed = await fcRun({ price: 0.3, tile_sources: { energy: 'sensor.e' } }, cStates);
+    check(by(cFixed.list, 'cost') === 'price=ok:fixed energy=ok:ok' && text(cFixed.list, 'cost', 'price') === '0.3 per kWh · ok'
+      && text(cFixed.list, 'cost', 'energy') === 'sensor.e · ok', `#681: a fixed price passes (${text(cFixed.list, 'cost', 'price')})`);
+    check(by((await fcRun({ price: 'sensor.price', tile_sources: { energy: 'sensor.e' } }, cStates)).list, 'cost') === 'price=ok:entity energy=ok:ok', '#681: a price entity with statistics passes');
+    const cNow = await fcRun({ price: 'sensor.ct', tile_sources: { energy: 'sensor.e' } }, cStates);
+    check(by(cNow.list, 'cost') === 'price=warn:no_stats energy=ok:ok' && /the cost takes the price of now/.test(text(cNow.list, 'cost', 'price')), '#681: a price entity without statistics is a warning');
+    check(by((await fcRun({ price: 0.3 }, cStates)).list, 'cost') === 'price=ok:fixed energy=fail:missing', '#681: the cost without an electricity counter fails');
+
+    // Units of a cascade: power per unit, then heat, then its age while the unit runs.
+    const W = (w, age = 0) => ({ state: String(w), attributes: { unit_of_measurement: 'W' }, last_updated: new Date(now - age).toISOString(), last_reported: new Date(now - age).toISOString() });
+    const uStates = { 'sensor.p1': W(1500), 'sensor.h1': W(6000), 'sensor.p2': W(1500), 'sensor.h2': W(6000, 2 * H), 'sensor.p4': ['n/a', 'W'] };
+    const units = await fcRun({ units: [{ power: 'sensor.p1', heat: 'sensor.h1' }, { power: 'sensor.p2', heat: 'sensor.h2' },
+      { power: 'sensor.p4', heat: 'sensor.h1' }, { power: 'sensor.p9', heat: 'sensor.h1' }] }, uStates);
+    check(by(units.list, 'units') === 'unit1=ok:ok unit2=warn:stale unit3=fail:no_number unit4=fail:not_found',
+      `#681: each unit of a cascade is checked (${by(units.list, 'units')})`);
+    check(/sensor\.h2 older than \d+ min while the unit runs: if the source writes only on change, set heat_max_age/.test(C._featureCheckText(units.list.find((c) => c.n === 2), HFC_EDITOR.en)), '#681: a stale heat value names heat_max_age');
+
+    // The diagnostic report lists every feature check of the card; the editor's report has none.
+    check(/\nFeatures:\n(- [^\n]*\n)*- Cost · Price: 0\.3 per kWh · ok\n- Cost · Electricity: sensor\.e · ok\n/.test(cFixed.report)
+      && /- Units of the cascade · Unit 2: sensor\.h2 older than/.test(units.report) && /- Timeline · History: sensor\.mode has no recorded state/.test(tlEmpty.report),
+      '#681: the diagnostic report lists the feature checks');
+    check(!/\nFeatures:/.test(C._diagnosticReport({ price: 0.3 }, hassOf(toStates(cStates)))), '#681: the report without the card leaves the feature checks out');
+
+    // In the editor: the lines under their section, with a headline; no lines for a feature not configured.
+    const leaves = (n) => (n.schema ? n.schema.flatMap(leaves) : [n]);
+    const consts = (node) => (node ? leaves(node).filter((n) => n.type === 'constant').map((n) => `${n.name}=${n.value}`) : []);
+    const all = [...tlEmpty.list, ...mMissing.list, ...bPlain.list, ...cNoPrice.list, ...units.list];
+    const form = C._formSchema({ timeline: true, units: [{}, {}, {}, {}] }, { options: [], names: [] }, { featureCheck: all }).schema;
+    const tlSec = consts(form.find((n) => n.name === 'sec_timeline'));
+    check(tlSec[0] === 'fc_timeline=not ready yet, see below' && tlSec.includes('fc_timeline_history=sensor.mode has no recorded state in the last 12 h')
+      && tlSec.includes('fc_months=not ready yet, see below') && tlSec.includes('fc_brine_inlet=sensor.plain keeps no statistics: it needs state_class measurement'),
+      `#681: the editor shows timeline, months and brine in the timeline section (${tlSec.join('; ')})`);
+    check(consts(form.find((n) => n.name === 'analysis'))[0] === 'fc_cost=not ready yet, see below', '#681: the cost check stands in the section "Building and costs"');
+    const uSec = consts(form.find((n) => n.name === 'units_check'));
+    check(uSec.length === 5 && uSec[0] === 'fc_units=not ready yet, see below' && uSec.includes('fc_units_unit_4=sensor.p9 not found'), `#681: each unit has its line (${uSec.join('; ')})`);
+    check(form.find((n) => n.name === 'sec_timeline').schema[0].type === 'grid' && form.find((n) => n.name === 'sec_timeline').schema.slice(1).every((n) => n.type === 'constant'),
+      '#681: the check lines stand under the grid of the section, not in it');
+    const ready = C._formSchema({ timeline: true }, { options: [], names: [] }, { featureCheck: tlOk.list }).schema;
+    check(consts(ready.find((n) => n.name === 'sec_timeline'))[0] === 'fc_timeline=ready', '#681: a feature with every prerequisite is ready');
+    check(!C._formSchema({ timeline: true }, { options: [], names: [] }).schema.flatMap(leaves).some((n) => /^fc_/.test(n.name)), '#681: no lines without a check');
+    // The labels: a line per unit is named with its number; every text has a German version.
+    const ed = document.createElement('heatpump-flow-card-editor');
+    ed.setConfig({ entities: { mode: 'sensor.mode' }, timeline: true, units: [{ power: 'sensor.p9', heat: 'sensor.h1' }] });
+    ed.hass = { ...hassOf(toStates({ ...tlStates, ...uStates })), config: { time_zone: 'UTC' }, callWS: wsOf(hist([])) }; await wait(20);
+    const edLines = ed._form.schema.flatMap(leaves).filter((n) => /^fc_/.test(n.name));
+    check(edLines.some((n) => n.name === 'fc_timeline_history' && /no recorded state/.test(n.value)) && edLines.some((n) => n.name === 'fc_units_unit_1' && /sensor\.p9 not found/.test(n.value))
+      && ed._form.computeLabel({ name: 'fc_units_unit_1' }) === 'Unit 1' && ed._form.computeLabel({ name: 'fc_timeline_history' }) === 'History',
+      `#681: the editor checks its own configuration and names the lines (${edLines.map((n) => n.name).join(', ')})`);
+    ed._viewMode('simple'); ed.setConfig({ ...ed._config }); await wait(20);
+    const simple = ed._form.schema;
+    const sDisplay = simple.find((n) => n.name === 'sec_display');
+    check(!!sDisplay && sDisplay.schema.some((n) => n.name === 'fc_timeline_history') && sDisplay.schema.filter((n) => n.type === 'grid').every((g) => !g.schema.some((f) => /^fc_/.test(f.name)))
+      && simple.some((n) => n.name === 'units_check'), '#681: the Simple view shows the lines under its sections too');
+    localStorage.setItem('hfc-editor-view', 'expert');
+    ed.remove();
+    const missingDe = Object.keys(HFC_EDITOR.en).filter((k) => /^fc_/.test(k) && !HFC_EDITOR.de[k]);
+    check(!missingDe.length, `#681: every feature check text has a German version (${missingDe.join(', ')})`);
+  }
+
+  // 76. #681, part 2: "Why is something missing?". A button beside the diagnostic report opens a list under the header: every value
+  // of the drawing that is not shown, with what it needs, what is mapped and where to set it, and why the water of the heat pump
+  // stands. The diagnostic report lists the same rows.
+  {
+    const C = customElements.get('heatpump-hydraulic-card');
+    const base = { 'sensor.vl': ['35', '°C'], 'sensor.rl': ['30', '°C'], 'sensor.mode': 'heating', 'binary_sensor.comp': 'on', 'sensor.p': ['1200', 'W'], 'sensor.heat': ['5', 'kW'] };
+    const ents = { flow: 'sensor.vl', return: 'sensor.rl', mode: 'sensor.mode', compressor: 'binary_sensor.comp', power: 'sensor.p', heat: 'sensor.heat' };
+    const rowsOf = async (entities, states, extra = {}) => {
+      const card = mount({ entities, ...extra }, hassOf(toStates(states))); await wait(10);
+      const rows = card._whyEmpty(); const texts = rows.map((r) => C._whyText(r, card._i, HFC_EDITOR.en));
+      card.remove(); return { rows, texts, codes: rows.map((r) => `${r.code}${r.key ? `:${r.key}` : ''}`).join(' ') };
+    };
+    const ok = await rowsOf(ents, base);
+    check(ok.codes === '', `#681: a complete running installation has no empty value (${ok.codes})`);
+    const noRet = await rowsOf({ ...ents, return: undefined }, base);
+    check(noRet.codes === 'missing:return' && noRet.texts[0] === 'Heat pump return temperature: not mapped. Set it in the editor under Heat pump › Heat pump return temperature.',
+      `#681: a missing return is named with the editor field (${noRet.texts[0]})`);
+    const broken = await rowsOf({ ...ents, return: 'sensor.gone' }, { ...base, 'sensor.vl': 'unavailable' });
+    check(broken.codes === 'unavailable:flow not_found:return' && /sensor\.vl is unavailable/.test(broken.texts[0]) && /sensor\.gone does not exist in Home Assistant/.test(broken.texts[1]),
+      `#681: an unavailable and a missing entity are told apart (${broken.codes})`);
+    const text = await rowsOf(ents, { ...base, 'sensor.rl': 'cold' });
+    check(text.codes === 'no_number:return' && /sensor\.rl gives no number \("cold"\)/.test(text.texts[0]), `#681: a value without a number is named (${text.texts[0]})`);
+    check((await rowsOf({ ...ents, dhw_top: 'sensor.top' }, { ...base, 'sensor.top': ['48', '°C'] })).codes === '', '#681: a sensor the card may leave out (middle, bottom) is not asked for');
+    // Running without a heat value: the estimate needs the flow rate; without power there is no COP.
+    const noHeat = await rowsOf({ ...ents, heat: undefined, power: undefined }, base);
+    check(noHeat.codes === 'heat cop' && /Missing: Heat output, Flow rate/.test(noHeat.texts[0]) && /COP: needs the electrical power.*Missing: Electrical power/.test(noHeat.texts[1]),
+      `#681: heat and COP name what they lack while the heat pump runs (${noHeat.texts.join(' | ')})`);
+    // Still water: what the card read to decide it.
+    const idle = await rowsOf(ents, { ...base, 'sensor.mode': 'idle', 'binary_sensor.comp': 'off', 'sensor.p': ['12', 'W'] });
+    check(idle.codes === 'still' && idle.texts[0] === 'Water in the heat pump circuit stands, so spread, flow rate, heat output and COP are not shown: the compressor binary_sensor.comp reports "off"; the power sensor.p is 12 W, running counts from 100 W; the mode sensor.mode reports "idle", read as Standby.',
+      `#681: still water names compressor, power and mode (${idle.texts[0]})`);
+    const odd = await rowsOf({ mode: 'sensor.mode', flow: 'sensor.vl', return: 'sensor.rl' }, { ...base, 'sensor.mode': 'Heizen' });
+    check(odd.rows[0]?.reasons?.[0]?.code === 'mode_unknown' && /reports "Heizen", which the card reads as standing; if the heat pump runs in it, add it to mode_map/.test(odd.texts[0]),
+      `#681: a mode text the card does not know points at mode_map (${odd.texts[0]})`);
+    check((await rowsOf({ flow: 'sensor.vl', return: 'sensor.rl' }, base)).texts[0]?.endsWith('neither mode, compressor, power nor status is mapped.'), '#681: without any running signal the water stands for want of one');
+    // The panel: closed at first, opened by its button, follows updates, closed by its own button with the focus back on the toggle.
+    const card = mount({ entities: { ...ents, return: undefined } }, hassOf(toStates(base))); await wait(10);
+    const r = card.shadowRoot; const btn = r.getElementById('why-toggle'); const panel = r.getElementById('why-panel');
+    check(!!btn && panel.hidden && btn.getAttribute('aria-expanded') === 'false' && btn.getAttribute('aria-label') === 'Why is something missing?', '#681: the button stands beside the report, the list closed');
+    btn.click(); await wait(10);
+    const items = () => [...r.querySelectorAll('#why-list li')].map((li) => li.textContent);
+    check(!panel.hidden && btn.getAttribute('aria-expanded') === 'true' && items().length === 1 && /Heat pump return temperature: not mapped/.test(items()[0]), `#681: the button opens the list (${items().join(' | ')})`);
+    card.hass = hassOf(toStates({ ...base, 'sensor.vl': 'unavailable' })); await wait(10);
+    check(items().length === 2 && /sensor\.vl is unavailable/.test(items()[0]), '#681: the open list follows the states');
+    r.getElementById('why-close').click(); await wait(10);
+    check(panel.hidden && btn.getAttribute('aria-expanded') === 'false' && r.activeElement === btn, '#681: Close hides the list and gives the focus back to the button');
+    // The report of the card lists the rows; the report without the card has no such section.
+    card._writeClipboard = async (t) => { card._copied = t; };
+    r.getElementById('diagnostic-copy').click(); await wait(10);
+    check(/\nEmpty values:\n- Heat pump flow temperature: sensor\.vl is unavailable[^\n]*\n- Heat pump return temperature: not mapped[^\n]*\n/.test(card._copied || ''), '#681: the diagnostic report lists the empty values');
+    check(!/Empty values:/.test(C._diagnosticReport({ entities: ents }, hassOf(toStates(base)))), '#681: the report without the card leaves the empty values out');
+    card.remove();
+    const none = mount({ entities: ents }, hassOf(toStates(base))); await wait(10);
+    none.shadowRoot.getElementById('why-toggle').click(); await wait(10);
+    check(none.shadowRoot.querySelector('#why-list li')?.textContent === 'Every value of the drawing has its data, and water moves through the heat pump.', '#681: a complete installation says so');
+    none.remove();
+    const off = mount({ entities: ents, diagnostic: false }, hassOf(toStates(base))); await wait(10);
+    check(!off.shadowRoot.getElementById('why-toggle') && !off.shadowRoot.getElementById('why-panel'), '#681: diagnostic: false leaves the button and the list out');
+    off.remove();
+    // In German, and every text has a German version.
+    const de = mount({ entities: { ...ents, return: undefined }, language: 'de' }, hassOf(toStates(base))); await wait(10);
+    de.shadowRoot.getElementById('why-toggle').click(); await wait(10);
+    check(de.shadowRoot.querySelector('#why-list li')?.textContent === 'Rücklauftemperatur der Wärmepumpe: nicht zugeordnet. Im Editor unter Wärmepumpe › Rücklauftemperatur der Wärmepumpe setzen.',
+      `#681: the list speaks the card's language (${de.shadowRoot.querySelector('#why-list li')?.textContent})`);
+    de.remove();
+    const missingDe = Object.keys(HFC_I18N.en).filter((k) => /^why_/.test(k) && !HFC_I18N.de[k]);
+    check(!missingDe.length, `#681: every why text has a German version (${missingDe.join(', ')})`);
+    // Codex on #724: a room list shows the mean of the sensors that report; one of them out is not an empty value.
+    const rooms = await rowsOf({ ...ents, room: ['sensor.r1', 'sensor.r2'] }, { ...base, 'sensor.r1': 'unavailable', 'sensor.r2': ['21', '°C'] });
+    check(!/room/.test(rooms.codes), `#681: a room list with one sensor out is not listed as empty (${rooms.codes})`);
+    // Codex on #724: the primary pump circulating while the compressor stands moves water: no standing water, no row.
+    const circ = await rowsOf({ ...ents, volume: 'sensor.vol' }, { ...base, 'sensor.mode': 'idle', 'binary_sensor.comp': 'off', 'sensor.p': ['12', 'W'], 'sensor.vol': ['300', 'l/h'] }, { primary_pump: true });
+    check(circ.codes === '', `#681: water that circulates with the compressor off is not standing water (${circ.codes})`);
+    // Codex on #724: full screen draws the card again; the open list is filled in the new markup.
+    const fs = mount({ entities: { ...ents, return: undefined } }, hassOf(toStates(base))); await wait(10);
+    fs.shadowRoot.getElementById('why-toggle').click(); await wait(10);
+    fs._openFullscreen(); await wait(20);
+    const fsItems = [...fs.shadowRoot.querySelectorAll('#why-list li')].map((li) => li.textContent);
+    check(!fs.shadowRoot.getElementById('why-panel').hidden && fsItems.length === 1 && /Heat pump return temperature: not mapped/.test(fsItems[0]),
+      `#681: the open list stays filled in full screen (${fsItems.join(' | ')})`);
+    fs._closeFullscreen(); await wait(20);
+    check([...fs.shadowRoot.querySelectorAll('#why-list li')].length === 1, '#681: and after leaving full screen');
+    fs.remove();
+  }
+
+  // 77. #681, part 2: a tap on a still pipe of the heat pump circuit opens "Why is something missing?" with its reason marked: the
+  // standing water of the whole circuit, or, while water moves, the branch it does not take and what the valve reports. The hit is a
+  // finger wide on the screen; a tap beside the pipes or on a pipe with moving water opens nothing.
+  {
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    const open = async (scenario, width = 500) => {
+      const card = mount(lam.config, hassOf(toStates(lam.states(scenario)), lam.registry || {}, lam.energy, lam));
+      card.style.display = 'block'; card.style.width = `${width}px`; await wait(30); card.hass = { ...card._hass }; await wait(30);
+      return card;
+    };
+    // A click at a point of a pipe, `off` screen pixels to the side of it.
+    const tapPipe = async (card, id, off = 0) => {
+      const el = card.shadowRoot.getElementById(`p-${id}`); const m = el.getScreenCTM(); const len = el.getTotalLength();
+      const q = el.getPointAtLength(len / 2); const q2 = el.getPointAtLength(Math.min(len, len / 2 + 1));
+      const x = m.a * q.x + m.c * q.y + m.e; const y = m.b * q.x + m.d * q.y + m.f;
+      const dx = m.a * q2.x + m.c * q2.y + m.e - x; const dy = m.b * q2.x + m.d * q2.y + m.f - y; const n = Math.hypot(dx, dy) || 1;
+      const px = x - (dy / n) * off; const py = y + (dx / n) * off;
+      const target = card.shadowRoot.elementFromPoint(px, py) || card.shadowRoot.getElementById('svg');
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, clientX: px, clientY: py })); await wait(20);
+    };
+    const panel = (card) => card.shadowRoot.getElementById('why-panel');
+    const hit = (card) => card.shadowRoot.querySelector('#why-list li.why-hit');
+    const heat = await open('heat');
+    const F = heat._flowModel();
+    check(F.loop && F.pipes.vl && F.pipes['vl-dhw'] === false, `#681: the Lambda demo heats with the hot-water branch still (${JSON.stringify(F.pipes)})`);
+    await tapPipe(heat, 'vl');
+    check(panel(heat).hidden, '#681: a tap on a pipe with moving water opens nothing');
+    await tapPipe(heat, 'vl-dhw');
+    check(!panel(heat).hidden && /^This pipe stands: the water goes to the heating now/.test(hit(heat)?.textContent || '') && heat.shadowRoot.activeElement === hit(heat),
+      `#681: a tap on the still hot-water branch names where the water goes (${hit(heat)?.textContent})`);
+    heat.shadowRoot.getElementById('why-close').click(); await wait(10);
+    check(panel(heat).hidden && !heat._whyPipe, '#681: Close forgets the tapped pipe');
+    heat.shadowRoot.getElementById('why-toggle').click(); await wait(10);
+    check(!hit(heat) && !/This pipe stands/.test(heat.shadowRoot.getElementById('why-list').textContent), '#681: the button opens the list without a marked pipe');
+    heat.remove();
+    const idle = await open('idle', 360);
+    await tapPipe(idle, 'vl', 12);
+    check(!panel(idle).hidden && /^Water in the heat pump circuit stands/.test(hit(idle)?.textContent || ''), `#681: a tap 12 px beside a still pipe on a phone marks the standing water (${hit(idle)?.textContent?.slice(0, 60)})`);
+    idle.shadowRoot.getElementById('why-close').click(); await wait(10);
+    // Above the middle of the flow pipe there is no other pipe within a finger's reach.
+    const vl = idle.shadowRoot.getElementById('p-vl'); const vm = vl.getScreenCTM(); const vq = vl.getPointAtLength(vl.getTotalLength() / 2);
+    const vx = vm.a * vq.x + vm.c * vq.y + vm.e; const vy = vm.b * vq.x + vm.d * vq.y + vm.f;
+    check(idle._stillPipeAt({ clientX: vx, clientY: vy - 15 }) === 'vl' && idle._stillPipeAt({ clientX: vx, clientY: vy - 30 }) === null,
+      '#681: the hit reaches a finger wide around a pipe, not further');
+    check(!['hc-vl', 'hc-rl', 'sol'].some((id) => { const el = idle.shadowRoot.getElementById(`p-${id}`); if (!el) return false;
+      const m = el.getScreenCTM(); const q = el.getPointAtLength(el.getTotalLength() / 2);
+      return idle._stillPipeAt({ clientX: m.a * q.x + m.c * q.y + m.e, clientY: m.b * q.x + m.d * q.y + m.f }) === id; }), '#681: the pipes of circuits and solar do not answer for the heat pump');
+    idle.remove();
+    const missingDe = Object.keys(HFC_I18N.en).filter((k) => /^why_/.test(k) && !HFC_I18N.de[k]);
+    check(!missingDe.length, `#681: every why text has a German version (${missingDe.join(', ')})`);
+  }
+
+  // 78. #414: a fresh-water station on the separate hot-water tank (dhw_type: fresh_water_tank). The tank holds heating water and is
   // charged through the diverter valve like a tank with a coil; the station beside its right wall heats the tap water from it. Both
   // tanks and the valve stay, the tank has no coil and no circulation loop, and the station pipes do not animate.
   {

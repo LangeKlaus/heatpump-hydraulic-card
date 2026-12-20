@@ -159,15 +159,15 @@ The card follows the Home Assistant language. Built in, and how complete (genera
 | Language | Card texts | Editor |
 |---|---|---|
 | Deutsch (`de`) | 100 % | 100 % |
-| Polski (`pl`) | 73 % (72 missing) | 72 % (103 missing) |
-| Slovenčina (`sk`) | 86 % (38 missing) | 87 % (49 missing) |
-| Čeština (`cs`) | 86 % (38 missing) | 87 % (49 missing) |
-| Nederlands (`nl`) | 86 % (38 missing) | 87 % (49 missing) |
-| Lietuvių (`lt`) | 86 % (37 missing) | 87 % (49 missing) |
-| Türkçe (`tr`) | 85 % (39 missing) | 87 % (49 missing) |
-| Slovenščina (`sl`) | 80 % (53 missing) | 80 % (73 missing) |
-| Magyar (`hu`) | 86 % (37 missing) | 87 % (49 missing) |
-| 日本語 (`ja`) | 84 % (41 missing) | 84 % (58 missing) |
+| Polski (`pl`) | 66 % (101 missing) | 58 % (198 missing) |
+| Slovenčina (`sk`) | 77 % (67 missing) | 69 % (144 missing) |
+| Čeština (`cs`) | 77 % (67 missing) | 69 % (144 missing) |
+| Nederlands (`nl`) | 77 % (67 missing) | 69 % (144 missing) |
+| Lietuvių (`lt`) | 78 % (66 missing) | 69 % (144 missing) |
+| Türkçe (`tr`) | 77 % (68 missing) | 69 % (144 missing) |
+| Slovenščina (`sl`) | 72 % (82 missing) | 64 % (168 missing) |
+| Magyar (`hu`) | 78 % (66 missing) | 69 % (144 missing) |
+| 日本語 (`ja`) | 76 % (70 missing) | 67 % (153 missing) |
 <!-- /coverage:languages -->
 
 Your own wording or another language with `texts` ([custom texts](docs/CONFIGURATION.md#custom-texts-and-languages)); a new built-in language for everybody, editor included: [docs/TRANSLATING.md](docs/TRANSLATING.md).

@@ -11591,8 +11591,9 @@
   }
 
   // 72. #694: the phone view. Without a narrow option a card shows the focus view below 500 px, and no value of the schematic stands
-  // below 10 px: it is left out and counted in a line under the schematic that opens the details. Titles, the room overview and a
-  // dew-point warning are never left out. All values (narrow_values: true), narrow_focus: false and wide cards look as before.
+  // below 10 px: it is left out and counted in a line under the schematic, whose button lists the left-out values. Titles, the room
+  // overview and a dew-point warning are never left out. All values (narrow_values: true), narrow_focus: false and wide cards look
+  // as before.
   {
     const place = async (card, px) => { card.style.display = 'block'; card.style.width = `${px}px`; await wait(30); card.hass = { ...card._hass }; await wait(30); };
     const labels = (card) => {
@@ -11621,10 +11622,23 @@
     const lam = setups.find((x) => x.config.preset === 'lambda');
     const lamHass = () => hassOf(toStates(lam.states('heat')), lam.registry || {});
     let card = mountPhone({ ...lam.config, details_open: false }, lamHass()); await place(card, 360);
-    const btn = card.shadowRoot.getElementById('nf-hidden-btn');
-    check(!!btn && card.shadowRoot.getElementById('drawer-body').hidden, `#694: the line offers the details (${card.shadowRoot.getElementById('nf-hidden').textContent})`);
-    btn?.click(); await wait(20);
-    check(!card.shadowRoot.getElementById('drawer-body').hidden && card.shadowRoot.getElementById('drawer-toggle').getAttribute('aria-expanded') === 'true', '#694: the button opens the details');
+    const sr = card.shadowRoot;
+    const list = () => sr.getElementById('nf-hidden-list');
+    check(!!sr.getElementById('nf-hidden-btn') && list()?.hidden && sr.getElementById('nf-hidden-btn').getAttribute('aria-expanded') === 'false',
+      `#694: the line offers the left-out values, closed (${sr.getElementById('nf-hidden').textContent})`);
+    sr.getElementById('nf-hidden-btn').click(); await wait(20);
+    // Codex on #716: the details do not hold every value of the schematic, so the line lists the left-out labels themselves.
+    const hiddenEls = [...sr.querySelectorAll('#svg .nf-small')];
+    const items = [...sr.querySelectorAll('.nf-hidden-item')];
+    check(!list().hidden && sr.getElementById('nf-hidden-btn').getAttribute('aria-expanded') === 'true' && items.length === hiddenEls.length
+      && hiddenEls.every((el, n) => items[n].textContent.includes(el.textContent.trim())) && sr.activeElement === sr.getElementById('nf-hidden-btn'),
+      `#694: the button lists every left-out value (${items.map((x) => x.textContent).join(' | ')})`);
+    const named = items.find((x) => x.dataset.entity);
+    const infos = []; card.addEventListener('hass-more-info', (e) => infos.push(e.detail.entityId));
+    named?.click(); await wait(20);
+    check(!!named && infos[0] === named.dataset.entity && named.querySelector('.nf-hidden-name'), `#694: a left-out value opens its entity (${named?.textContent})`);
+    sr.getElementById('nf-hidden-btn').click(); await wait(20);
+    check(list().hidden && card.shadowRoot.getElementById('drawer-body').hidden, '#694: the button closes the list again; the details stay closed');
     // Wider again: nothing stays left out, and the smallest size no longer applies.
     await place(card, 900);
     check(!card.shadowRoot.querySelector('#svg .nf-small') && !card.shadowRoot.getElementById('svg').style.getPropertyValue('--nf-min')
@@ -11643,6 +11657,33 @@
       a.remove(); b.remove();
     }
     check(!wideDiff.length, `#694: at 900 px every demo looks as with narrow_focus: false (${wideDiff.join()})`);
+
+    // Codex on #716: the room and target of a single circuit (house-temp, house-sub) and the title of a series buffer are never left out.
+    const keepMiss = [];
+    for (const px of [360, 390]) {
+      for (const [n, setup] of setups.entries()) {
+        const c2 = mountPhone(setup.config, hassOf(toStates(setup.states('heat')), setup.registry || {})); await place(c2, px);
+        c2.shadowRoot.querySelectorAll('#svg .nf-small').forEach((el) => { if (el.matches('.house-temp, .house-sub, .series-title')) keepMiss.push(`${px} demo ${n} ${el.id || el.textContent}`); });
+        c2.remove();
+      }
+    }
+    // The first demo that draws a series buffer once asked to (one with a mapped buffer keeps its buffer).
+    let seriesShown = false;
+    for (const sx of setups) {
+      const c3 = mountPhone({ ...sx.config, series_buffer: true }, hassOf(toStates(sx.states('heat')), sx.registry || {})); await place(c3, 360);
+      const st = c3.shadowRoot.querySelector('#svg .series-title');
+      if (st) seriesShown = getComputedStyle(st).display !== 'none' && !st.classList.contains('nf-small');
+      c3.remove();
+      if (st) break;
+    }
+    check(!keepMiss.length && seriesShown, `#694: room overview of a single circuit and the series-buffer title stay (${keepMiss.slice(0, 4).join(' | ')}, series title ${seriesShown})`);
+
+    // Codex on #716: narrow_focus: false turns off the default phone focus; writing the grouped form keeps it.
+    const allBlocks = ['storage', 'narrow'];
+    const off = hfcGroupConfig({ narrow_focus: false }, allBlocks);
+    const back = hfcFlatConfig(off);
+    check(off.narrow_focus === false && back.narrow_focus === false && JSON.stringify(hfcGroupConfig({ narrow_focus: true }, allBlocks)) === '{"narrow":"focus"}',
+      `#694: the grouped form keeps narrow_focus: false (${JSON.stringify(off)})`);
 
     // All values and the older choice by room keep their drawing: no focus view, nothing left out for size.
     for (const conf of [{ narrow: 'all' }, { narrow_values: true }, { narrow_focus: false }, { narrow: 'minimal' }]) {

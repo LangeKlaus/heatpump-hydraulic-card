@@ -124,6 +124,17 @@ The schematic is drawn from fixed slots: every part (heat pump, boiler, valve, t
 | New hydraulic variant | a fresh-water station on a dedicated hot-water buffer | Added to the catalog of variants and weighed by how common it is, not built for one installation. A sketch and the diagnostic report help. |
 | Look for one installation | move the boiler, swap two parts, change the spacing | Declined and labelled `by design`. The card offers colours (`--hfc-*`), layouts, names and which values are shown instead. |
 
+### Phone view
+
+On a phone (a schematic below about 500 px, #694) no label of the schematic stands below 10 px on the screen. What reads in the drawing and what moves under it follows one rule:
+
+- **In the drawing:** the state, which only the drawing shows without reading (where the heat flows, which pumps and valves run, defrost, the tank temperatures by colour, the parts of the installation), and the key values of the water circuit: heat output and COP, flow and return, the tank temperatures and one room.
+- **Under the drawing, readable:** everything else. Secondary values that would stand below 10 px are left out and listed on a tap ("3 values hidden · Show"); the rooms of several circuits stand in a line of their own. Titles in a small box that cannot grow are left out without a word.
+- **Never left out:** a dew-point warning, and the titles of the heat pump and the tanks.
+- **Limit:** when more than half of the values of an installation would leave the drawing on a phone, the drawing no longer pays for its room there; that case asks for a compact phone view of its own rather than more values under the schematic. Over the demo setups at most three values leave it.
+
+A change to the drawing keeps the self-test of the phone view green (`#694` in `test/selftest.html`: every demo at 360 px).
+
 Questions about settings and configuration belong in the [Q&A discussions](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/categories/q-a); the [FAQ](docs/FAQ.md) answers the common ones.
 
 ## Issue and release lifecycle

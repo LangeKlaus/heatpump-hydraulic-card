@@ -20,11 +20,13 @@ Only the keys below are accepted. Every leaf must be a string. Values are render
 - `{n}` and `{t}` in `run_series`, `{d}` in `run_pause` and `run_missed`, `{n}` and `{m}` in `units_running`
 - `{p}` and `{n}` in `trend_up` and `trend_down`, `{n}` in `trend_steady`, `{p}` in `weather_up` and `weather_down`
 - `{d}` in `run_cmp_none_days` and `run_cmp_loading`, `{kind}` in `run_cmp_after`
+- `{running}` and `{installed}` in `version_stale`
 
 ## Top-level keys
 
 ```text
 not_found
+version_stale
 start
 start_link
 title

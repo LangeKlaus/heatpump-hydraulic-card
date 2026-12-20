@@ -11604,7 +11604,7 @@
         .map((el) => ({ el, px: parseFloat(getComputedStyle(el).fontSize) * k }));
     };
     const tooSmall = [];
-    let counted = true; let anyHidden = 0; const keepMiss = [];
+    let counted = true; let anyHidden = 0; const keepMiss = []; const tileMiss = []; let suffixes = 0;
     // Every demo at 360 px, the narrowest phone and so the smallest labels; the Lambda demo also at 390 px.
     for (const px of [360, 390]) {
       for (const [n, setup] of setups.entries()) {
@@ -11619,9 +11619,26 @@
         const line = card.shadowRoot.getElementById('nf-hidden');
         if (!card.shadowRoot.querySelector('ha-card').classList.contains('narrow-focus') || !line || line.hidden !== !small
           || (small && !line.textContent.startsWith(small === 1 ? '1 value hidden' : `${small} values hidden`))) counted = false;
+        // Part 3 of #694, tiles on a phone: two columns, a lone last tile spans the row, the suffix of a value on a line of its own,
+        // a label at most two lines with its full text in the tooltip.
+        const tiles = [...card.shadowRoot.querySelectorAll('#stats .stat')];
+        if (tiles.length > 1) {
+          const box = card.shadowRoot.getElementById('stats').getBoundingClientRect();
+          const cols = new Set(tiles.map((t) => Math.round(t.getBoundingClientRect().left))).size;
+          const last = tiles[tiles.length - 1].getBoundingClientRect();
+          const lh = (el) => parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;
+          if (cols !== 2) tileMiss.push(`${px} demo ${n}: ${cols} columns`);
+          if (tiles.length % 2 && Math.abs(last.width - box.width) > 1) tileMiss.push(`${px} demo ${n}: last tile ${last.width.toFixed(0)} of ${box.width.toFixed(0)}`);
+          tiles.forEach((t) => {
+            const sl = t.querySelector('.sl'); const sfx = t.querySelector('.sv-sfx');
+            if (sl.getBoundingClientRect().height > lh(sl) * 2 + 1 || sl.title !== sl.textContent) tileMiss.push(`${px} demo ${n}: label "${sl.textContent}"`);
+            if (sfx) { suffixes++; if (getComputedStyle(sfx).display !== 'block' || t.querySelector('.sv-main').getBoundingClientRect().top >= sfx.getBoundingClientRect().top) tileMiss.push(`${px} demo ${n}: suffix "${t.querySelector('.sv').textContent}"`); }
+          });
+        }
         card.remove();
       }
     }
+    check(!tileMiss.length && suffixes > 0, `#694: tiles on a phone stand in two columns, the last spans the row, suffixes on their own line, labels at most two lines (${suffixes} suffixes; ${tileMiss.slice(0, 6).join(' | ')})`);
     check(!tooSmall.length, `#694: at 360 px (and 390 px) no label of a demo stands below 10 px (${tooSmall.slice(0, 6).join(' | ')})`);
     check(counted && anyHidden > 0, `#694: the focus view is the default, and the line under the schematic counts the labels it leaves out (${anyHidden} in all)`);
 
@@ -11741,6 +11758,18 @@
       card.remove();
     }
     check(drops > 0 && !dropCounted, `#694: zone and boiler titles below 10 px are left out uncounted (${drops})`);
+    // Wider cards keep their tiles: the Lambda demo at 500 px has more than two columns and its suffix inline.
+    card = mountPhone(lam.config, lamHass()); await place(card, 500);
+    const wideTiles = [...card.shadowRoot.querySelectorAll('#stats .stat')];
+    const wideCols = new Set(wideTiles.map((t) => Math.round(t.getBoundingClientRect().left))).size;
+    const wideSfx = card.shadowRoot.querySelector('#stats .sv-sfx');
+    check(wideCols > 2 && (!wideSfx || getComputedStyle(wideSfx).display === 'inline'), `#694: a card of 500 px keeps its tiles (${wideCols} columns)`);
+    // #694: a suffix that does not fit beside the value breaks at the dot, never inside the value or the suffix ("24 / % PV").
+    const oneLine = (el) => el.getClientRects().length === 1;
+    check(!wideSfx || (oneLine(wideSfx) && oneLine(wideSfx.parentElement.querySelector('.sv-main'))), `#694: a tile value breaks only at its dot (${wideSfx?.parentElement.textContent})`);
+    // The suffix stays readable to a screen reader with its separator.
+    check(!wideSfx || wideSfx.parentElement.textContent.includes(' · '), '#694: a tile value keeps its separator in the text');
+    card.remove();
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

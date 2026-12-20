@@ -11544,6 +11544,34 @@
     ed._changed({ ...ed._form.data, pumps_absent: [] });
     check(got.config.primary_pump === true && !('primary_pump_state' in (got.config.entities || {})), `#713: unticking switches it back on (${JSON.stringify(got.config)})`);
     ed.remove();
+    // Found in the Home Assistant of a tester (Lambda): the preset maps only `circulation`, and the card hides the pump with
+    // `circulation: null`. That pump shows ticked; unticking brings the preset entity back, ticking again writes all its keys null.
+    {
+      const lh = hassOf(toStates({ 'sensor.eu08l_hp1_operating_state': 'CH', 'sensor.eu08l_boil1_actual_circulation_pump_state': 'off' }));
+      const le = document.createElement('heatpump-flow-card-editor'); const lgot = {};
+      le.addEventListener('config-changed', (ev) => { lgot.config = ev.detail.config; });
+      le.setConfig({ preset: 'lambda', prefix: 'eu08l', entities: { circulation: null } }); le.hass = lh; await wait(10);
+      check(field(le)?.selector.select.options.map((o) => o.value).join() === 'circulation' && JSON.stringify(le._form.data.pumps_absent) === '["circulation"]',
+        `#693: a pump hidden by the one entity its preset maps shows ticked (${JSON.stringify(le._form.data.pumps_absent)})`);
+      le._changed({ ...le._form.data, pumps_absent: [] });
+      check(!('circulation' in (lgot.config.entities || {})), `#693: unticking brings the preset entity back (${JSON.stringify(lgot.config)})`);
+      le.setConfig(lgot.config); await wait(10);
+      check(JSON.stringify(le._form.data.pumps_absent) === '[]' && field(le)?.selector.select.options.map((o) => o.value).join() === 'circulation', '#693: then the pump is on offer, not ticked');
+      le._changed({ ...le._form.data, pumps_absent: ['circulation'] });
+      check(['circulation', 'circulation_start', 'circulation_end', 'circulation_schedule'].every((k) => lgot.config.entities[k] === null), `#693: ticking writes all its keys null (${JSON.stringify(lgot.config.entities)})`);
+      le.remove();
+    }
+    // Codex on #714: a preset that switches the primary pump on draws it without its state entity, so `primary_pump_state: null`
+    // alone does not hide it and the pump must not show ticked.
+    {
+      const pk = Object.keys(HFC_PRESETS).find((k) => HFC_PRESETS[k].primary_pump === true);
+      const pe = document.createElement('heatpump-flow-card-editor');
+      pe.setConfig({ preset: pk, entities: { primary_pump_state: null } }); pe.hass = hassOf(toStates({}), {}); await wait(10);
+      check(!(pe._form.data.pumps_absent || []).includes('primary'), `#693: a primary pump the preset ${pk} switches on is not ticked by a removed entity (${JSON.stringify(pe._form.data.pumps_absent)})`);
+      pe.setConfig({ preset: pk, primary_pump: false, entities: { primary_pump_state: null } }); await wait(10);
+      check((pe._form.data.pumps_absent || []).includes('primary'), '#693: with its switch off as well, it shows ticked');
+      pe.remove();
+    }
     // No pump entity and no switch: nothing on offer.
     [ed] = editor({ entities: { flow: 'sensor.f', return: 'sensor.r' } }); await wait(10);
     check(!field(ed), '#693: no pump found, no choice');

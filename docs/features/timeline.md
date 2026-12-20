@@ -33,6 +33,18 @@ A block turns the timeline on; `show: false` keeps it off with its settings. `ti
 
 `run_signal` (YAML only) takes the runs from the power of the units or of the heat pump instead of the compressor, for integrations whose compressor state updates rarely.
 
+## Check in the editor
+
+The section **Timeline and details** ends with up to three checks, each **ready** or **not ready yet** with one line per prerequisite. A check stands there only for a feature the card is set up for:
+
+| Check | Shown | Lines |
+|---|---|---|
+| Timeline | with the timeline on | **Mode or compressor**: the entity the strip reads, or that neither is mapped. **History**: recorded states in the window; none at all points at the recorder, none in the window names the hours. |
+| COP per month | always (the table is in the details) | **Electricity counter** and **Heat counter**: each with `state_class: total` or `total_increasing`; heat from the counters of heating and hot water passes, heat from environmental energy is a warning (≈). **Months**: complete months in the statistics. |
+| Lowest brine | for `source_type: brine` | **Brine inlet**: `source_in` with `state_class: measurement` (not a climate attribute). **Daily minimums**: one this season; only the season before is a warning. |
+
+A line that loads says so and is replaced once Home Assistant answers. The diagnostic report lists the same lines under **Features**, read by the card that copied it.
+
 ## When it does not appear
 
 | What you see | Why | What to do |

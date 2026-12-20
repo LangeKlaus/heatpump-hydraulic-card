@@ -7593,7 +7593,9 @@
     let copied = '';
     card._writeClipboard = async (text) => { copied = text; };
     card.shadowRoot.getElementById('diagnostic-copy').click(); await wait(0);
-    check(copied === report && /copied/i.test(card.shadowRoot.getElementById('tool-status').textContent), 'diagnostic button copies the local report and announces success');
+    // The card adds what only it has asked: the heating days and the feature checks (#681).
+    check(copied === C._diagnosticReport(s.config, h, card._building(), card._featureChecks()) && copied.replace(/\nFeatures:\n(- [^\n]*\n)+\n/, '\n') === report
+      && /copied/i.test(card.shadowRoot.getElementById('tool-status').textContent), 'diagnostic button copies the local report and announces success');
 
     const oldOverflow = document.body.style.overflow;
     card.shadowRoot.getElementById('fullscreen-toggle').click();
@@ -11890,6 +11892,150 @@
     c2.shadowRoot.getElementById('tl-more')?.click(); await wait(10);
     check(!!mark && !!entry && !entry.hidden && folded && inside() && entry.textContent === long, '#694: a legend entry wider than the card breaks inside it and stays whole');
     c2.remove();
+  }
+
+  // 75. #681: the readiness of the other features with prerequisites, as the energy signature has it: the timeline, the COP per
+  // month, the lowest brine, the cost and the units of a cascade. Each state of each prerequisite gives its line, in the editor
+  // section of the feature and in the diagnostic report; a feature that is not configured has no lines.
+  {
+    const C = customElements.get('heatpump-hydraulic-card');
+    const meas = (state, unit) => ({ state, attributes: { unit_of_measurement: unit, state_class: 'measurement' } });
+    const total = (state) => ({ state, attributes: { unit_of_measurement: 'kWh', state_class: 'total_increasing' } });
+    const pending = () => new Promise(() => {});
+    const H = 3600000; const now = Date.now();
+    // Answers of Home Assistant by query type; a missing type is refused, as without the recorder.
+    const wsOf = (answers) => (m) => (answers[m.type] ? Promise.resolve(answers[m.type](m)) : Promise.reject(new Error('n/a')));
+    const fcRun = async (config, states, ws = wsOf({})) => {
+      const hass = { ...hassOf(toStates(states)), config: { time_zone: 'UTC' }, callWS: ws };
+      // The first check asks the statistics it lacks; the second reads the answers.
+      const card = mount(config, hass); await wait(10); card._featureChecks(); await wait(10);
+      const list = card._featureChecks(); const report = C._diagnosticReport(card._config, card._hass, card._building(), list);
+      card.remove(); return { list, report };
+    };
+    const by = (list, feature) => list.filter((c) => c.feature === feature).map((c) => `${c.item}${c.item === 'unit' ? c.n : ''}=${c.level}:${c.code}`).join(' ');
+    const text = (list, feature, item) => C._featureCheckText(list.find((c) => c.feature === feature && c.item === item), HFC_EDITOR.en);
+
+    // Timeline: only with `timeline`; the mode or compressor, then its history over the window.
+    const tl = { entities: { mode: 'sensor.mode' }, timeline: true, timeline_hours: 12 };
+    const tlStates = { 'sensor.mode': 'heating' };
+    const hist = (rows) => ({ 'history/history_during_period': (m) => Object.fromEntries(m.entity_ids.map((id) => [id, rows])) });
+    check(!(await fcRun({ entities: { mode: 'sensor.mode' } }, tlStates)).list.some((c) => c.feature === 'timeline'), '#681: no timeline lines without the timeline');
+    const tlNone = await fcRun({ entities: { outdoor: 'sensor.out' }, timeline: true }, { 'sensor.out': meas('3', '°C') });
+    check(by(tlNone.list, 'timeline') === 'source=fail:missing' && /no mode and no compressor mapped/.test(text(tlNone.list, 'timeline', 'source')),
+      `#681: a timeline without mode or compressor says what to map (${by(tlNone.list, 'timeline')})`);
+    check(by((await fcRun(tl, tlStates, pending)).list, 'timeline') === 'source=ok:ok history=warn:loading', '#681: the timeline history loads');
+    const tlNoData = await fcRun(tl, tlStates);
+    check(by(tlNoData.list, 'timeline') === 'source=ok:ok history=fail:no_data' && /no history of sensor\.mode: check that the recorder keeps it/.test(text(tlNoData.list, 'timeline', 'history')),
+      `#681: without a history the timeline points at the recorder (${by(tlNoData.list, 'timeline')})`);
+    const tlEmpty = await fcRun(tl, tlStates, wsOf(hist([])));
+    check(by(tlEmpty.list, 'timeline') === 'source=ok:ok history=fail:empty' && /sensor\.mode has no recorded state in the last 12 h/.test(text(tlEmpty.list, 'timeline', 'history')),
+      `#681: an empty history is named with the window (${text(tlEmpty.list, 'timeline', 'history')})`);
+    const tlOk = await fcRun(tl, tlStates, wsOf(hist([{ s: 'heating', lu: (now - 20 * H) / 1000 }])));
+    check(by(tlOk.list, 'timeline') === 'source=ok:ok history=ok:ok' && text(tlOk.list, 'timeline', 'history') === 'last 12 h · ok', `#681: a recorded mode passes (${by(tlOk.list, 'timeline')})`);
+
+    // COP per month: an electricity and a heat counter with statistics, then complete months.
+    const mcfg = (src) => ({ entities: { outdoor: 'sensor.out' }, tile_sources: src });
+    const mStates = { 'sensor.out': meas('3', '°C'), 'sensor.e': total('500'), 'sensor.h': total('2000'), 'sensor.hh': total('1500'), 'sensor.hw': total('500'), 'sensor.env': total('1500'), 'sensor.raw': ['10', 'kWh'] };
+    const monthRows = (n) => ({ 'recorder/statistics_during_period': (m) => Object.fromEntries(m.statistic_ids.map((id) => [id,
+      Array.from({ length: n }, (_, i) => ({ start: Date.UTC(2026, 11 - n + i, 1), change: 100, sum: 100 * (i + 1) }))])) });
+    const mMissing = await fcRun(mcfg({}), mStates);
+    check(by(mMissing.list, 'months') === 'energy=fail:missing heat=fail:missing' && /tile_sources: energy/.test(text(mMissing.list, 'months', 'energy')),
+      `#681: without counters the COP per month says where to give them (${by(mMissing.list, 'months')})`);
+    const mRaw = await fcRun(mcfg({ energy: 'sensor.raw', heat: 'sensor.h' }), mStates);
+    check(/^energy=fail:no_counter heat=ok:ok$/.test(by(mRaw.list, 'months')) && /sensor\.raw keeps no statistics of a total/.test(text(mRaw.list, 'months', 'energy')),
+      `#681: a counter without statistics is named with the fix (${by(mRaw.list, 'months')})`);
+    check(by((await fcRun(mcfg({ energy: 'sensor.e', heat_heating: 'sensor.hh', heat_dhw: 'sensor.hw' }), mStates, wsOf(monthRows(3)))).list, 'months') === 'energy=ok:ok heat=ok:parts months=ok:ok',
+      '#681: heat from the counters of heating and hot water counts');
+    const mEnv = await fcRun(mcfg({ energy: 'sensor.e', env_energy: 'sensor.env' }), mStates, pending);
+    check(by(mEnv.list, 'months') === 'energy=ok:ok heat=warn:env months=warn:loading', `#681: environmental energy is a warning, the months load (${by(mEnv.list, 'months')})`);
+    check(by((await fcRun(mcfg({ energy: 'sensor.e', heat: 'sensor.h' }), mStates, wsOf(monthRows(0)))).list, 'months') === 'energy=ok:ok heat=ok:ok months=warn:none',
+      '#681: no complete month yet is a warning');
+    const mOk = await fcRun(mcfg({ energy: 'sensor.e', heat: 'sensor.h' }), mStates, wsOf(monthRows(4)));
+    check(by(mOk.list, 'months') === 'energy=ok:ok heat=ok:ok months=ok:ok' && text(mOk.list, 'months', 'months') === '3 months · ok',
+      `#681: complete months pass; the first month of a counter is left out as in the table (${text(mOk.list, 'months', 'months')})`);
+
+    // Lowest brine: only for a ground source; the brine inlet with statistics, then a daily minimum this season.
+    const bcfg = (inlet) => ({ source_type: 'brine', entities: { source_in: inlet } });
+    const bStates = { 'sensor.brine': meas('4', '°C'), 'sensor.plain': ['4', '°C'], 'climate.hp': { state: 'heat', attributes: { current_temperature: 4 } } };
+    const D = 86400000;
+    const mins = (...ts) => ({ 'recorder/statistics_during_period': (m) => ({ [m.statistic_ids[0]]: ts.map((t) => ({ start: t, min: -2 })) }) });
+    check(!(await fcRun({ entities: { source_in: 'sensor.brine' } }, bStates)).list.some((c) => c.feature === 'brine'), '#681: no brine lines for an air source');
+    check(by((await fcRun({ source_type: 'brine', entities: {} }, bStates)).list, 'brine') === 'inlet=fail:missing', '#681: a ground source without brine inlet says what to map');
+    const bPlain = await fcRun(bcfg('sensor.plain'), bStates);
+    check(by(bPlain.list, 'brine') === 'inlet=fail:no_stats' && /sensor\.plain keeps no statistics: it needs state_class measurement/.test(text(bPlain.list, 'brine', 'inlet')),
+      `#681: a brine inlet without statistics is named (${text(bPlain.list, 'brine', 'inlet')})`);
+    check(by((await fcRun(bcfg('climate.hp'), bStates)).list, 'brine') === 'inlet=fail:attr', '#681: a brine inlet in an attribute is named');
+    check(by((await fcRun(bcfg('sensor.brine'), bStates, pending)).list, 'brine') === 'inlet=ok:ok days=warn:loading', '#681: the daily minimums load');
+    check(by((await fcRun(bcfg('sensor.brine'), bStates, wsOf(mins()))).list, 'brine') === 'inlet=ok:ok days=fail:no_data', '#681: no daily minimum is a failure');
+    const bPrev = await fcRun({ ...bcfg('sensor.brine'), brine_season_start: '01-01' }, bStates, wsOf(mins(Date.UTC(new Date().getUTCFullYear() - 1, 5, 1))));
+    check(by(bPrev.list, 'brine') === 'inlet=ok:ok days=warn:season', `#681: none this season yet shows the season before (${by(bPrev.list, 'brine')})`);
+    check(by((await fcRun(bcfg('sensor.brine'), bStates, wsOf(mins(now - D)))).list, 'brine') === 'inlet=ok:ok days=ok:ok', '#681: a minimum this season passes');
+
+    // Cost: with a price or a cost tile; the price, then the electricity of the period.
+    const cStates = { 'sensor.e': total('500'), 'sensor.price': meas('0.31', 'EUR/kWh'), 'sensor.ct': ['31', 'ct/kWh'], 'sensor.bad': ['n/a', 'EUR/kWh'] };
+    check(!(await fcRun({ tile_sources: { energy: 'sensor.e' } }, cStates)).list.some((c) => c.feature === 'cost'), '#681: no cost lines without a price or a cost tile');
+    const cNoPrice = await fcRun({ tiles: ['cost:today'], tile_sources: { energy: 'sensor.e' } }, cStates);
+    check(by(cNoPrice.list, 'cost') === 'price=fail:missing energy=ok:ok' && /set a price per kWh or a price entity above/.test(text(cNoPrice.list, 'cost', 'price')),
+      `#681: a cost tile without a price says where to set it (${by(cNoPrice.list, 'cost')})`);
+    check(by((await fcRun({ price: 'sensor.gone', tile_sources: { energy: 'sensor.e' } }, cStates)).list, 'cost') === 'price=fail:not_found energy=ok:ok', '#681: a price entity that is not there');
+    check(by((await fcRun({ price: 'sensor.bad', tile_sources: { energy: 'sensor.e' } }, cStates)).list, 'cost') === 'price=fail:not_number energy=ok:ok', '#681: a price entity without a number');
+    const cFixed = await fcRun({ price: 0.3, tile_sources: { energy: 'sensor.e' } }, cStates);
+    check(by(cFixed.list, 'cost') === 'price=ok:fixed energy=ok:ok' && text(cFixed.list, 'cost', 'price') === '0.3 per kWh · ok'
+      && text(cFixed.list, 'cost', 'energy') === 'sensor.e · ok', `#681: a fixed price passes (${text(cFixed.list, 'cost', 'price')})`);
+    check(by((await fcRun({ price: 'sensor.price', tile_sources: { energy: 'sensor.e' } }, cStates)).list, 'cost') === 'price=ok:entity energy=ok:ok', '#681: a price entity with statistics passes');
+    const cNow = await fcRun({ price: 'sensor.ct', tile_sources: { energy: 'sensor.e' } }, cStates);
+    check(by(cNow.list, 'cost') === 'price=warn:no_stats energy=ok:ok' && /the cost takes the price of now/.test(text(cNow.list, 'cost', 'price')), '#681: a price entity without statistics is a warning');
+    check(by((await fcRun({ price: 0.3 }, cStates)).list, 'cost') === 'price=ok:fixed energy=fail:missing', '#681: the cost without an electricity counter fails');
+
+    // Units of a cascade: power per unit, then heat, then its age while the unit runs.
+    const W = (w, age = 0) => ({ state: String(w), attributes: { unit_of_measurement: 'W' }, last_updated: new Date(now - age).toISOString(), last_reported: new Date(now - age).toISOString() });
+    const uStates = { 'sensor.p1': W(1500), 'sensor.h1': W(6000), 'sensor.p2': W(1500), 'sensor.h2': W(6000, 2 * H), 'sensor.p4': ['n/a', 'W'] };
+    const units = await fcRun({ units: [{ power: 'sensor.p1', heat: 'sensor.h1' }, { power: 'sensor.p2', heat: 'sensor.h2' },
+      { power: 'sensor.p4', heat: 'sensor.h1' }, { power: 'sensor.p9', heat: 'sensor.h1' }] }, uStates);
+    check(by(units.list, 'units') === 'unit1=ok:ok unit2=warn:stale unit3=fail:no_number unit4=fail:not_found',
+      `#681: each unit of a cascade is checked (${by(units.list, 'units')})`);
+    check(/sensor\.h2 older than \d+ min while the unit runs: if the source writes only on change, set heat_max_age/.test(C._featureCheckText(units.list.find((c) => c.n === 2), HFC_EDITOR.en)), '#681: a stale heat value names heat_max_age');
+
+    // The diagnostic report lists every feature check of the card; the editor's report has none.
+    check(/\nFeatures:\n(- [^\n]*\n)*- Cost · Price: 0\.3 per kWh · ok\n- Cost · Electricity: sensor\.e · ok\n/.test(cFixed.report)
+      && /- Units of the cascade · Unit 2: sensor\.h2 older than/.test(units.report) && /- Timeline · History: sensor\.mode has no recorded state/.test(tlEmpty.report),
+      '#681: the diagnostic report lists the feature checks');
+    check(!/\nFeatures:/.test(C._diagnosticReport({ price: 0.3 }, hassOf(toStates(cStates)))), '#681: the report without the card leaves the feature checks out');
+
+    // In the editor: the lines under their section, with a headline; no lines for a feature not configured.
+    const leaves = (n) => (n.schema ? n.schema.flatMap(leaves) : [n]);
+    const consts = (node) => (node ? leaves(node).filter((n) => n.type === 'constant').map((n) => `${n.name}=${n.value}`) : []);
+    const all = [...tlEmpty.list, ...mMissing.list, ...bPlain.list, ...cNoPrice.list, ...units.list];
+    const form = C._formSchema({ timeline: true, units: [{}, {}, {}, {}] }, { options: [], names: [] }, { featureCheck: all }).schema;
+    const tlSec = consts(form.find((n) => n.name === 'sec_timeline'));
+    check(tlSec[0] === 'fc_timeline=not ready yet, see below' && tlSec.includes('fc_timeline_history=sensor.mode has no recorded state in the last 12 h')
+      && tlSec.includes('fc_months=not ready yet, see below') && tlSec.includes('fc_brine_inlet=sensor.plain keeps no statistics: it needs state_class measurement'),
+      `#681: the editor shows timeline, months and brine in the timeline section (${tlSec.join('; ')})`);
+    check(consts(form.find((n) => n.name === 'analysis'))[0] === 'fc_cost=not ready yet, see below', '#681: the cost check stands in the section "Building and costs"');
+    const uSec = consts(form.find((n) => n.name === 'units_check'));
+    check(uSec.length === 5 && uSec[0] === 'fc_units=not ready yet, see below' && uSec.includes('fc_units_unit_4=sensor.p9 not found'), `#681: each unit has its line (${uSec.join('; ')})`);
+    check(form.find((n) => n.name === 'sec_timeline').schema[0].type === 'grid' && form.find((n) => n.name === 'sec_timeline').schema.slice(1).every((n) => n.type === 'constant'),
+      '#681: the check lines stand under the grid of the section, not in it');
+    const ready = C._formSchema({ timeline: true }, { options: [], names: [] }, { featureCheck: tlOk.list }).schema;
+    check(consts(ready.find((n) => n.name === 'sec_timeline'))[0] === 'fc_timeline=ready', '#681: a feature with every prerequisite is ready');
+    check(!C._formSchema({ timeline: true }, { options: [], names: [] }).schema.flatMap(leaves).some((n) => /^fc_/.test(n.name)), '#681: no lines without a check');
+    // The labels: a line per unit is named with its number; every text has a German version.
+    const ed = document.createElement('heatpump-flow-card-editor');
+    ed.setConfig({ entities: { mode: 'sensor.mode' }, timeline: true, units: [{ power: 'sensor.p9', heat: 'sensor.h1' }] });
+    ed.hass = { ...hassOf(toStates({ ...tlStates, ...uStates })), config: { time_zone: 'UTC' }, callWS: wsOf(hist([])) }; await wait(20);
+    const edLines = ed._form.schema.flatMap(leaves).filter((n) => /^fc_/.test(n.name));
+    check(edLines.some((n) => n.name === 'fc_timeline_history' && /no recorded state/.test(n.value)) && edLines.some((n) => n.name === 'fc_units_unit_1' && /sensor\.p9 not found/.test(n.value))
+      && ed._form.computeLabel({ name: 'fc_units_unit_1' }) === 'Unit 1' && ed._form.computeLabel({ name: 'fc_timeline_history' }) === 'History',
+      `#681: the editor checks its own configuration and names the lines (${edLines.map((n) => n.name).join(', ')})`);
+    ed._viewMode('simple'); ed.setConfig({ ...ed._config }); await wait(20);
+    const simple = ed._form.schema;
+    const sDisplay = simple.find((n) => n.name === 'sec_display');
+    check(!!sDisplay && sDisplay.schema.some((n) => n.name === 'fc_timeline_history') && sDisplay.schema.filter((n) => n.type === 'grid').every((g) => !g.schema.some((f) => /^fc_/.test(f.name)))
+      && simple.some((n) => n.name === 'units_check'), '#681: the Simple view shows the lines under its sections too');
+    localStorage.setItem('hfc-editor-view', 'expert');
+    ed.remove();
+    const missingDe = Object.keys(HFC_EDITOR.en).filter((k) => /^fc_/.test(k) && !HFC_EDITOR.de[k]);
+    check(!missingDe.length, `#681: every feature check text has a German version (${missingDe.join(', ')})`);
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

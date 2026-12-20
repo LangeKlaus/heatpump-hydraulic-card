@@ -3103,6 +3103,31 @@ const HFC_EDITOR = {
     bc_line_fit: 'heat and outdoor temperature show no relation',
     bc_line_scatter: 'R² {r2}, {need} needed: if the heat pump or its settings changed, set "Energy signature from" to the first day after it',
     bc_line_scatter_start: 'R² {r2}, {need} needed. From {date} on the days follow one line: set "Energy signature from" to {date}',
+    fc_timeline: 'Timeline', fc_months: 'COP per month', fc_brine: 'Lowest brine', fc_cost: 'Cost', fc_units: 'Units of the cascade',
+    fc_error: 'Check', fc_failed: 'could not be checked', fc_ok: '{id} · ok', fc_missing: 'not mapped', fc_not_found: '{id} not found',
+    fc_loading: 'loading…', fc_no_counter: '{id} keeps no statistics of a total: it needs state_class total_increasing',
+    fc_attr: '{id} keeps its temperature in an attribute, without statistics: map a temperature sensor',
+    fc_no_stats: '{id} keeps no statistics: it needs state_class measurement',
+    fc_timeline_source: 'Mode or compressor', fc_timeline_history: 'History',
+    fc_timeline_source_missing: 'no mode and no compressor mapped: map one of them in the heat pump section',
+    fc_timeline_history_ok: 'last {n} h · ok', fc_timeline_history_no_data: 'no history of {id}: check that the recorder keeps it',
+    fc_timeline_history_empty: '{id} has no recorded state in the last {n} h',
+    fc_months_energy: 'Electricity counter', fc_months_heat: 'Heat counter', fc_months_months: 'Months',
+    fc_months_energy_missing: 'no electricity counter with statistics: give one in YAML (tile_sources: energy)',
+    fc_months_heat_missing: 'no heat counter with statistics: give one in YAML (tile_sources: heat)',
+    fc_months_heat_parts: '{id} (heating + hot water) · ok', fc_months_heat_env: '{id} · environmental energy plus electricity, marked ≈',
+    fc_months_months_none: 'no complete month in the statistics yet', fc_months_months_ok: '{n} months · ok',
+    fc_brine_inlet: 'Brine inlet', fc_brine_days: 'Daily minimums',
+    fc_brine_inlet_missing: 'not mapped: map the brine inlet (source_in) in the heat pump section',
+    fc_brine_days_no_data: 'no daily statistics of {id} yet', fc_brine_days_season: 'none yet this season, the last season is shown',
+    fc_brine_days_ok: 'this season · ok',
+    fc_cost_price: 'Price', fc_cost_energy: 'Electricity',
+    fc_cost_price_missing: 'no price: set a price per kWh or a price entity above', fc_cost_price_not_number: '{id} has no number as its state',
+    fc_cost_price_fixed: '{n} per kWh · ok', fc_cost_price_entity: '{id} · ok, billed per hour from its statistics',
+    fc_cost_price_no_stats: '{id} keeps no statistics: the cost takes the price of now (≈)',
+    fc_cost_energy_missing: 'no electricity counter mapped: the cost needs the electricity of the period',
+    fc_units_unit: 'Unit {n}', fc_units_unit_ok: 'ok', fc_no_number: '{id} reports no number',
+    fc_stale: '{id} older than {need} min while the unit runs: if the source writes only on change, set heat_max_age',
     design_help: 'From the national tables for the location (DIN/TS 12831-1, ÖNORM B 8110-5, SIA 2028). It sets where the tile "Heating load" reads the line; without it, at the coldest day.',
     building_start_help: 'First day after a new heat pump, its commissioning or a new heating curve; days before it are left out of the energy signature. Empty: the last 365 days.',
     tiles_custom: 'Own tile selection', tiles: 'Tiles (drag to sort)',
@@ -3263,6 +3288,31 @@ const HFC_EDITOR = {
     bc_line_fit: 'Wärme und Außentemperatur zeigen keinen Zusammenhang',
     bc_line_scatter: 'R² {r2}, {need} nötig: wenn sich Wärmepumpe oder Einstellungen geändert haben, „Energiesignatur ab“ auf den ersten Tag danach setzen',
     bc_line_scatter_start: 'R² {r2}, {need} nötig. Ab {date} liegen die Tage auf einer Geraden: „Energiesignatur ab“ auf {date} setzen',
+    fc_timeline: 'Zeitleiste', fc_months: 'COP je Monat', fc_brine: 'Tiefste Sole', fc_cost: 'Kosten', fc_units: 'Einheiten der Kaskade',
+    fc_error: 'Prüfung', fc_failed: 'konnte nicht geprüft werden', fc_ok: '{id} · ok', fc_missing: 'nicht zugeordnet', fc_not_found: '{id} nicht gefunden',
+    fc_loading: 'wird geladen…', fc_no_counter: '{id} führt keine Statistik einer Summe: nötig ist state_class total_increasing',
+    fc_attr: '{id} führt die Temperatur in einem Attribut, ohne Statistik: einen Temperatursensor zuordnen',
+    fc_no_stats: '{id} führt keine Statistik: nötig ist state_class measurement',
+    fc_timeline_source: 'Betriebsart oder Verdichter', fc_timeline_history: 'Verlauf',
+    fc_timeline_source_missing: 'weder Betriebsart noch Verdichter zugeordnet: eines davon im Abschnitt Wärmepumpe zuordnen',
+    fc_timeline_history_ok: 'letzte {n} h · ok', fc_timeline_history_no_data: 'kein Verlauf von {id}: prüfen, ob der Recorder ihn aufzeichnet',
+    fc_timeline_history_empty: '{id} hat in den letzten {n} h keinen aufgezeichneten Zustand',
+    fc_months_energy: 'Stromzähler', fc_months_heat: 'Wärmezähler', fc_months_months: 'Monate',
+    fc_months_energy_missing: 'kein Stromzähler mit Statistik: einen in YAML angeben (tile_sources: energy)',
+    fc_months_heat_missing: 'kein Wärmezähler mit Statistik: einen in YAML angeben (tile_sources: heat)',
+    fc_months_heat_parts: '{id} (Heizen + Warmwasser) · ok', fc_months_heat_env: '{id} · Umweltenergie plus Strom, mit ≈ markiert',
+    fc_months_months_none: 'noch kein vollständiger Monat in der Statistik', fc_months_months_ok: '{n} Monate · ok',
+    fc_brine_inlet: 'Soleeintritt', fc_brine_days: 'Tagesminima',
+    fc_brine_inlet_missing: 'nicht zugeordnet: den Soleeintritt (source_in) im Abschnitt Wärmepumpe zuordnen',
+    fc_brine_days_no_data: 'noch keine Tagesstatistik von {id}', fc_brine_days_season: 'in dieser Saison noch keine, die letzte Saison wird gezeigt',
+    fc_brine_days_ok: 'diese Saison · ok',
+    fc_cost_price: 'Preis', fc_cost_energy: 'Strom',
+    fc_cost_price_missing: 'kein Preis: oben einen Preis je kWh oder eine Preis-Entität setzen', fc_cost_price_not_number: '{id} hat keine Zahl als Zustand',
+    fc_cost_price_fixed: '{n} je kWh · ok', fc_cost_price_entity: '{id} · ok, stündlich aus seiner Statistik abgerechnet',
+    fc_cost_price_no_stats: '{id} führt keine Statistik: die Kosten nehmen den Preis von jetzt (≈)',
+    fc_cost_energy_missing: 'kein Stromzähler zugeordnet: die Kosten brauchen den Strom des Zeitraums',
+    fc_units_unit: 'Einheit {n}', fc_units_unit_ok: 'ok', fc_no_number: '{id} meldet keine Zahl',
+    fc_stale: '{id} älter als {need} min, während die Einheit läuft: schreibt die Quelle nur bei Änderung, heat_max_age setzen',
     design_help: 'Aus den Normtabellen für den Standort (DIN/TS 12831-1, ÖNORM B 8110-5, SIA 2028). Hier liest die Kachel „Heizlast“ die Gerade ab; ohne Wert am kältesten Tag.',
     building_start_help: 'Erster Tag nach neuer Wärmepumpe, Inbetriebnahme oder neuer Heizkurve; frühere Tage bleiben aus der Energiesignatur. Leer: die letzten 365 Tage.',
     tiles_custom: 'Eigene Kachelauswahl', tiles: 'Kacheln (zum Sortieren ziehen)',
@@ -5561,6 +5611,12 @@ class HeatpumpFlowCard extends HTMLElement {
     } } } };
     // A section of options by topic: collapsed, its fields in a grid, written to the top level of the configuration.
     const section = (name, schema) => ({ type: 'expandable', name, flatten: true, title: L[name], schema: [{ type: 'grid', name: '', schema }] });
+    // The readiness of a feature (#681): a line with the result, then one line per prerequisite; none for a feature not configured.
+    const checkLines = (feature) => {
+      const list = (opts.featureCheck || []).filter((c) => c.feature === feature);
+      return list.length ? [{ type: 'constant', name: `fc_${feature}`, value: HeatpumpFlowCard._checkHead(list, L) },
+        ...list.map((c) => ({ type: 'constant', name: `fc_${feature}_${c.item}${c.item === 'unit' ? `_${c.n}` : ''}`, value: HeatpumpFlowCard._featureCheckText(c, L) }))] : [];
+    };
     const hcTypeSel = (name) => ({ name, selector: { select: { mode: 'dropdown', options: HFC_EMITTERS.map((value) => ({ value, label: L[`hc_${value}`] })) } } });
     // A YAML list (sum of several entities) keeps a picker for several entities. On/off keys offer the domains of their kind. With
     // opts.fits (the editor, #194) a measuring key offers the entities whose unit, device class or domain fits its kind, plus what
@@ -5641,6 +5697,8 @@ class HeatpumpFlowCard extends HTMLElement {
               ...(config && ['bosch_compact', 'buderus_compact', 'bosch', 'buderus'].includes(config.unit_style)
                 ? [{ name: 'unit_size', selector: { select: { mode: 'dropdown', options: ['medium', 'large'].map((v) => ({ value: v, label: L[`size_${config.unit_style.endsWith('_compact') ? 'compact' : 'wide'}_${v}`] || L[`size_pana_${v}`] })) } } }] : []),
         ]),
+        // The units of a cascade (YAML) and what each of them lacks (#681), after the installation.
+        ...((u) => (u.length ? [{ type: 'expandable', name: 'units_check', flatten: true, title: L.fc_units, schema: u }] : []))(checkLines('units')),
         section('sec_circuits', [
           ...['hc_type', 'hc2_type', 'hc3_type', 'hc4_type', 'hc5_type', 'hc6_type'].filter(keep).map(hcTypeSel),
           ...['hc_name', 'hc2_name', 'hc3_name', 'hc4_name', 'hc5_name', 'hc6_name'].filter(keep).map((name) => ({ name, selector: { text: {} } })),
@@ -5713,7 +5771,8 @@ class HeatpumpFlowCard extends HTMLElement {
             ] },
             // The heating limit set in the controller of each circuit, an entity: written under `entities` like the sensors.
             { type: 'grid', name: 'entities', schema: HFC_HEATING_LIMITS.filter(keep).map(entitySchema) },
-            // What the energy signature needs and what it lacks (#681): one line per prerequisite, under a line with the result.
+            // What the cost needs (#681), then what the energy signature needs and lacks: one line per prerequisite, under a line with the result.
+            ...checkLines('cost'),
             ...(opts.buildingCheck?.length ? [
               { type: 'constant', name: 'bc_title', value: opts.buildingCheck.some((c) => c.level === 'fail') ? L.bc_not_ready
                 : opts.buildingCheck.some((c) => c.code === 'loading') ? L.bc_checking : L.bc_ready },
@@ -5721,11 +5780,13 @@ class HeatpumpFlowCard extends HTMLElement {
             ] : []),
           ],
         },
-        section('sec_timeline', [
+        { ...section('sec_timeline', []), schema: [{ type: 'grid', name: '', schema: [
               { name: 'timeline', selector: { boolean: {} } },
               ...(config && config.timeline ? [{ name: 'timeline_hours', selector: { number: { min: 3, max: 72, step: 1, mode: 'box', unit_of_measurement: 'h' } } }, { name: 'timeline_details', selector: { boolean: {} } }, { name: 'timeline_marks', selector: { boolean: {} } }] : []),
               { name: 'details_open', selector: { boolean: {} } },
-        ]),
+          ] },
+          // What the timeline, the COP per month and the lowest brine need (#681), each under a line with its result.
+          ...checkLines('timeline'), ...checkLines('months'), ...checkLines('brine')] },
         section('sec_display', [
           { name: 'language', selector: { select: { mode: 'dropdown', options: languageOptions } } },
           { name: 'animations', selector: { select: { mode: 'dropdown', options: HFC_ANIMATIONS.map((v) => ({ value: v, label: L[`animations_${v}`] })) } } },
@@ -5770,6 +5831,7 @@ class HeatpumpFlowCard extends HTMLElement {
       computeLabel: (s) => (opts.fahrenheit && [...HFC_SWITCH_POINTS, 'design_outdoor_temperature', 'heating_limit'].includes(String(s.name).replace(/^hc[2-6]_(?=heating_limit$)/, ''))
         && (L[s.name] || L[String(s.name).replace(/^hc[2-6]_/, '')]) ? (L[s.name] || L[String(s.name).replace(/^hc[2-6]_/, '')]).replace('°C', '°F') : null)
         || L[s.name] || L[String(s.name).replace(/^hc[2-6]_/, 'hc_')] || L[String(s.name).replace(/^hc[2-6]_/, '')]
+        || (/^fc_units_unit_\d+$/.test(s.name) ? L.fc_units_unit.replace('{n}', s.name.split('_').pop()) : /^fc_\w+_error$/.test(s.name) ? L.fc_error : '')
         || hfcBuiltin(HFC_I18N, langIn(HFC_I18N)).det[s.name] || s.name,
       L,
     };
@@ -5853,7 +5915,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const mapped = (k) => ownSet(k) || set(opts.shown?.[k]) || (opts.sensorAdds || []).includes(k) || (k === 'rooms' && set(config?.rooms));
     // Options: in the Simple list or set in the configuration. An entity grid (the heating limit set in the controller) only when the
     // configuration maps it itself; the preset fills it usually.
-    const keep = (n, inEntities) => (inEntities ? ownSet(n.name) : /^smap_/.test(n.name) ? optionSet(n.name.replace(/^smap_/, '').replace(/_\d+$/, '')) : simple.has(n.name) || /^control_name_\d+$/.test(n.name) || /^bc_/.test(n.name) || optionSet(n.name));
+    const keep = (n, inEntities) => (inEntities ? ownSet(n.name) : /^smap_/.test(n.name) ? optionSet(n.name.replace(/^smap_/, '').replace(/_\d+$/, '')) : simple.has(n.name) || /^control_name_\d+$/.test(n.name) || /^(bc|fc)_/.test(n.name) || optionSet(n.name));
     const filter = (nodes, inEntities = false) => nodes.flatMap((n) => {
       if (!n.schema) return keep(n, inEntities) ? [n] : [];
       const kids = filter(n.schema, inEntities || n.name === 'entities');
@@ -5866,8 +5928,11 @@ class HeatpumpFlowCard extends HTMLElement {
       ? [{ ...n, schema: n.schema.filter((f) => f.name !== 'theme' && keep(f)) }] : keep(n) ? [n] : []));
     // Installation and circuits in one group.
     const install = filter([...fieldsOf(byName('sec_system')), ...fieldsOf(byName('sec_circuits'))]);
+    // The lines of the feature checks (#681) stand under their section's fields, not in its grid.
+    const isCheck = (f) => /^fc_/.test(f.name);
     // Display: theme and language side by side, the timeline switch, and what the card sets of the other display options.
-    const display = filter([...fieldsOf(byName('sec_timeline')), ...fieldsOf(byName('sec_display'))]).filter((f) => !['language', 'timeline'].includes(f.name));
+    const display = filter([...fieldsOf(byName('sec_timeline')), ...fieldsOf(byName('sec_display'))]).filter((f) => !['language', 'timeline'].includes(f.name) && !isCheck(f));
+    const displayChecks = fieldsOf(byName('sec_timeline')).filter(isCheck);
     const themeField = full.flatMap((n) => (n.type === 'grid' ? n.schema : [n])).find((f) => f.name === 'theme');
     const languageField = fieldsOf(byName('sec_display')).find((f) => f.name === 'language');
     const timelineField = fieldsOf(byName('sec_timeline')).find((f) => f.name === 'timeline');
@@ -5885,12 +5950,14 @@ class HeatpumpFlowCard extends HTMLElement {
     return [
       ...top,
       ...section('sec_install', L.sec_install, install.length ? [{ type: 'grid', name: '', schema: install }] : []),
+      ...filter([byName('units_check')].filter(Boolean)),
       ...tiles,
       ...filter([byName('analysis')].filter(Boolean)),
       ...section('sec_display', L.sec_display, [
         { type: 'grid', name: '', schema: [themeField, languageField].filter(Boolean) },
         ...(timelineField ? [timelineField] : []),
         ...(display.length ? [{ type: 'grid', name: '', schema: display }] : []),
+        ...displayChecks,
       ]),
       ...section('sec_sensors', L.sec_sensors.replace('{n}', count), [
         ...areas,
@@ -6193,17 +6260,7 @@ class HeatpumpFlowCard extends HTMLElement {
       this._needsBuild = true; this._rendered = false; this.hass = this._hass;
     });
     this._idx = { hp: 1, dhw: 1, buffer: 1, hc: 1, ...(preset?.index || {}), ...(config.index || {}) };
-    this._maps = {
-      mode: { ...(preset?.mode_map || {}), ...(config.mode_map || {}) },
-      dhw: { ...(preset?.dhw_mode_map || {}), ...(config.dhw_mode_map || {}) },
-      buffer: { ...(preset?.buffer_mode_map || {}), ...(config.buffer_mode_map || {}) },
-      hc: { ...(preset?.hc_mode_map || {}), ...(config.hc_mode_map || {}) },
-      sg: { ...HFC_SG_READY_MAP, ...(preset?.sg_ready_map || {}), ...(config.sg_ready_map || {}) },
-      // The keys are lower case, so a state matches whatever case the key was written in; the values are dhw or heating.
-      valve: Object.fromEntries(Object.entries({ ...(preset?.valve_map || {}), ...(config.valve_map || {}) }).map(([k, v]) => [String(k).toLowerCase(), hfcValveSide(v)])),
-      // Set in _build: the preset's map belongs to the preset's heater entity, which is known once the entities are resolved.
-      heater: null,
-    };
+    this._maps = HeatpumpFlowCard._mapsOf(config, preset);
     this._runningStates = config.running_states || preset?.running_states || [];
     this._statusLabels = preset?.status_labels || {};
     this._statLabels = preset?.stat_labels || {};
@@ -6516,6 +6573,8 @@ class HeatpumpFlowCard extends HTMLElement {
   static _diagnosticReport(config, hass, ...building) {
     config = config || {};
     const sig = building.length ? building[0] : false;
+    // The readiness of the other features (#681): only the card has the history and statistics they need; [] leaves the section out.
+    const features = Array.isArray(building[1]) ? building[1] : null;
     const r = HeatpumpFlowCard._resolve(config, hass);
     const clean = (value) => String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim();
     const entityLine = (key, id) => {
@@ -6677,6 +6736,11 @@ class HeatpumpFlowCard extends HTMLElement {
       'Energy signature:',
       ...HeatpumpFlowCard._buildingCheck(config, hass, r, sig).map((c) => `- ${HFC_EDITOR.en[`bc_${c.item}`]}: ${clean(HeatpumpFlowCard._buildingCheckText(c, HFC_EDITOR.en))}`),
       '',
+      ...(features ? ['Features:', ...(features.length ? features.map((c) => {
+        const E = HFC_EDITOR.en;
+        const name = c.feature === 'units' && c.item === 'unit' ? E.fc_units_unit.replace('{n}', c.n) : E[`fc_${c.feature}_${c.item}`] || E.fc_error;
+        return `- ${E[`fc_${c.feature}`]} · ${name}: ${clean(HeatpumpFlowCard._featureCheckText(c, E))}`;
+      }) : ['- none configured']), ''] : []),
       'Maps:',
       ...(mapLines.length || misplaced.length ? [...mapLines, ...misplaced] : ['- none']),
       '',
@@ -6735,6 +6799,21 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   // Everything a resolution maps, as "kind:key=entity" strings: compared to find mappings that appeared later.
+  // The state maps of a configuration and its preset; the probe of the editor (#681) reads states with the same maps.
+  static _mapsOf(config, preset) {
+    return {
+      mode: { ...(preset?.mode_map || {}), ...(config.mode_map || {}) },
+      dhw: { ...(preset?.dhw_mode_map || {}), ...(config.dhw_mode_map || {}) },
+      buffer: { ...(preset?.buffer_mode_map || {}), ...(config.buffer_mode_map || {}) },
+      hc: { ...(preset?.hc_mode_map || {}), ...(config.hc_mode_map || {}) },
+      sg: { ...HFC_SG_READY_MAP, ...(preset?.sg_ready_map || {}), ...(config.sg_ready_map || {}) },
+      // The keys are lower case, so a state matches whatever case the key was written in; the values are dhw or heating.
+      valve: Object.fromEntries(Object.entries({ ...(preset?.valve_map || {}), ...(config.valve_map || {}) }).map(([k, v]) => [String(k).toLowerCase(), hfcValveSide(v)])),
+      // Set in _build: the preset's map belongs to the preset's heater entity, which is known once the entities are resolved.
+      heater: null,
+    };
+  }
+
   static _mappingSet(r) {
     const id = (x) => (typeof x === 'string' ? x : x?.entity);
     return new Set([
@@ -9563,6 +9642,104 @@ class HeatpumpFlowCard extends HTMLElement {
       .replace(/\{(\w+)\}/g, (_, k) => ({ id: c.id || '', n: c.n ?? '', need: c.need ?? '', r2: c.r2 ?? '', date: c.date || '' }[k] ?? ''));
   }
 
+  // The readiness of the other features with prerequisites (#681), as the energy signature has it (_buildingCheck): the timeline,
+  // the COP per month, the lowest brine temperature, the cost and the units of a cascade. Run by the card for the diagnostic report
+  // and by the editor's probe (_buildingReadiness); history and statistics arrive later, their line says "loading" until then. A feature
+  // that is not configured has no lines: the timeline only with `timeline`, the brine only for a ground source, the cost only with
+  // a price or a cost tile, the units only with `units`. [{ feature, item, level ('ok', 'warn' or 'fail'), code, id, n, need }]
+  _featureChecks() {
+    const c = this._config || {}; const out = [];
+    const add = (feature, item, level, code, x = {}) => out.push({ feature, item, level, code, ...x });
+    const st = (id) => this._hass?.states?.[id];
+    const total = (id) => ['total', 'total_increasing'].includes(st(id)?.attributes?.state_class);
+    const counter = (id) => (!id ? 'missing' : !st(id) ? 'not_found' : 'no_counter');
+    const guard = (feature, fn) => { try { fn(); } catch (err) { add(feature, 'error', 'warn', 'failed'); } };
+    if (c.timeline) {
+      guard('timeline', () => {
+        const ids = this._timelineIds();
+        if (!ids) { add('timeline', 'source', 'fail', 'missing'); return; }
+        const id = ids.mode || ids.comp || ids.cycle || [ids.sig].flat()[0] || '';
+        add('timeline', 'source', 'ok', 'ok', { id });
+        const q = this._timelineQuery();
+        if (q.hist === undefined) add('timeline', 'history', 'warn', 'loading');
+        else if (!q.hist) add('timeline', 'history', 'fail', 'no_data', { id });
+        else if (!this._timelineSegments(q.hist, ids, q.start, q.now).some((x) => x.kind !== 'gap')) add('timeline', 'history', 'fail', 'empty', { id, n: q.hours });
+        else add('timeline', 'history', 'ok', 'ok', { n: q.hours });
+      });
+    }
+    guard('months', () => {
+      const tile = (key) => this._tileMap?.[key]?.total;
+      const energy = tile('energy');
+      add('months', 'energy', total(energy) ? 'ok' : 'fail', total(energy) ? 'ok' : counter(energy), { id: energy });
+      const heat = tile('heat'); const parts = ['heat_heating', 'heat_dhw'].map(tile); const env = tile('env_energy');
+      if (total(heat)) add('months', 'heat', 'ok', 'ok', { id: heat });
+      else if (parts.every(total)) add('months', 'heat', 'ok', 'parts', { id: parts.join(' + ') });
+      else if (total(env)) add('months', 'heat', 'warn', 'env', { id: env });
+      else add('months', 'heat', 'fail', counter(heat || parts.find(Boolean) || env), { id: heat || parts.find(Boolean) || env });
+      if (!this._monthIds()) return;
+      const rows = this._monthRows();
+      if (rows === undefined) add('months', 'months', 'warn', 'loading');
+      else if (!rows?.length) add('months', 'months', 'warn', 'none');
+      else add('months', 'months', 'ok', 'ok', { n: rows.length });
+    });
+    if (this._sourceType === 'brine') {
+      guard('brine', () => {
+        const id = this._e?.source_in;
+        if (!id || !st(id)) { add('brine', 'inlet', 'fail', id ? 'not_found' : 'missing', { id }); return; }
+        if (hfcTempAttr(id, 'source_in')) { add('brine', 'inlet', 'fail', 'attr', { id }); return; }
+        if (st(id).attributes?.state_class !== 'measurement') { add('brine', 'inlet', 'fail', 'no_stats', { id }); return; }
+        add('brine', 'inlet', 'ok', 'ok', { id });
+        const low = this._brineMin();
+        if (low === undefined) add('brine', 'days', 'warn', 'loading');
+        else if (!low || (!low.now && !low.prev)) add('brine', 'days', 'fail', 'no_data', { id });
+        else if (!low.now) add('brine', 'days', 'warn', 'season');
+        else add('brine', 'days', 'ok', 'ok');
+      });
+    }
+    const costTile = (this._tileList() || []).some((raw) => HeatpumpFlowCard._tileSpec(raw)?.key === 'cost');
+    if (costTile || (c.price !== undefined && c.price !== null && c.price !== '')) {
+      guard('cost', () => {
+        const p = c.price;
+        const price = p === undefined || p === null || p === '' ? null : this._price({});
+        if (!price) add('cost', 'price', 'fail', typeof p === 'string' && p ? 'not_found' : 'missing', { id: p });
+        else if (!Number.isFinite(price.v)) add('cost', 'price', 'fail', 'not_number', { id: price.id });
+        else if (!price.id) add('cost', 'price', 'ok', 'fixed', { n: price.v });
+        else add('cost', 'price', price.stats ? 'ok' : 'warn', price.stats ? 'entity' : 'no_stats', { id: price.id });
+        const src = this._tileSource('energy', 'today') || this._tileSource('energy', 'total');
+        const id = src?.id || src?.stat || src?.days || this._tileMap?.energy?.total || '';
+        add('cost', 'energy', src ? 'ok' : 'fail', src ? 'ok' : 'missing', { id });
+      });
+    }
+    if (Array.isArray(c.units) && c.units.length) {
+      guard('units', () => {
+        const live = this._units() || [];
+        c.units.forEach((u, n) => {
+          const power = [u?.power].flat().filter(Boolean); const heat = [u?.heat].flat().filter(Boolean);
+          const lost = [...power, ...heat].find((id) => !st(id));
+          const x = live[n] || {};
+          // setConfig asks a power and a heat of every unit; what remains is whether they report.
+          if (lost) add('units', 'unit', 'fail', 'not_found', { n: n + 1, id: lost });
+          else if (!Number.isFinite(x.power)) add('units', 'unit', 'fail', 'no_number', { n: n + 1, id: power.join(' + ') });
+          else if (x.running && !x.defrost && !x.fresh) add('units', 'unit', 'warn', 'stale', { n: n + 1, id: heat.join(' + '), need: Math.round(hfcUnitMaxAge(u) / 60000) });
+          else add('units', 'unit', 'ok', 'ok', { n: n + 1 });
+        });
+      });
+    }
+    return out;
+  }
+
+  // A line of a feature check in words, as _buildingCheckText: the text of the feature's item and state, else of the state alone.
+  static _featureCheckText(c, L) {
+    const n = typeof c.n === 'number' && !Number.isInteger(c.n) ? String(+c.n.toFixed(4)) : c.n;
+    return String(L[`fc_${c.feature}_${c.item}_${c.code}`] || L[`fc_${c.item}_${c.code}`] || L[`fc_${c.code}`] || c.code)
+      .replace(/\{(\w+)\}/g, (_, k) => ({ id: c.id || '', n: n ?? '', need: c.need ?? '' }[k] ?? '')).replace(/^ · /, '');
+  }
+
+  // The headline of a check: ready, still checking (a line loads) or not ready yet.
+  static _checkHead(list, L) {
+    return list.some((x) => x.level === 'fail') ? L.bc_not_ready : list.some((x) => x.code === 'loading') ? L.bc_checking : L.bc_ready;
+  }
+
   // Heating days for the energy signature (#427), from one query of the daily statistics of the last HFC_BUILDING.days complete days:
   // [{ t, hours, heat, outdoor, room }], with the ids. Left out: a day whose change is negative (a reset), the day a counter's
   // statistics began (its first row, when its sum equals its change: part of the day is missing), a day with cooling and a day on
@@ -12000,7 +12177,7 @@ class HeatpumpFlowCard extends HTMLElement {
   async _copyDiagnostic() {
     const button = this._$('diagnostic-copy'); const status = this._$('tool-status');
     try {
-      await this._writeClipboard(HeatpumpFlowCard._diagnosticReport(this._config, this._hass, this._building()));
+      await this._writeClipboard(HeatpumpFlowCard._diagnosticReport(this._config, this._hass, this._building(), this._featureChecks()));
       if (status) status.textContent = this._i.diagnostic_copied;
       if (button) { button.classList.add('done'); button.title = this._i.diagnostic_copied; button.setAttribute('aria-label', this._i.diagnostic_copied); }
     } catch (err) {
@@ -13729,9 +13906,18 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       Object.assign(probe, { _rendered: true, _sig: 0, _layoutSignature: () => 1, _render: () => this._render(), _update: () => {}, _fail: () => {} });
       this._probe = probe;
     }
-    Object.assign(this._probe, { _hass: this._hass, _config: this._config, _e: r.entities, _sums: r.sums, _tileMap: r.tiles });
+    const preset = HFC_PRESETS[this._config?.preset]; const config = this._config || {};
+    Object.assign(this._probe, { _hass: this._hass, _config: config, _e: r.entities, _sums: r.sums, _tileMap: r.tiles, _preset: preset,
+      _maps: HeatpumpFlowCard._mapsOf(config, preset), _idx: { hp: 1, dhw: 1, buffer: 1, hc: 1, ...(preset?.index || {}), ...(config.index || {}) },
+      _runningStates: config.running_states || preset?.running_states || [], _heatingRoles: [] });
+    this._probe._maps.heater = HeatpumpFlowCard._heaterMapOf(config, r);
     let sig; try { sig = this._probe._building(); } catch (err) { sig = false; }
     return HeatpumpFlowCard._buildingCheck(this._config, this._hass, r, sig);
+  }
+
+  // The other feature checks (#681) for the editor, by the same probe; _buildingReadiness() has set it up for this resolution.
+  _featureReadiness() {
+    try { return this._probe ? this._probe._featureChecks() : []; } catch (err) { return []; }
   }
 
   // Simple or Expert view (#693): Simple unless this browser chose Expert; the choice is not part of the card's configuration.
@@ -13815,7 +14001,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       { valve: !!valveId, matches: (this._matches || []).map((m) => (m.name === this._config.preset ? { ...m, found } : m)), fits: this._fits, all: !!this._allEntities, shown, assistant, controls: ctlChoices,
         view: this._viewMode(), sensorAdds: [...(this._sensorAdds || []), ...Object.keys(derived)], newKeys,
         pumps, stateMaps, modeNames: HeatpumpFlowCard._texts(this._config, this._hass).modes,
-        buildingCheck: this._buildingReadiness(r),
+        buildingCheck: this._buildingReadiness(r), featureCheck: this._featureReadiness(),
         storage: stored, sourceType: HeatpumpFlowCard._sourceTypeOf(this._config, this._hass, r.entities),
         fahrenheit: hfcTempUnit(this._hass?.config?.unit_system?.temperature) === '°f' });
     // Core entities the card needs; warn about what is missing (not while a preset is not detected, its field says so).

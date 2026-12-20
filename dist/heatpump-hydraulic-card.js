@@ -8272,7 +8272,7 @@ class HeatpumpFlowCard extends HTMLElement {
         this._$('d-sig-btn').focus();
       });
       this._$('d-go-cmp')?.addEventListener('click', () => {
-        const run = this._lastHeatRun(); if (!run) return;
+        const run = this._lastHeatingRun(); if (!run) return;
         this._tlCmp = true;
         if (this._selectRun(this._runId(run))) this._$('tl-run-cmp')?.focus({ preventScroll: true });
         else this._tlCmp = false;
@@ -11305,9 +11305,10 @@ class HeatpumpFlowCard extends HTMLElement {
     const lanes = marks.map((m, n) => ({ ...m, n, segs: this._timelineMarkSegments(hist, m, start, now) })).filter((l) => l.segs.length);
     // Runs and their detail panel (#325); `timeline_details: false` keeps the one-line period detail of before.
     const runs = this._config.timeline_details === false ? [] : this._timelineRuns(hist, ids, segs, start, now);
-    // The shortcut to the comparison in the details on a phone (#694) shows while the timeline holds a complete heating run.
+    // The shortcut to the comparison in the details on a phone (#694) shows while the timeline holds a complete heating run: one
+    // that neither touches the window nor a gap in the data (Codex on #721), as for the tiles of the last run.
     const go = this._$('d-go-cmp');
-    if (go) { const has = !!this._lastHeatRun(runs) && this._layout !== 'wall'; if (go.hidden === has) go.hidden = !has; }
+    if (go) { const has = !!this._lastHeatingRun() && this._layout !== 'wall'; if (go.hidden === has) go.hidden = !has; }
     // The values of a selected run arrive with their own query (#326); the panel redraws when they are there.
     const run = runs.find((r) => this._runId(r) === this._tlRun);
     // A selected run that left the window is no longer selected, so a later run cannot take its place.
@@ -11356,9 +11357,6 @@ class HeatpumpFlowCard extends HTMLElement {
       <div class="tl-legend">${kinds.map((k) => `<span><i class="k-${k}"></i>${this._esc(this._timelineLabel({ kind: k }))}</span>`).join('')}${lanes.map((l) => `<span><i class="k-mark"${l.color ? ` style="background:${this._esc(l.color)}"` : ''}></i>${this._esc(l.label)}</span>`).join('')}</div>`;
     if (had) this._$(had)?.focus({ preventScroll: true });
   }
-
-  // The last heating run of the timeline that began and ended inside it: the one the shortcut in the details compares (#694).
-  _lastHeatRun(runs = this._tl?.runs || []) { return runs.filter((r) => r.kind === 'heat' && !r.partial && !r.ongoing).at(-1) || null; }
 
   // Identity of a run for the selection and its query. A run cut by the window starts at the window start, which moves with
   // every update, so it is known by its end; one that also still runs is the only run in the window.

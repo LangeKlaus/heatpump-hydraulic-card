@@ -11814,18 +11814,34 @@
       '#694: a card of 500 px shows its details as before');
     card.remove();
     // The comparison: the shortcut shows once the timeline holds a complete heating run, selects the last one and opens its comparison.
+    // A run cut short by a gap in the compressor data is no complete run (Codex on #721): the shortcut compares the one before.
+    {
+      const H = 3600000; const now = Date.now();
+      const lu = (h, st) => ({ s: st, lu: (now - h * H) / 1000 });
+      const series = {
+        'sensor.m': [lu(20, 'idle'), lu(10, 'heating'), lu(8, 'idle'), lu(5, 'heating'), lu(2, 'idle')],
+        'sensor.c': [lu(20, 'off'), lu(10, 'on'), lu(8, 'off'), lu(5, 'on'), lu(4, 'unavailable'), lu(2, 'off')],
+      };
+      const h = { ...hassOf(toStates({ 'sensor.m': 'idle', 'sensor.c': 'off', 'sensor.h': ['1200', 'h'] })), callWS: (m) => (m.type === 'history/history_during_period'
+        ? Promise.resolve(Object.fromEntries(m.entity_ids.map((id) => [id, series[id] || []]))) : Promise.reject(new Error('not simulated'))) };
+      card = mountPhone({ timeline: true, entities: { mode: 'sensor.m', compressor: 'sensor.c', hours: 'sensor.h' }, mode_map: { heating: 'heating', idle: 'idle' } }, h);
+      await place(card, 390); await wait(80);
+      r = card.shadowRoot;
+      const runs = card._tl?.runs || [];
+      const gapRun = runs.find((x) => x.kind === 'heat' && Math.abs(x.from - (now - 5 * H)) < 60000);
+      const done = runs.find((x) => x.kind === 'heat' && Math.abs(x.from - (now - 10 * H)) < 60000);
+      const cmp = r.getElementById('d-go-cmp');
+      check(!!done && vis(cmp), '#694: the comparison has a shortcut once the timeline holds a complete heating run');
+      cmp?.click(); await wait(60);
+      check(!!gapRun && !gapRun.partial && !gapRun.ongoing && !!done && card._tlRun === card._runId(done) && card._tlCmp && !!r.getElementById('tl-cmp'),
+        `#694: the shortcut opens the comparison of the last complete heating run, not of a run cut by a gap in the data (${card._tlRun})`);
+      check(r.activeElement?.id === 'tl-run-cmp', `#694: the shortcut moves the focus to the Compare button (${r.activeElement?.id})`);
+      // The comparison draws the panel again when its runs arrive; the focus stays on its button.
+      r.getElementById('timeline')._k = null; card._updateTimeline();
+      check(r.activeElement?.id === 'tl-run-cmp', '#694: a redraw of the timeline keeps the focus on the Compare button');
+      card.remove();
+    }
     const lam = setups.find((x) => x.config.preset === 'lambda');
-    card = mountPhone({ ...lam.config, timeline: true }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam)); await place(card, 390); await wait(60);
-    r = card.shadowRoot;
-    const cmp = r.getElementById('d-go-cmp'); const last = card._lastHeatRun();
-    check(!!last && vis(cmp), '#694: the comparison has a shortcut once the timeline holds a complete heating run');
-    cmp?.click(); await wait(60);
-    check(card._tlRun === card._runId(last) && card._tlCmp && !!r.getElementById('tl-cmp') && r.activeElement?.id === 'tl-run-cmp',
-      `#694: the shortcut opens the comparison of the last complete heating run (${r.activeElement?.id})`);
-    // The comparison draws the panel again when its runs arrive; the focus stays on its button.
-    r.getElementById('timeline')._k = null; card._updateTimeline();
-    check(r.activeElement?.id === 'tl-run-cmp', '#694: a redraw of the timeline keeps the focus on the Compare button');
-    card.remove();
     card = mountPhone({ ...lam.config, timeline: true, timeline_details: false }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam)); await place(card, 390);
     check(!card.shadowRoot.getElementById('d-go-cmp'), '#694: without run details there is no shortcut to the comparison');
     card.remove();

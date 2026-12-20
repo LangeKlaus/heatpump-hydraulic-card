@@ -5791,11 +5791,13 @@ class HeatpumpFlowCard extends HTMLElement {
   // "Pumps that do not exist" (#693): every pump for which the preset or the card finds a reporting entity, a pump switched on in the
   // card, and every pump already hidden. A circuit pump only up to the number of circuits.
   static _pumpChoices(config, hass, r) {
-    // Hidden: the flat form of pumps.hide, or one of its entities set to null with none of them left (a card that hides only the
-    // entity its preset maps, e.g. `circulation: null` on Lambda).
+    // Hidden: the flat form of pumps.hide, or, for a pump without a switch, one of its entities set to null with none of them
+    // left (a card that hides only the entity its preset maps, e.g. `circulation: null` on Lambda). Such a pump is drawn only
+    // with an entity. A pump with a switch (primary, charging) may be drawn by the switch or a preset default without its
+    // entity, so for it only the switch set off counts.
     const strict = hfcPumpsHidden(config);
-    const hiddenOf = (key, h) => strict.includes(key) || (h.entities.some((k) => config?.entities?.[k] === null)
-      && !h.entities.some((k) => r?.entities?.[k]) && !(h.flag && config?.[h.flag] === true));
+    const hiddenOf = (key, h) => strict.includes(key) || (!h.flag && h.entities.some((k) => config?.entities?.[k] === null)
+      && !h.entities.some((k) => r?.entities?.[k]));
     const live = (id) => id && hass?.states?.[id];
     const count = hfcHcCount(config);
     const pumps = Object.entries(HFC_PUMP_HIDE).flatMap(([key, h]) => {

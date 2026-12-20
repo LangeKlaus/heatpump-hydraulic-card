@@ -12124,6 +12124,58 @@
     fs.remove();
   }
 
+  // 77. #681, part 2: a tap on a still pipe of the heat pump circuit opens "Why is something missing?" with its reason marked: the
+  // standing water of the whole circuit, or, while water moves, the branch it does not take and what the valve reports. The hit is a
+  // finger wide on the screen; a tap beside the pipes or on a pipe with moving water opens nothing.
+  {
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    const open = async (scenario, width = 500) => {
+      const card = mount(lam.config, hassOf(toStates(lam.states(scenario)), lam.registry || {}, lam.energy, lam));
+      card.style.display = 'block'; card.style.width = `${width}px`; await wait(30); card.hass = { ...card._hass }; await wait(30);
+      return card;
+    };
+    // A click at a point of a pipe, `off` screen pixels to the side of it.
+    const tapPipe = async (card, id, off = 0) => {
+      const el = card.shadowRoot.getElementById(`p-${id}`); const m = el.getScreenCTM(); const len = el.getTotalLength();
+      const q = el.getPointAtLength(len / 2); const q2 = el.getPointAtLength(Math.min(len, len / 2 + 1));
+      const x = m.a * q.x + m.c * q.y + m.e; const y = m.b * q.x + m.d * q.y + m.f;
+      const dx = m.a * q2.x + m.c * q2.y + m.e - x; const dy = m.b * q2.x + m.d * q2.y + m.f - y; const n = Math.hypot(dx, dy) || 1;
+      const px = x - (dy / n) * off; const py = y + (dx / n) * off;
+      const target = card.shadowRoot.elementFromPoint(px, py) || card.shadowRoot.getElementById('svg');
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, clientX: px, clientY: py })); await wait(20);
+    };
+    const panel = (card) => card.shadowRoot.getElementById('why-panel');
+    const hit = (card) => card.shadowRoot.querySelector('#why-list li.why-hit');
+    const heat = await open('heat');
+    const F = heat._flowModel();
+    check(F.loop && F.pipes.vl && F.pipes['vl-dhw'] === false, `#681: the Lambda demo heats with the hot-water branch still (${JSON.stringify(F.pipes)})`);
+    await tapPipe(heat, 'vl');
+    check(panel(heat).hidden, '#681: a tap on a pipe with moving water opens nothing');
+    await tapPipe(heat, 'vl-dhw');
+    check(!panel(heat).hidden && /^This pipe stands: the water goes to the heating now/.test(hit(heat)?.textContent || '') && heat.shadowRoot.activeElement === hit(heat),
+      `#681: a tap on the still hot-water branch names where the water goes (${hit(heat)?.textContent})`);
+    heat.shadowRoot.getElementById('why-close').click(); await wait(10);
+    check(panel(heat).hidden && !heat._whyPipe, '#681: Close forgets the tapped pipe');
+    heat.shadowRoot.getElementById('why-toggle').click(); await wait(10);
+    check(!hit(heat) && !/This pipe stands/.test(heat.shadowRoot.getElementById('why-list').textContent), '#681: the button opens the list without a marked pipe');
+    heat.remove();
+    const idle = await open('idle', 360);
+    await tapPipe(idle, 'vl', 12);
+    check(!panel(idle).hidden && /^Water in the heat pump circuit stands/.test(hit(idle)?.textContent || ''), `#681: a tap 12 px beside a still pipe on a phone marks the standing water (${hit(idle)?.textContent?.slice(0, 60)})`);
+    idle.shadowRoot.getElementById('why-close').click(); await wait(10);
+    // Above the middle of the flow pipe there is no other pipe within a finger's reach.
+    const vl = idle.shadowRoot.getElementById('p-vl'); const vm = vl.getScreenCTM(); const vq = vl.getPointAtLength(vl.getTotalLength() / 2);
+    const vx = vm.a * vq.x + vm.c * vq.y + vm.e; const vy = vm.b * vq.x + vm.d * vq.y + vm.f;
+    check(idle._stillPipeAt({ clientX: vx, clientY: vy - 15 }) === 'vl' && idle._stillPipeAt({ clientX: vx, clientY: vy - 30 }) === null,
+      '#681: the hit reaches a finger wide around a pipe, not further');
+    check(!['hc-vl', 'hc-rl', 'sol'].some((id) => { const el = idle.shadowRoot.getElementById(`p-${id}`); if (!el) return false;
+      const m = el.getScreenCTM(); const q = el.getPointAtLength(el.getTotalLength() / 2);
+      return idle._stillPipeAt({ clientX: m.a * q.x + m.c * q.y + m.e, clientY: m.b * q.x + m.d * q.y + m.f }) === id; }), '#681: the pipes of circuits and solar do not answer for the heat pump');
+    idle.remove();
+    const missingDe = Object.keys(HFC_I18N.en).filter((k) => /^why_/.test(k) && !HFC_I18N.de[k]);
+    check(!missingDe.length, `#681: every why text has a German version (${missingDe.join(', ')})`);
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

@@ -4,7 +4,7 @@ Guidance for coding agents (Codex, Claude Code, Copilot and others) and the peop
 
 ## Project
 
-- A Home Assistant Lovelace card. The whole card is one hand-written ES module, `dist/heatpump-hydraulic-card.js`. There is no bundler, no build step and no runtime dependency: edit that file directly.
+- A Home Assistant Lovelace card. The whole card is one hand-written ES module, `dist/heatpump-hydraulic-card.js`. There is no bundler, no build step and no runtime dependency: edit that file directly. Only a release attaches a minified copy of it with a source map (`npm run build:release`, output in the ignored `build/`); never commit that copy.
 - `demo/setups.js` holds the demo setups, `demo/index.html` the live demo.
 - `test/selftest.html` is the main regression suite; `test/topology.html` guards the drawing (snapshot in `test/topology-snapshot.js`) and the flow logic.
 - `docs/presets/<preset>.md` documents each preset, `upstream/<preset>.json` lists the upstream files it depends on, `changelog.d/` takes changelog fragments.

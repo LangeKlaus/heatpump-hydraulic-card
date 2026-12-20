@@ -9781,6 +9781,8 @@ class HeatpumpFlowCard extends HTMLElement {
     const value = (key, required) => {
       const id = this._e[key];
       if (!id) { if (required) out.push({ code: 'missing', key }); return; }
+      // A list of sensors (rooms) shows the mean of those that report: one of them out is not an empty value (Codex on #724).
+      if (Number.isFinite(this._n(key))) return;
       const st = this._hass.states[id];
       if (!st) out.push({ code: 'not_found', key, id });
       else if (noData(st.state)) out.push({ code: 'unavailable', key, id, state: st.state });
@@ -9799,8 +9801,9 @@ class HeatpumpFlowCard extends HTMLElement {
       value(n === 1 ? 'room' : `hc${n}_room`, n === 1 && !!P.house);
     });
     if (P.boiler) ['boiler_flow', 'boiler_power'].forEach((k) => value(k, false));
-    // The water of the heat pump circuit: what the card read to decide that it stands. Spread, flow rate, heat and COP need it.
-    if (!F.loop) {
+    // The water of the heat pump circuit: what the card read to decide that it stands. Spread, flow rate, heat and COP need it. The
+    // primary pump circulating while the compressor stands (or water moving with the pump off) is not standing water (Codex on #724).
+    if (!F.loop && !F.flowLoop && !F.passiveFlow) {
       const reasons = [];
       const signal = this._runSignal();
       if (signal) reasons.push({ code: 'signal', id: signal === 'units' ? 'units' : this._e.power });
@@ -12273,7 +12276,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const panel = this._$('why-panel'); if (!panel) return;
     panel.hidden = !open;
     this._$('why-toggle')?.setAttribute('aria-expanded', String(open));
-    if (open) { this._whyKey = null; this._updateWhy(); }
+    if (open) { const list = this._$('why-list'); if (list) list._whyKey = null; this._updateWhy(); }
   }
 
   _updateWhy() {
@@ -12281,9 +12284,10 @@ class HeatpumpFlowCard extends HTMLElement {
     if (!list || !this._whyOpen) return;
     const I = this._i; const E = hfcBuiltin(HFC_EDITOR, this._lang);
     const lines = this._whyEmpty().map((r) => HeatpumpFlowCard._whyText(r, I, E));
+    // The key lives on the list element: a new card markup (full screen) has an empty list that must be filled again (Codex on #724).
     const key = lines.join('\n');
-    if (key === this._whyKey) return;
-    this._whyKey = key;
+    if (list._whyKey === key) return;
+    list._whyKey = key;
     list.innerHTML = (lines.length ? lines : [I.why_none]).map((t) => `<li>${this._esc(t)}</li>`).join('');
   }
 

@@ -12106,6 +12106,22 @@
     de.remove();
     const missingDe = Object.keys(HFC_I18N.en).filter((k) => /^why_/.test(k) && !HFC_I18N.de[k]);
     check(!missingDe.length, `#681: every why text has a German version (${missingDe.join(', ')})`);
+    // Codex on #724: a room list shows the mean of the sensors that report; one of them out is not an empty value.
+    const rooms = await rowsOf({ ...ents, room: ['sensor.r1', 'sensor.r2'] }, { ...base, 'sensor.r1': 'unavailable', 'sensor.r2': ['21', '°C'] });
+    check(!/room/.test(rooms.codes), `#681: a room list with one sensor out is not listed as empty (${rooms.codes})`);
+    // Codex on #724: the primary pump circulating while the compressor stands moves water: no standing water, no row.
+    const circ = await rowsOf({ ...ents, volume: 'sensor.vol' }, { ...base, 'sensor.mode': 'idle', 'binary_sensor.comp': 'off', 'sensor.p': ['12', 'W'], 'sensor.vol': ['300', 'l/h'] }, { primary_pump: true });
+    check(circ.codes === '', `#681: water that circulates with the compressor off is not standing water (${circ.codes})`);
+    // Codex on #724: full screen draws the card again; the open list is filled in the new markup.
+    const fs = mount({ entities: { ...ents, return: undefined } }, hassOf(toStates(base))); await wait(10);
+    fs.shadowRoot.getElementById('why-toggle').click(); await wait(10);
+    fs._openFullscreen(); await wait(20);
+    const fsItems = [...fs.shadowRoot.querySelectorAll('#why-list li')].map((li) => li.textContent);
+    check(!fs.shadowRoot.getElementById('why-panel').hidden && fsItems.length === 1 && /Heat pump return temperature: not mapped/.test(fsItems[0]),
+      `#681: the open list stays filled in full screen (${fsItems.join(' | ')})`);
+    fs._closeFullscreen(); await wait(20);
+    check([...fs.shadowRoot.querySelectorAll('#why-list li')].length === 1, '#681: and after leaving full screen');
+    fs.remove();
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

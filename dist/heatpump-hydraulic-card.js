@@ -5243,9 +5243,14 @@ const HFC_LABEL_GAP = 2;
 // Smallest value label of the schematic on a phone, in screen pixels (#694): in the focus view below 500 px a value that would stand
 // smaller is left out and counted in the line under the schematic.
 const HFC_MIN_LABEL_PX = 10;
-// Never left out for size: titles, the room overview and a dew-point warning. They keep the sizes of the focus view, which the rows
-// of the house, the width fit of long titles and the place of the warning are laid out for.
-const HFC_MIN_KEEP = '.unit-title, .tank-title, .boiler-title, .sep-title, .series-title, .zone-title, .house-row-name, .house-row-value, .house-target, .house-temp, .house-sub, .dew-warning';
+// Never left out for size: titles, the room overview and a dew-point warning. The titles of the heat pump and the tanks grow to the
+// smallest size by CSS; the others keep the sizes of the focus view, which the width fit of long titles and the place of the
+// warning are laid out for. The rows of several circuits move under the schematic on a phone (_minSize).
+const HFC_MIN_KEEP = '.unit-title, .tank-title, .sep-title, .series-title, .house-row-name, .house-row-value, .house-target, .house-temp, .house-sub, .dew-warning';
+// Titles in a small box (the zones of a combined tank, a boiler) that cannot grow: below the smallest size they are left out without
+// a word, as the drawing names them by its colours and its symbol. They are not values, so the line under the schematic does not
+// count them.
+const HFC_MIN_DROP = '.zone-title, .boiler-title';
 // The heating limit set in the controller of each circuit (#427); the editor shows these keys with the building, not with the circuits.
 const HFC_HEATING_LIMITS = ['heating_limit', 'hc2_heating_limit', 'hc3_heating_limit', 'hc4_heating_limit', 'hc5_heating_limit', 'hc6_heating_limit'];
 // Fitting a label to its width budget (_fitText): `near` is a type size that still reads as the same, `small` the smallest one before
@@ -8183,7 +8188,7 @@ class HeatpumpFlowCard extends HTMLElement {
 
           ${P.house ? this._houseSvg() : (this._has('outdoor') && this._sourceType !== 'air' ? `<g class="tap" ${de('outdoor')}><text class="small" id="t-outdoor" x="880" y="120" text-anchor="middle"></text></g>` : '')}
         </svg>
-        ${nf ? '<div class="focus-line" id="focus-line"></div><div class="nf-hidden" id="nf-hidden" hidden></div>' : ''}
+        ${nf ? `<div class="focus-line" id="focus-line"></div>${this._houseRows() ? '<div class="nf-rooms-line" id="nf-rooms" hidden></div>' : ''}<div class="nf-hidden" id="nf-hidden" hidden></div>` : ''}
         </div>
         <div class="side">
           ${this._config.timeline ? '<div class="timeline" id="timeline" hidden></div>' : ''}
@@ -8214,6 +8219,8 @@ class HeatpumpFlowCard extends HTMLElement {
     this._rove(this._$('svg'), '[data-entity]', 'svg');
     this._rove(this._$('stats'), '.stat', 'stats');
     const drawer = this._$('drawer-body');
+    // The rooms under the schematic on a phone (#694): each opens its entity, as its row in the house does.
+    this._$('nf-rooms')?.addEventListener('click', (ev) => { const room = ev.target.closest('.nf-room'); if (room?.dataset.entity) this._moreInfo(room.dataset.entity); });
     // The line of left-out labels on a phone (#694): its button shows the list of those values under it, each opens its entity.
     this._$('nf-hidden')?.addEventListener('click', (ev) => {
       const item = ev.target.closest('.nf-hidden-item');
@@ -9865,9 +9872,15 @@ class HeatpumpFlowCard extends HTMLElement {
         <text class="house-row-value" id="t-house-xroom${x + 1}" x="950" y="${y}" text-anchor="end"></text>
       </g>`;
     }).join('');
+    // On a phone the rows move under the schematic and the house shows the first room large (#694, _minSize).
+    const first = [this._roomKey(1), this._roomKey(1, 'room_target'), this._roomKey(1, 'room_humidity')].find((key) => e[key]);
+    const big = this._narrowFocus() ? `<g class="tap nf-house" id="nf-house" ${de(first)}>
+        <text class="house-temp" id="t-nf-room" x="842.5" y="168" text-anchor="middle" data-fit="225"></text>
+        <text class="house-sub" id="t-nf-room-name" x="842.5" y="204" text-anchor="middle" data-fit="225"></text>
+      </g>` : '';
     return `<path class="house" d="M720 110 L842.5 25 L965 110 V262 H720 Z"/>
       <text class="tank-title" x="842.5" y="91" text-anchor="middle">${this._esc(i.house)}</text>
-      ${rows}${further}
+      ${rows}${further}${big}
       ${this._sourceType === 'air' ? '' : `<g class="tap" ${de('outdoor')}><text class="small" id="t-outdoor" x="842.5" y="252" text-anchor="middle"></text></g>`}`;
   }
 
@@ -9985,21 +9998,47 @@ class HeatpumpFlowCard extends HTMLElement {
     const on = this._narrowFocus() && this._config.narrow_values !== true && k > 0 && parseFloat(getComputedStyle(svg).getPropertyValue('--k')) >= 1.4;
     const min = on ? `${(HFC_MIN_LABEL_PX / k).toFixed(2)}px` : '';
     if (svg.style.getPropertyValue('--nf-min') !== min) { if (min) svg.style.setProperty('--nf-min', min); else svg.style.removeProperty('--nf-min'); }
+    // The rows of several circuits would stand at 5 to 9 px in the house: on a phone they move under the schematic, where they read
+    // at the size of the focus line, and the house shows the first room large. Set before the fit, which sizes the large room.
+    const rooms = on && !!this._$('nf-house');
+    if (svg.classList.contains('nf-rooms') !== rooms) svg.classList.toggle('nf-rooms', rooms);
+    this._nfRooms(rooms);
   }
-  // After the fit and the room pass: a label that still stands below the smallest size is left out (class nf-small), and the line
-  // under the schematic says how many, with a button to the details, where every value stays (#694, #360).
+  // The line of rooms under the schematic and the large first room in the house (#694), from the rows the update has filled.
+  _nfRooms(on) {
+    const line = this._$('nf-rooms'); if (!line) return;
+    if (!on) { if (!line.hidden) line.hidden = true; return; }
+    const rows = [...this._$('svg').querySelectorAll('.house-row')];
+    const value = (row) => row.querySelector('.house-row-value')?.textContent.trim() || '';
+    // The temperature of the first room without the target or the humidity behind it, which the line under the schematic holds.
+    const main = rows[0]?.querySelector('.house-row-value');
+    this._txt('t-nf-room', main ? [...main.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() || value(rows[0]) : '');
+    this._txt('t-nf-room-name', rows[0]?.dataset.name || '');
+    // A button breaks as a whole, so each carries the separator at its end and the line breaks between the rooms.
+    const html = rows.map((row, n) => {
+      const dot = row.querySelector('.house-comfort'); const entity = row.getAttribute('data-entity');
+      return `<button type="button" class="nf-room"${entity ? ` data-entity="${this._esc(entity)}"` : ''}${row.dataset.a11y ? ` aria-label="${this._esc(row.dataset.a11y)}"` : ''}>${dot
+        ? `<span class="nf-dot ${this._esc(dot.getAttribute('class').replace('house-comfort', '').trim())}"></span>` : ''}<span class="nf-room-name">${this._esc(row.dataset.name || '')}</span> ${this._esc(value(row))}${n < rows.length - 1
+        ? '<span class="nf-room-sep" aria-hidden="true">\u00a0·</span>' : ''}</button>`;
+    }).join(' ');
+    if (line.innerHTML !== html) line.innerHTML = html;
+    if (line.hidden) line.hidden = false;
+  }
+  // After the fit and the room pass: a value that still stands below the smallest size is left out (class nf-small), and the line
+  // under the schematic says how many, with a button that lists them (#694, #360). A title in a small box is left out (nf-drop).
   _minLabels() {
     const svg = this._rendered && this._$('svg'); if (!svg) return;
     const min = parseFloat(svg.style.getPropertyValue('--nf-min'));
     const texts = [...svg.querySelectorAll('text')];
     // A label shown or hidden by the room pass, or set smaller by the fit, changes its class or style, not its text.
-    const key = Number.isFinite(min) ? `${min}|${texts.map((el) => `${el.textContent}#${(el.getAttribute('class') || '').replace(' nf-small', '')}#${el.style.fontSize}`).join('|')}` : '';
+    const key = Number.isFinite(min) ? `${min}|${svg.getAttribute('class')}|${texts.map((el) => `${el.textContent}#${(el.getAttribute('class') || '').replace(/ nf-(small|drop)/, '')}#${el.style.fontSize}`).join('|')}` : '';
     if (key === this._minKey && this._minSvg === svg) return;
     this._minKey = key; this._minSvg = svg;
-    svg.querySelectorAll('.nf-small').forEach((el) => el.classList.remove('nf-small'));
-    const small = !key ? [] : texts.filter((el) => el.textContent.trim() && el.getClientRects().length && getComputedStyle(el).visibility === 'visible'
+    svg.querySelectorAll('.nf-small, .nf-drop').forEach((el) => el.classList.remove('nf-small', 'nf-drop'));
+    const below = !key ? [] : texts.filter((el) => el.textContent.trim() && el.getClientRects().length && getComputedStyle(el).visibility === 'visible'
       && parseFloat(getComputedStyle(el).fontSize) < min - 0.01 && !el.matches(HFC_MIN_KEEP));
-    small.forEach((el) => el.classList.add('nf-small'));
+    const small = below.filter((el) => !el.matches(HFC_MIN_DROP));
+    below.forEach((el) => el.classList.add(el.matches(HFC_MIN_DROP) ? 'nf-drop' : 'nf-small'));
     const line = this._$('nf-hidden'); if (!line) return;
     const i = this._i; const n = small.length; const open = !!this._nfOpen;
     // Each left-out label with the name the card gives its value (the label itself often shows only the value); a tap opens its
@@ -13280,7 +13319,15 @@ HeatpumpFlowCard.styles = `
   @container (max-width: 500px) { #svg { --k: 1.4; --ku: 1.25; --kp: 1.4; --k2: 1.3; --ks: 1.4; --kt: 1.3; } .pre, #t-room-target .nf-tail, [data-prio="room"]:not(.room) { display: none; } [data-prio="room"].room:not(.rod-val) { font-size: calc(14px * var(--k2, 1)); } .narrow-values #t-buf-middle, .narrow-values #t-buf-bottom, .narrow-values #t-dhw-middle, .narrow-values #t-dhw-bottom, .narrow-values #t-dhw-mode, .narrow-values .vol-label { display: block; font-size: calc(13px * var(--k2, 1)); } .narrow-values #t-dhw-middle[data-tight] { display: none; } }
   /* narrow_focus: below 500 px the key values grow to about the size of the tank temperature; the outdoor, air inlet and power
      source values move to one line under the schematic, and the secondary labels are hidden. Wins over narrow_values. */
-  #t-hp-heat, .focus-line { display: none; }
+  #t-hp-heat, .focus-line, .nf-house { display: none; }
+  .nf-rooms-line { margin: 2px 4px 0; text-align: center; font-size: .85em; line-height: 1.45; color: var(--primary-text-color); }
+  .nf-room { font: inherit; color: inherit; background: none; border: 0; padding: 1px 2px; cursor: pointer; white-space: nowrap; }
+  .nf-room-name { color: var(--hfc-muted); }
+  .nf-room-sep { color: var(--hfc-muted); }
+  .nf-dot { display: inline-block; width: .55em; height: .55em; border-radius: 50%; margin-right: .3em; vertical-align: .05em; background: var(--disabled-text-color, #9e9e9e); }
+  .nf-dot.below { background: ${hfcVar('cool-strong')}; }
+  .nf-dot.on { background: ${hfcVar('good')}; }
+  .nf-dot.above { background: ${hfcVar('hot')}; }
   .focus-line { margin: 2px 4px 0; text-align: center; font-size: .85em; line-height: 1.45; color: var(--primary-text-color); }
   .focus-line span { white-space: nowrap; }
   .nf-hidden { margin: 0 4px; text-align: center; font-size: .8em; line-height: 1.6; color: var(--hfc-muted); }
@@ -13316,9 +13363,17 @@ HeatpumpFlowCard.styles = `
        view reaches the buffer: it keeps the size of a narrow card (and is left out below the smallest size, #694). */
     .narrow-focus #t-rl.hyb-rl { font-size: calc(15px * var(--kp, 1)); text-anchor: start; transform: none; }
     /* Beside a series buffer its title, which is never left out, takes the room the large return label would need. */
+    /* Titles of the heat pump and the tanks take at least the smallest label size of a phone (#694, --nf-min from _minSize); the
+       width fit still sets a long one smaller. */
+    .narrow-focus .unit-title, .narrow-focus .tank-title { font-size: max(calc(17px * var(--k, 1)), var(--nf-min, 0px)); }
     .narrow-focus #t-rl.ser-rl { font-size: calc(15px * var(--kp, 1)); transform: none; }
     /* Left out for size wins over the rules by id that show a label in the focus view (#t-hp-heat). */
-    .narrow-focus .nf-small { display: none !important; }
+    .narrow-focus .nf-small, .narrow-focus .nf-drop { display: none !important; }
+    /* The rooms of several circuits on a phone (#694): the house shows the first room large, every row stands under the schematic. */
+    #svg.nf-rooms .house-row { display: none; }
+    #svg.nf-rooms .nf-house { display: inline; }
+    #svg.nf-rooms .nf-house .house-temp { font-size: max(calc(26px * var(--kt, 1)), var(--nf-min, 0px)); }
+    #svg.nf-rooms .nf-house .house-sub { font-size: max(calc(14px * var(--k2, 1)), var(--nf-min, 0px)); }
   }
   @container (max-width: 500px) {
     .src-val { transform: translateY(7px); }

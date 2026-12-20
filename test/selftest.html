@@ -8524,9 +8524,10 @@
     // 500 px and wider: the option changes nothing that is shown
     for (const s of [lambda, ground]) {
       off = await at(s, 900); c = await at(s, 900, { narrow_focus: true });
-      const look = (card) => [...card.shadowRoot.querySelectorAll('#svg text')].filter((t) => t.id !== 't-hp-heat')
+      // The large room of the phone view (#694) stands hidden in the house of a wide card.
+      const look = (card) => [...card.shadowRoot.querySelectorAll('#svg text')].filter((t) => t.id !== 't-hp-heat' && !t.closest('.nf-house'))
         .map((t) => { const cs = getComputedStyle(t); return `${t.id}|${t.textContent}|${cs.display}|${cs.fontSize}|${cs.transform}|${cs.textAnchor}`; }).join('\n');
-      check(look(off) === look(c) && !shown(c, 't-hp-heat') && getComputedStyle(el(c, 'focus-line')).display === 'none',
+      check(look(off) === look(c) && !shown(c, 't-hp-heat') && getComputedStyle(el(c, 'focus-line')).display === 'none' && !c.shadowRoot.querySelector('#svg .nf-house')?.getClientRects().length,
         `narrow_focus: no effect on a wide schematic (${s.name})`);
       off.remove(); c.remove();
     }
@@ -10681,7 +10682,8 @@
     check(!shown(q(c, 't-house-room2').querySelector('.house-target')) && !q(c, 'house-row2').classList.contains('nf-two'),
       '#315: narrow_focus hides the target in one-line rows');
     c.remove();
-    c = mount({ ...cfg, hc_count: 2, narrow_focus: true }, hassOf(toStates(states)));
+    // Two-line rows stay in the house with all values (narrow_values: true); without, a phone shows the rooms under the schematic (#694).
+    c = mount({ ...cfg, hc_count: 2, narrow_focus: true, narrow_values: true }, hassOf(toStates(states)));
     c.style.display = 'block'; c.style.width = '380px'; await wait(30); c.hass = hassOf(toStates(states)); await wait(10);
     check(q(c, 'house-row2').classList.contains('nf-two') && shown(q(c, 't-house-room2').querySelector('.house-target')),
       '#315: narrow_focus keeps the target in two-line rows');
@@ -10692,7 +10694,7 @@
     const nfBad = []; let nfShrunk = 0;
     for (const [lang, spacing] of [...langs.map((l) => [l, '']), ['en', '2px'], ['sl', '2px']]) {
       const nfStates = { ...states, 'sensor.r2': ['-19.4', '°C'], 'sensor.t2': ['22.5', '°C'] };
-      c = mount({ ...cfg, hc_count: 2, narrow_focus: true, language: lang }, hassOf(toStates(nfStates)));
+      c = mount({ ...cfg, hc_count: 2, narrow_focus: true, narrow_values: true, language: lang }, hassOf(toStates(nfStates)));
       c.style.display = 'block'; c.style.width = '380px'; c.style.letterSpacing = spacing; await wait(30); c.hass = hassOf(toStates(nfStates)); await wait(10);
       const house = c.shadowRoot.querySelector('.house').getBoundingClientRect(); const v = q(c, 't-house-room2').getBoundingClientRect();
       if (spacing && q(c, 't-house-room2').style.fontSize) nfShrunk++;
@@ -11609,8 +11611,8 @@
         if (px === 390 && setup.config.preset !== 'lambda') continue;
         const card = mountPhone(setup.config, hassOf(toStates(setup.states('heat')), setup.registry || {}));
         await place(card, px);
-        // Titles and the room overview keep the sizes of the focus view; every value keeps the smallest size.
-        labels(card).filter(({ el, px: size }) => size < 9.95 && !el.matches(HFC_MIN_KEEP)).forEach(({ el, px: size }) => tooSmall.push(`${px} px demo ${n} ${el.id || el.getAttribute('class')} ${size.toFixed(1)}`));
+        // Part 2 of #694: every label keeps the smallest size, titles included; only the width fit of a long name may set one smaller.
+        labels(card).filter(({ el, px: size }) => size < 9.95 && !el.style.fontSize).forEach(({ el, px: size }) => tooSmall.push(`${px} px demo ${n} ${el.id || el.getAttribute('class')} ${size.toFixed(1)}`));
         const small = card.shadowRoot.querySelectorAll('#svg .nf-small').length; anyHidden += small;
         // Codex on #716: the room and target of a single circuit (house-temp, house-sub) are never left out.
         card.shadowRoot.querySelectorAll('#svg .nf-small').forEach((el) => { if (el.matches('.house-temp, .house-sub, .series-title')) keepMiss.push(`${px} demo ${n} ${el.id || el.textContent}`); });
@@ -11620,7 +11622,7 @@
         card.remove();
       }
     }
-    check(!tooSmall.length, `#694: at 360 px (and 390 px) no value of a demo stands below 10 px (${tooSmall.slice(0, 6).join(' | ')})`);
+    check(!tooSmall.length, `#694: at 360 px (and 390 px) no label of a demo stands below 10 px (${tooSmall.slice(0, 6).join(' | ')})`);
     check(counted && anyHidden > 0, `#694: the focus view is the default, and the line under the schematic counts the labels it leaves out (${anyHidden} in all)`);
 
     const lam = setups.find((x) => x.config.preset === 'lambda');
@@ -11651,7 +11653,7 @@
 
     // Wide cards look as before: every label of every demo at 900 px has the same text, display, size and place with the new
     // default as with narrow_focus: false (the focus view adds hidden elements only).
-    const look = (c) => [...c.shadowRoot.querySelectorAll('#svg text')].map((t) => { const cs = getComputedStyle(t); return cs.display === 'none' ? '' : `${t.id}|${t.textContent}|${cs.fontSize}|${cs.transform}|${t.getAttribute('x')}`; }).filter(Boolean).join('\n');
+    const look = (c) => [...c.shadowRoot.querySelectorAll('#svg text')].map((t) => { const cs = getComputedStyle(t); return cs.display === 'none' || !t.getClientRects().length ? '' : `${t.id}|${t.textContent}|${cs.fontSize}|${cs.transform}|${t.getAttribute('x')}`; }).filter(Boolean).join('\n');
     const wideDiff = [];
     for (const [n, setup] of setups.entries()) {
       const h = hassOf(toStates(setup.states('heat')), setup.registry || {});
@@ -11689,17 +11691,44 @@
       card.remove();
     }
 
-    // The rooms of up to three circuits (two lines each) and of more circuits (one line each) stay inside the house at phone sizes.
-    const three = setups.find((x) => (x.config.hc_count || 1) >= 3) || lam;
-    for (const px of [360, 390, 450]) {
-      card = mountPhone(three.config, hassOf(toStates(three.states('heat')), three.registry || {})); await place(card, px);
-      const house = card.shadowRoot.querySelector('.house');
-      const hb = house?.getBoundingClientRect();
-      const out = hb ? [...card.shadowRoot.querySelectorAll('.house-row text, .house text')].filter((el) => el.getClientRects().length && getComputedStyle(el).display !== 'none')
-        .filter((el) => { const r = el.getBoundingClientRect(); return r.left < hb.left - 0.5 || r.right > hb.right + 0.5; }).map((el) => el.textContent) : ['no house'];
-      check(!out.length, `#694: at ${px} px the room rows stay inside the house (${out.join(' | ')})`);
+    // Part 2 of #694: the rows of several circuits move under the schematic on a phone; the house shows the first room large.
+    const multi = setups.filter((x) => (x.config.hc_count || 1) > 1 || (x.config.rooms || []).length);
+    let roomsOk = multi.length > 0; const roomsBad = [];
+    for (const sx of multi) {
+      card = mountPhone(sx.config, hassOf(toStates(sx.states('heat')), sx.registry || {})); await place(card, 360);
+      const r = card.shadowRoot; const rows = [...r.querySelectorAll('#svg .house-row')];
+      const line = r.getElementById('nf-rooms'); const items = [...(line?.querySelectorAll('.nf-room') || [])];
+      const big = r.getElementById('t-nf-room'); const hb = r.querySelector('#svg .house')?.getBoundingClientRect();
+      const bb = big?.getBoundingClientRect();
+      const ok = r.getElementById('svg').classList.contains('nf-rooms') && rows.every((row) => !row.getClientRects().length)
+        && line && !line.hidden && items.length === rows.length
+        && rows.every((row, n) => items[n].textContent.includes(row.dataset.name) && items[n].textContent.includes(row.querySelector('.house-row-value').textContent.trim()))
+        && big.textContent.trim() && bb.left >= hb.left - 0.5 && bb.right <= hb.right + 0.5;
+      if (!ok) { roomsOk = false; roomsBad.push(`${sx.name || sx.config.name}: ${items.map((x) => x.textContent).join(' ')}`); }
       card.remove();
     }
+    check(roomsOk, `#694: on a phone the rooms of several circuits stand under the schematic, the first one large in the house (${multi.length} demos; ${roomsBad.slice(0, 2).join(' | ')})`);
+    const three = multi[0];
+    card = mountPhone(three.config, hassOf(toStates(three.states('heat')), three.registry || {})); await place(card, 360);
+    const roomInfo = []; card.addEventListener('hass-more-info', (e) => roomInfo.push(e.detail.entityId));
+    const room1 = card.shadowRoot.querySelector('.nf-room[data-entity]'); room1?.click(); await wait(20);
+    check(!!room1 && roomInfo[0] === room1.dataset.entity, `#694: a room under the schematic opens its entity (${room1?.textContent})`);
+    await place(card, 900);
+    check(!card.shadowRoot.getElementById('svg').classList.contains('nf-rooms') && card.shadowRoot.getElementById('nf-rooms').hidden
+      && [...card.shadowRoot.querySelectorAll('#svg .house-row')].every((row) => row.getClientRects().length), '#694: a wide card keeps its rows in the house');
+    card.remove();
+    card = mountPhone({ ...three.config, narrow_focus: false }, hassOf(toStates(three.states('heat')), three.registry || {})); await place(card, 360);
+    check(!card.shadowRoot.getElementById('nf-rooms') && !card.shadowRoot.getElementById('nf-house'), '#694: narrow_focus: false keeps the rows in the house');
+    card.remove();
+    // Titles in a small box (combined-tank zones, a boiler) are left out on a phone without being counted as values.
+    let drops = 0; let dropCounted = false;
+    for (const sx of setups.filter((x) => x.config.storage === 'combined' || x.config.entities?.boiler_state)) {
+      card = mountPhone(sx.config, hassOf(toStates(sx.states('heat')), sx.registry || {})); await place(card, 360);
+      const d = card.shadowRoot.querySelectorAll('#svg .nf-drop'); drops += d.length;
+      if ([...d].some((el) => el.classList.contains('nf-small'))) dropCounted = true;
+      card.remove();
+    }
+    check(drops > 0 && !dropCounted, `#694: zone and boiler titles below 10 px are left out uncounted (${drops})`);
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

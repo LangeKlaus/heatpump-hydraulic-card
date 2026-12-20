@@ -1,1 +1,0 @@
-- The preset list and the helper below it name the same number of found entities: each live entity counts once, an unavailable one not at all (#145).

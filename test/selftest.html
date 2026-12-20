@@ -49,14 +49,19 @@
       : m.type === 'energy/get_prefs' && energy ? Promise.resolve(energy) : Promise.reject(new Error('n/a'))),
     callService: () => Promise.resolve(),
   });
-  const mount = (config, hass) => {
+  // Since 0.24 a card without a narrow option shows the phone focus below 500 px (#694). The tests written for the older choice by
+  // room keep it with narrow_focus: false; mountPhone draws the default, and the tests of #694 use it.
+  const legacy = (config) => (config && typeof config === 'object' && !Array.isArray(config)
+    && !['narrow', 'narrow_values', 'narrow_focus'].some((k) => k in config) ? { ...config, narrow_focus: false } : config);
+  const mount = (config, hass, phone = false) => {
     C._energyPrefs = null; C._energyPrefsValue = null;
     const card = document.createElement('heatpump-flow-card');
-    card.setConfig(config);
+    card.setConfig(phone ? config : legacy(config));
     document.body.appendChild(card);
     card.hass = hass; card.hass = { ...hass };
     return card;
   };
+  const mountPhone = (config, hass) => mount(config, hass, true);
   // Rendered without an error: the drawing, or the start state of a card without preset and entities (#142).
   const ok = (card) => !card._failed && (!!card.shadowRoot.getElementById('svg') || !!card.shadowRoot.getElementById('start-hint'));
 
@@ -6033,12 +6038,12 @@
     check(q(c, 'house-row2').getAttribute('role') === 'button' && /Attic: Room 19\.4 °C, Target 20\.0 °C; below target/.test(q(c, 'house-row2').getAttribute('aria-label') || ''),
       'room row has a complete accessible label');
     const longName = 'Very long upstairs heating circuit name';
-    c.setConfig({ ...cfg, hc2_name: longName }); c.hass = hassOf(toStates(states)); await wait(20); c._a11y(true);
+    c.setConfig(legacy({ ...cfg, hc2_name: longName })); c.hass = hassOf(toStates(states)); await wait(20); c._a11y(true);
     const clippedName = q(c, 'house-row2').querySelector('.house-row-name');
     check(/polygon\(.+80px/.test(getComputedStyle(clippedName).clipPath)
       && (q(c, 'house-row2').getAttribute('aria-label') || '').startsWith(longName),
     'long room names are visually constrained before the temperatures and remain complete for assistive technology');
-    c.setConfig(cfg); c.hass = hassOf(toStates(states)); await wait(20);
+    c.setConfig(legacy(cfg)); c.hass = hassOf(toStates(states)); await wait(20);
     let ev = []; c.addEventListener('hass-more-info', (e) => ev.push(e.detail.entityId)); tap(c, 't-house-room2');
     check(ev.join() === 'sensor.attic', 'a tap on the overview row opens the room sensor');
     states['sensor.attic'] = { ...states['sensor.attic'], state: 'unavailable' }; c.hass = hassOf(toStates(states));
@@ -6050,7 +6055,7 @@
     'narrow cards keep every room-row label inside the house');
     // The name column clips at 80 units: a name that does not fit ends in "…", and a circuit without a name keeps its number, so the
     // rows can be told apart ("Obieg grzewczy 1" and "Obieg grzewczy 2" both read "Obieg grze" before).
-    c.setConfig({ ...cfg, language: 'pl', hc_name: undefined, hc2_name: undefined, hc3_name: longName }); c.hass = hassOf(toStates(states)); await wait(60);
+    c.setConfig(legacy({ ...cfg, language: 'pl', hc_name: undefined, hc2_name: undefined, hc3_name: longName })); c.hass = hassOf(toStates(states)); await wait(60);
     const rowNames = [...c.shadowRoot.querySelectorAll('.house-row-name')];
     check(/ 1$/.test(rowNames[0].textContent) && / 2$/.test(rowNames[1].textContent) && rowNames[2].textContent.endsWith('…')
       && rowNames.every((el) => el.getComputedTextLength() <= 80.5),
@@ -8806,7 +8811,8 @@
     c = await draw({}, {}, 380); const auto = vis(c); const clean = ours(c); c.remove();
     c = await draw({}, {}, 380, { narrow_values: false }); const none = vis(c); c.remove();
     c = await draw({}, {}, 380, { narrow_values: true }); const keep = vis(c); c.remove();
-    c = await draw({}, {}, 380, { narrow_focus: true }); const focus = vis(c); c.remove();
+    // The focus view draws the flow rate larger; at 480 px it reaches the smallest label size of a phone (#694).
+    c = await draw({}, {}, 480, { narrow_focus: true }); const focus = vis(c); c.remove();
     c = await draw({}, {}, 900); const wide = vis(c); c.remove();
     check(auto[0] === '1' && auto[1] === '1' && !clean.length && none === '000' && keep === '111' && focus === '001' && wide === '111', `#395: priorities of the labels (auto ${auto} false ${none} true ${keep} focus ${focus} wide ${wide}; ${clean.join()})`);
     // Codex review of #503: the backup heater value has a budget, the keyboard reaches what appears, a new font is measured again,
@@ -8831,12 +8837,18 @@
       c.remove();
     }
     // #425: with narrow_focus the flow rate stands larger where there is room; without room it is left out, not drawn small.
-    c = await draw({}, {}, 380, { narrow_focus: true });
+    c = await draw({}, {}, 480, { narrow_focus: true });
     const fs = parseFloat(getComputedStyle(q(c, 't-vol')).fontSize);
     const volHits = ours(c).filter((hit) => /t-vol/.test(hit));
     check(shown(c, 't-vol') && fs === 22 && !volHits.length, `#425: narrow_focus draws the flow rate at 22 units (${shown(c, 't-vol')} / ${fs} / ${volHits.join()})`);
     c.hass = { ...c._hass, states: { ...c._hass.states, ...toStates({ 'sensor.v': ['123456789012', 'l/h'] }) } }; await wait(20);
     check(!shown(c, 't-vol'), `#425: a flow rate without room is left out (${shown(c, 't-vol')})`);
+    c.remove();
+    // #694: at 380 px the flow rate would stand below 10 px; it is left out and counted in the line under the schematic.
+    c = await draw({}, {}, 380, { narrow_focus: true });
+    const line380 = c.shadowRoot.getElementById('nf-hidden');
+    check(!shown(c, 't-vol') && q(c, 't-vol').classList.contains('nf-small') && !line380.hidden && /^\d+ values? hidden/.test(line380.textContent),
+      `#694: a flow rate below the smallest size is left out and counted (${shown(c, 't-vol')} / ${line380.textContent})`);
     c.remove();
     // A value that grows into a neighbour goes; it comes back when there is room again.
     c = await draw({ dhw_heater: 'sensor.rod' });
@@ -9605,12 +9617,12 @@
         copY: root.getElementById('t-hp-cop').getAttribute('y'), trayTop: line ? 425 - parseFloat(getComputedStyle(line).strokeWidth) / 2 : null };
       card.remove(); return out;
     };
-    for (const [name, extra, width] of [['wide', { layout: 'wide' }, '900px'], ['narrow', {}, '400px']]) {
+    for (const [name, extra, width] of [['wide', { layout: 'wide' }, '900px'], ['narrow', { narrow_focus: false }, '400px']]) {
       const o = await draw(extra, width);
       check(o.wrapped && o.trayTop && o.cop.b + 2 <= o.trayTop && o.power.b + 2 <= o.cop.t && o.status.b <= o.power.t && o.status.t > 340,
         `${name} card, two status lines and the tray heater: the COP keeps 2 units above the tray line, power and status stay stacked above it (COP ${o.cop.t.toFixed(1)}–${o.cop.b.toFixed(1)}, line from ${o.trayTop}, status from ${o.status.t.toFixed(1)})`);
     }
-    const plain = await draw({}, '400px', false);
+    const plain = await draw({ narrow_focus: false }, '400px', false);
     check(plain.wrapped && plain.copY === '420' && plain.trayTop === null, `without the tray heater the COP stays at y 420 (${plain.copY})`);
     const focus = await draw({ narrow_focus: true }, '400px', false);
     check(focus.copY === '412' && !focus.status && focus.cop.b <= 425, `narrow focus: the status is hidden, the COP keeps y 412 inside the box (y ${focus.copY}, bottom ${focus.cop?.b.toFixed(1)})`);
@@ -11576,6 +11588,81 @@
     [ed] = editor({ entities: { flow: 'sensor.f', return: 'sensor.r' } }); await wait(10);
     check(!field(ed), '#693: no pump found, no choice');
     ed.remove();
+  }
+
+  // 72. #694: the phone view. Without a narrow option a card shows the focus view below 500 px, and no value of the schematic stands
+  // below 10 px: it is left out and counted in a line under the schematic that opens the details. Titles, the room overview and a
+  // dew-point warning are never left out. All values (narrow_values: true), narrow_focus: false and wide cards look as before.
+  {
+    const place = async (card, px) => { card.style.display = 'block'; card.style.width = `${px}px`; await wait(30); card.hass = { ...card._hass }; await wait(30); };
+    const labels = (card) => {
+      const svg = card.shadowRoot.getElementById('svg'); const k = svg.getScreenCTM().a;
+      return [...svg.querySelectorAll('text')].filter((el) => el.textContent.trim() && el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
+        .map((el) => ({ el, px: parseFloat(getComputedStyle(el).fontSize) * k }));
+    };
+    const tooSmall = [];
+    let counted = true; let anyHidden = 0;
+    for (const px of [360, 390]) {
+      for (const [n, setup] of setups.entries()) {
+        const card = mountPhone(setup.config, hassOf(toStates(setup.states('heat')), setup.registry || {}));
+        await place(card, px);
+        // Titles and the room overview keep the sizes of the focus view; every value keeps the smallest size.
+        labels(card).filter(({ el, px: size }) => size < 9.95 && !el.matches(HFC_MIN_KEEP)).forEach(({ el, px: size }) => tooSmall.push(`${px} px demo ${n} ${el.id || el.getAttribute('class')} ${size.toFixed(1)}`));
+        const small = card.shadowRoot.querySelectorAll('#svg .nf-small').length; anyHidden += small;
+        const line = card.shadowRoot.getElementById('nf-hidden');
+        if (!card.shadowRoot.querySelector('ha-card').classList.contains('narrow-focus') || !line || line.hidden !== !small
+          || (small && !line.textContent.startsWith(small === 1 ? '1 value hidden' : `${small} values hidden`))) counted = false;
+        card.remove();
+      }
+    }
+    check(!tooSmall.length, `#694: at 360 and 390 px no value of a demo stands below 10 px (${tooSmall.slice(0, 6).join(' | ')})`);
+    check(counted && anyHidden > 0, `#694: the focus view is the default, and the line under the schematic counts the labels it leaves out (${anyHidden} in all)`);
+
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    const lamHass = () => hassOf(toStates(lam.states('heat')), lam.registry || {});
+    let card = mountPhone({ ...lam.config, details_open: false }, lamHass()); await place(card, 360);
+    const btn = card.shadowRoot.getElementById('nf-hidden-btn');
+    check(!!btn && card.shadowRoot.getElementById('drawer-body').hidden, `#694: the line offers the details (${card.shadowRoot.getElementById('nf-hidden').textContent})`);
+    btn?.click(); await wait(20);
+    check(!card.shadowRoot.getElementById('drawer-body').hidden && card.shadowRoot.getElementById('drawer-toggle').getAttribute('aria-expanded') === 'true', '#694: the button opens the details');
+    // Wider again: nothing stays left out, and the smallest size no longer applies.
+    await place(card, 900);
+    check(!card.shadowRoot.querySelector('#svg .nf-small') && !card.shadowRoot.getElementById('svg').style.getPropertyValue('--nf-min')
+      && getComputedStyle(card.shadowRoot.getElementById('nf-hidden')).display === 'none' || card.shadowRoot.getElementById('nf-hidden').hidden, '#694: on a wide card nothing is left out for size');
+    card.remove();
+
+    // Wide cards look as before: every label of every demo at 900 px has the same text, display, size and place with the new
+    // default as with narrow_focus: false (the focus view adds hidden elements only).
+    const look = (c) => [...c.shadowRoot.querySelectorAll('#svg text')].map((t) => { const cs = getComputedStyle(t); return cs.display === 'none' ? '' : `${t.id}|${t.textContent}|${cs.fontSize}|${cs.transform}|${t.getAttribute('x')}`; }).filter(Boolean).join('\n');
+    const wideDiff = [];
+    for (const [n, setup] of setups.entries()) {
+      const h = hassOf(toStates(setup.states('heat')), setup.registry || {});
+      const a = mountPhone(setup.config, h); const b = mountPhone({ ...setup.config, narrow_focus: false }, h);
+      await place(a, 900); await place(b, 900);
+      if (look(a) !== look(b) || getComputedStyle(a.shadowRoot.getElementById('nf-hidden')).display !== 'none' && !a.shadowRoot.getElementById('nf-hidden').hidden) wideDiff.push(n);
+      a.remove(); b.remove();
+    }
+    check(!wideDiff.length, `#694: at 900 px every demo looks as with narrow_focus: false (${wideDiff.join()})`);
+
+    // All values and the older choice by room keep their drawing: no focus view, nothing left out for size.
+    for (const conf of [{ narrow: 'all' }, { narrow_values: true }, { narrow_focus: false }, { narrow: 'minimal' }]) {
+      card = mountPhone({ ...lam.config, ...conf }, lamHass()); await place(card, 360);
+      check(!card.shadowRoot.querySelector('ha-card').classList.contains('narrow-focus') && !card.shadowRoot.querySelector('#svg .nf-small')
+        && !card.shadowRoot.getElementById('nf-hidden'), `#694: ${JSON.stringify(conf)} keeps the drawing of before`);
+      card.remove();
+    }
+
+    // The rooms of up to three circuits (two lines each) and of more circuits (one line each) stay inside the house at phone sizes.
+    const three = setups.find((x) => (x.config.hc_count || 1) >= 3) || lam;
+    for (const px of [360, 390, 450]) {
+      card = mountPhone(three.config, hassOf(toStates(three.states('heat')), three.registry || {})); await place(card, px);
+      const house = card.shadowRoot.querySelector('.house');
+      const hb = house?.getBoundingClientRect();
+      const out = hb ? [...card.shadowRoot.querySelectorAll('.house-row text, .house text')].filter((el) => el.getClientRects().length && getComputedStyle(el).display !== 'none')
+        .filter((el) => { const r = el.getBoundingClientRect(); return r.left < hb.left - 0.5 || r.right > hb.right + 0.5; }).map((el) => el.textContent) : ['no house'];
+      check(!out.length, `#694: at ${px} px the room rows stay inside the house (${out.join(' | ')})`);
+      card.remove();
+    }
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

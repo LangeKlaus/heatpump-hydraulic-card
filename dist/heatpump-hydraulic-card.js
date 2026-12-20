@@ -5454,6 +5454,13 @@ class HeatpumpFlowCard extends HTMLElement {
   // Every preset whose detection matches, best first: { name, score, stub }. The score counts the live core entities
   // (mode, compressor, power, flow, return, hot water) the preset maps, so with two integrations for one heat pump
   // (myPyllant and ebusd, ViCare and Open3E) the richer one wins, not the order of HFC_PRESETS (#143).
+  // The entities of a key map that report a value, each counted once: one entity under two keys (heater and buffer_heater)
+  // counts once, an unavailable one not at all. The preset list and the preset helper both count this way.
+  static _liveCount(map, hass) {
+    const live = (id) => typeof id === 'string' && hass?.states?.[id] && !['unknown', 'unavailable'].includes(hass.states[id].state);
+    return new Set(Object.values(map || {}).flat().filter(live)).size;
+  }
+
   static _presetMatches(hass) {
     if (!hass) return [];
     const live = (id) => id && hass.states[id] && !['unknown', 'unavailable'].includes(hass.states[id].state);
@@ -5470,7 +5477,7 @@ class HeatpumpFlowCard extends HTMLElement {
       if (preset.source_type) { const st = preset.source_type(base, hass); if (st && st !== 'air') stub.source_type = st; }
       const score = HFC_CORE_KEYS.filter((k) => [].concat(base[k] || []).some(live)).length;
       // The live entities the preset maps, each counted once (the editor shows them next to the preset, #145).
-      const found = new Set(Object.values(base).flat().filter(live)).size;
+      const found = HeatpumpFlowCard._liveCount(base, hass);
       matches.push({ name, score, found, stub, order });
     });
     return matches.sort((a, b) => b.score - a.score || a.order - b.order);
@@ -13497,6 +13504,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // Preset detection for the dropdown (#145): once per registry, not on every change in the form.
     if (this._matchesFor !== this._hass.entities) { this._matches = HeatpumpFlowCard._presetMatches(this._hass); this._matchesFor = this._hass.entities; }
     const assistant = !r.preset && !(this._matches || []).length;
+    // Counted like the preset list, for the circuits of this card (#145).
+    const found = HeatpumpFlowCard._liveCount(r.fromPreset, this._hass);
     const own = this._config.entities || {};
     const shown = { ...this._fromPreset };
     Object.entries(own).forEach(([k, v]) => { if (v === null || v === 'none') delete shown[k]; else if (v) shown[k] = v; });
@@ -13525,13 +13534,12 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._stateMapRows = stateMaps.flatMap((m) => m.rows.map((row) => ({ ...row, map: m.map })));
     const newKeys = JSON.stringify(hfcGroupConfig(this._config, HFC_FORMS())) !== JSON.stringify(hfcGroupConfig(this._config, this._blockForms || []));
     const { schema, computeLabel, L } = HeatpumpFlowCard._formSchema(this._config, tiles,
-      { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant, controls: ctlChoices,
+      { valve: !!valveId, matches: (this._matches || []).map((m) => (m.name === this._config.preset ? { ...m, found } : m)), fits: this._fits, all: !!this._allEntities, shown, assistant, controls: ctlChoices,
         view: this._viewMode(), sensorAdds: [...(this._sensorAdds || []), ...Object.keys(derived)], newKeys,
         pumps, stateMaps, modeNames: HeatpumpFlowCard._texts(this._config, this._hass).modes,
         buildingCheck: this._buildingReadiness(r),
         storage: stored, sourceType: HeatpumpFlowCard._sourceTypeOf(this._config, this._hass, r.entities),
         fahrenheit: hfcTempUnit(this._hass?.config?.unit_system?.temperature) === '°f' });
-    const found = Object.keys(this._fromPreset).length;
     // Core entities the card needs; warn about what is missing (not while a preset is not detected, its field says so).
     const has = (k) => { const id = r.entities[k]; return !!(id && this._hass.states[id]); };
     const warn = [];

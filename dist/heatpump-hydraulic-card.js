@@ -12799,7 +12799,11 @@ class HeatpumpFlowCard extends HTMLElement {
     });
     // Actions per tile (default: more-info of the tile's entity).
     this._tileActs = tiles.map(([, , id, s, extra]) => ({ entity: id, ...(extra?.run ? { run: extra.run } : {}), ...Object.fromEntries(HFC_ACTIONS.filter((a) => s && s[a]).map((a) => [a, s[a]])) }));
-    const html = tiles.map(([l, v, id, , extra], n) => `<div class="stat" data-tile="${n}" data-entity="${this._esc(id)}"><div class="sv">${this._esc(v)}${this._trendHtml(extra?.trend)}</div><div class="sl">${this._esc(l)}</div></div>`).join('');
+    // A value with a suffix ("5.1 kWh · 24 % PV") keeps both parts whole: a narrow tile breaks at the dot, never inside a part, and on
+    // a phone the suffix takes a smaller line under the value (#694). The label carries its full text as a tooltip, as a phone shows
+    // at most two lines of it.
+    const value = (v) => { const at = String(v).indexOf(' · '); return at < 0 ? this._esc(v) : `<span class="sv-main">${this._esc(String(v).slice(0, at))}</span><span class="sv-dot"> · </span><span class="sv-sfx">${this._esc(String(v).slice(at + 3))}</span>`; };
+    const html = tiles.map(([l, v, id, , extra], n) => `<div class="stat" data-tile="${n}" data-entity="${this._esc(id)}"><div class="sv">${value(v)}${this._trendHtml(extra?.trend)}</div><div class="sl" title="${this._esc(l)}">${this._esc(l)}</div></div>`).join('');
     const box = this._$('stats');
     if (box._html !== html) {
       const had = this.shadowRoot.activeElement?.dataset?.tile;
@@ -13100,6 +13104,19 @@ HeatpumpFlowCard.styles = `
   .stat { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--secondary-background-color, rgba(127,127,127,.1)); border-radius: 10px; padding: 6px 8px; text-align: center; }
   .sv { font-weight: 700; font-size: 1.05em; color: var(--primary-text-color); }
   .sl { font-size: .78em; color: var(--hfc-muted); }
+  .sv-main, .sv-sfx { white-space: nowrap; }
+  /* Tiles on a phone (#694): the side (controls, tiles, details) is a container of its own, so the card is asked, not the screen,
+     and the side column of the wide layouts keeps its tiles. Below a card of about 450 px: two columns, a lone last tile spans the
+     row, the suffix of a value stands on a smaller line, a label takes at most two lines (its full text stays in the tooltip and
+     the accessible name). Wider cards keep their tiles. */
+  .side { container: hfc-side / inline-size; }
+  @container hfc-side (max-width: 440px) {
+    ha-card:not(.layout-wide):not(.layout-wall) .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    ha-card:not(.layout-wide):not(.layout-wall) .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    ha-card:not(.layout-wide):not(.layout-wall) .sv-dot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
+    ha-card:not(.layout-wide):not(.layout-wall) .sv-sfx { display: block; font-size: .78em; font-weight: 600; line-height: 1.25; }
+    ha-card:not(.layout-wide):not(.layout-wall) .sl { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  }
   .trend { font-size: .8em; font-weight: 600; margin-left: .35em; white-space: nowrap; color: var(--hfc-muted); }
   .trend.good { color: ${hfcInk('good')}; } .trend.bad { color: ${hfcInk('hot')}; }
   .tap, .chip, .drow { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

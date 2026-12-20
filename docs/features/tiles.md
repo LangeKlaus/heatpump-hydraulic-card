@@ -59,4 +59,6 @@ tile_sources:
 | 7 or 30 days without a value | Less than 85 % of the days have values for every counter. | Wait until the counters have enough days. |
 | Cost not offered | No price set. | Set the price under **Building and costs**. |
 
+With a price or a cost tile, the section **Building and costs** checks the cost: **Price** (a fixed price, a price entity with statistics, which is billed by the hour, or one without, which takes the price of now and marks the cost ≈) and **Electricity** (the counter of the period). The lowest brine and the COP per month are checked in **Timeline and details** ([timeline guide](timeline.md#check-in-the-editor)).
+
 The full reference, with every tile key and period, is in [Stat tiles](../CONFIGURATION.md#stat-tiles).

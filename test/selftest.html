@@ -11772,6 +11772,65 @@
     card.remove();
   }
 
+  // 73. #694, part 4: the details on a phone. Each section folds under a header with its number of rows, the first starts open;
+  // shortcuts beside the toggle lead to the energy signature and to the comparison of the last complete heating run. A card of
+  // 500 px shows the details as before.
+  {
+    const place = async (card, px) => { card.style.display = 'block'; card.style.width = `${px}px`; await wait(30); card.hass = { ...card._hass }; await wait(30); };
+    const vis = (el) => !!el && el.getClientRects().length > 0;
+    const lux = setups.find((x) => x.config.preset === 'luxtronik');
+    const luxHass = () => hassOf(toStates(lux.states('heat')), lux.registry || {}, lux.energy, lux);
+    let card = mountPhone({ ...lux.config, details_open: true }, luxHass()); await place(card, 390);
+    let r = card.shadowRoot;
+    const heads = [...r.querySelectorAll('.dsec-btn')];
+    const secs = heads.map((b) => b.closest('.dsec'));
+    check(heads.length >= 2 && heads.every(vis) && ![...r.querySelectorAll('.dsec-plain')].some(vis), `#694: on a phone each section of the details has a folding header (${heads.length})`);
+    check(heads.every((b, n) => b.getAttribute('aria-expanded') === String(n === 0)) && secs.every((s, n) => vis(s.querySelector('.dgrid')) === (n === 0)),
+      '#694: the first section starts open, the others closed');
+    check(heads.every((b) => b.querySelector('.dsec-n').textContent === String(b.closest('.dsec').querySelectorAll('.drow').length)), '#694: a section header shows its number of rows');
+    heads[1].click(); await wait(10);
+    check(heads[1].getAttribute('aria-expanded') === 'true' && vis(secs[1].querySelector('.dgrid')) && [...secs[1].querySelectorAll('.drow')].every((row) => row.hasAttribute('tabindex')),
+      '#694: a header opens its section, and its rows join the arrow keys');
+    heads[0].click(); await wait(10);
+    check(heads[0].getAttribute('aria-expanded') === 'false' && !vis(secs[0].querySelector('.dgrid')) && ![...secs[0].querySelectorAll('.drow')].some((row) => row.hasAttribute('tabindex')),
+      '#694: a header closes its section, and its rows leave the arrow keys');
+    // The rows of the section are no buttons of their own: a header is no target of the entity actions.
+    check(heads.every((b) => !b.closest('[data-entity]')), '#694: a section header carries no entity');
+    card.remove();
+    // The shortcut to the energy signature: shown while the details are closed, it opens them and the signature, and its button
+    // in the section of the building takes the focus.
+    card = mountPhone({ ...lux.config, details_open: false }, luxHass()); await place(card, 390);
+    r = card.shadowRoot;
+    const go = r.getElementById('d-go-sig');
+    check(vis(go) && r.getElementById('drawer-body').hidden, '#694: the energy signature has a shortcut beside the closed details');
+    go.click(); await wait(20);
+    check(!r.getElementById('drawer-body').hidden && r.getElementById('d-sig-btn').getAttribute('aria-pressed') === 'true' && r.activeElement?.id === 'd-sig-btn' && !vis(go),
+      `#694: the shortcut opens the details and the energy signature and moves the focus there (${r.activeElement?.id})`);
+    card.remove();
+    // A card of 500 px: plain titles, every row, no shortcut.
+    card = mountPhone({ ...lux.config, details_open: true }, luxHass()); await place(card, 500);
+    r = card.shadowRoot;
+    check(![...r.querySelectorAll('.dsec-btn, .drawer-go-btn')].some(vis) && [...r.querySelectorAll('.dsec-plain')].every(vis) && [...r.querySelectorAll('.drow')].every(vis),
+      '#694: a card of 500 px shows its details as before');
+    card.remove();
+    // The comparison: the shortcut shows once the timeline holds a complete heating run, selects the last one and opens its comparison.
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    card = mountPhone({ ...lam.config, timeline: true }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam)); await place(card, 390); await wait(60);
+    r = card.shadowRoot;
+    const cmp = r.getElementById('d-go-cmp'); const last = card._lastHeatRun();
+    check(!!last && vis(cmp), '#694: the comparison has a shortcut once the timeline holds a complete heating run');
+    cmp?.click(); await wait(60);
+    check(card._tlRun === card._runId(last) && card._tlCmp && !!r.getElementById('tl-cmp') && r.activeElement?.id === 'tl-run-cmp',
+      `#694: the shortcut opens the comparison of the last complete heating run (${r.activeElement?.id})`);
+    // The comparison draws the panel again when its runs arrive; the focus stays on its button.
+    r.getElementById('timeline')._k = null; card._updateTimeline();
+    check(r.activeElement?.id === 'tl-run-cmp', '#694: a redraw of the timeline keeps the focus on the Compare button');
+    card.remove();
+    card = mountPhone({ ...lam.config, timeline: true, timeline_details: false }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam)); await place(card, 390);
+    check(!card.shadowRoot.getElementById('d-go-cmp'), '#694: without run details there is no shortcut to the comparison');
+    card.remove();
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

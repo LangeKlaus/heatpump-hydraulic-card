@@ -2504,7 +2504,7 @@ const HFC_I18N = {
     source_flow: 'Source', target: 'Target', curve_offset: 'curve', curve_shift: 'shift', mixer: 'Mixer', mixer_opening: 'opening', mixer_closing: 'closing', return_short: 'RL', error: 'Error', circulation: 'Circ.', circulation_from: 'from', circulation_until: 'until', valve_dhw: 'DHW', solar: 'Solar',
     brine_pressure: 'Brine pressure', hc_pressure: 'Heating pressure', system_pressure: 'System pressure', pressure_normal: 'normal', pressure_warning: 'warning', pressure_critical: 'critical',
     timeline_title: 'Last {h} hours', timeline_gap: 'No data', timeline_aria: 'Operating mode of the last {h} hours. Arrow keys select a period.',
-    run_series: 'run {n} since {t}', run_pause: 'pause before {d}', run_partial: 'began before the timeline', run_ongoing: 'still running', run_phase: 'operating period, no compressor data', run_close: 'Close', run_electricity: 'Electricity', run_heat: 'Heat', sec_units: 'Units', unit: 'Unit', units_running: '{n} of {m} units', unit_off: 'off', unit_stale: 'heat not current', run_flow: 'Flow', run_reached: 'reached', run_missed: '{d} K below', run_heater: 'Heater rod', run_on: 'on', run_off: 'off', run_tank_top: 'Tank top', run_tank_middle: 'Tank middle', run_tank_bottom: 'Tank bottom', sec_months: 'COP per month', sec_building: 'Building', sig_button: 'Energy signature', sig_aria: 'Show the energy signature of the building', sig_loading: 'Loading the daily statistics of the last year…', sig_none: 'No daily statistics of heat and outdoor temperature yet', sig_wait: 'Not enough data yet: {why}', sig_x: 'outdoor, daily mean', sig_y: 'heating power, daily mean', sig_day: 'heating day', sig_mild: 'not counted', sig_fit: 'heating', sig_loss: 'house loss', sig_gains: 'free heat', sig_design: 'design {t}', sig_pv: 'PV yield', sig_pv_low: 'dull', sig_pv_mid: 'mixed', sig_pv_high: 'sunny', sig_foot: '{n} heating days from {from} to {to}, outdoor {lo} to {hi}, room {room}. Coldest two days in a row: {c2}.', sig_summary: 'Energy signature from {n} heating days: heat loss {h}, R² {r2}; heating limit {limit}; heating load at {t}: {p}, house loss {q}.', sig_line: 'The heating days do not follow one line yet (R² {r2}, {need} needed), so there is no value. If the heat pump or its settings changed in this period, set the first day after the change as the start of the energy signature (building_start).', sig_far: 'The heating limit lies {k} above the warmest heating day ({t}): the line is extended that far, so it is a guide value.', sig_start: 'Days before {d} are left out (building_start).', sig_dhw: 'The heat counter includes hot water: the free heat comes out too low.', sig_boiler: 'The boiler has no power reading: days on which it ran cannot be left out.', month_col: 'Month', months_none: 'No monthly statistics yet', brine_min_prev: 'Lowest brine last season', building_rough: 'guide value', building_days: '{n} of {need} heating days', building_spread: '{s} of {need} spread', building_fit: 'no correlation', building_line: 'days scatter (R² {r2})', building_set: 'set {t}', building_at: 'at {t}', building_coldest: 'coldest day {t}', building_house: 'house loss {p}', run_compare: 'Compare', run_compare_aria: 'Compare with earlier heating runs', run_duration: 'Duration', run_pause_before: 'Pause before', run_cmp_none: 'No earlier complete heating run in the timeline', run_cmp_none_days: 'No earlier complete heating run in the last {d} days', run_cmp_loading: 'Loading the heating runs of the last {d} days', run_cmp_after: 'after {kind}', run_cmp_cascade: 'Runs of the whole cascade, not of single compressors',
+    run_series: 'run {n} since {t}', run_pause: 'pause before {d}', run_partial: 'began before the timeline', run_ongoing: 'still running', run_phase: 'operating period, no compressor data', run_close: 'Close', run_electricity: 'Electricity', run_heat: 'Heat', sec_units: 'Units', unit: 'Unit', units_running: '{n} of {m} units', unit_off: 'off', unit_stale: 'heat not current', run_flow: 'Flow', run_reached: 'reached', run_missed: '{d} K below', run_heater: 'Heater rod', run_on: 'on', run_off: 'off', run_tank_top: 'Tank top', run_tank_middle: 'Tank middle', run_tank_bottom: 'Tank bottom', sec_months: 'COP per month', sec_building: 'Building', sig_button: 'Energy signature', sig_aria: 'Show the energy signature of the building', sig_loading: 'Loading the daily statistics of the last year…', sig_none: 'No daily statistics of heat and outdoor temperature yet', sig_wait: 'Not enough data yet: {why}', sig_x: 'outdoor, daily mean', sig_y: 'heating power, daily mean', sig_day: 'heating day', sig_mild: 'not counted', sig_fit: 'heating', sig_loss: 'house loss', sig_gains: 'free heat', sig_design: 'design {t}', sig_pv: 'PV yield', sig_pv_low: 'dull', sig_pv_mid: 'mixed', sig_pv_high: 'sunny', sig_foot: '{n} heating days from {from} to {to}, outdoor {lo} to {hi}, room {room}. Coldest two days in a row: {c2}.', sig_summary: 'Energy signature from {n} heating days: heat loss {h}, R² {r2}; heating limit {limit}; heating load at {t}: {p}, house loss {q}.', sig_line: 'The heating days do not follow one line yet (R² {r2}, {need} needed), so there is no value. If the heat pump or its settings changed in this period, set the first day after the change as the start of the energy signature (building_start).', sig_far: 'The heating limit lies {k} above the warmest heating day ({t}): the line is extended that far, so it is a guide value.', sig_start: 'Days before {d} are left out (building_start).', sig_dhw: 'The heat counter includes hot water: the free heat comes out too low.', sig_boiler: 'The boiler has no power reading: days on which it ran cannot be left out.', month_col: 'Month', months_none: 'No monthly statistics yet', brine_min_prev: 'Lowest brine last season', building_rough: 'guide value', building_days: '{n} of {need} heating days', building_spread: '{s} of {need} spread', building_fit: 'no correlation', building_line: 'days scatter (R² {r2})', building_set: 'set {t}', building_at: 'at {t}', building_coldest: 'coldest day {t}', building_house: 'house loss {p}', run_compare: 'Compare', run_compare_aria: 'Compare with earlier heating runs', run_compare_entry: 'Compare runs', run_compare_entry_aria: 'Compare the last complete heating run with earlier ones', run_duration: 'Duration', run_pause_before: 'Pause before', run_cmp_none: 'No earlier complete heating run in the timeline', run_cmp_none_days: 'No earlier complete heating run in the last {d} days', run_cmp_loading: 'Loading the heating runs of the last {d} days', run_cmp_after: 'after {kind}', run_cmp_cascade: 'Runs of the whole cascade, not of single compressors',
     programs: { eco: 'Eco', night: 'Night', party: 'Party', holiday: 'Holiday' },
     sg_ready: { normal: 'SG normal', blocked: 'Utility lock', boost: 'SG boost', forced: 'SG forced on' },
     valve_heating: 'Heating', valve_cooling: 'Cooling', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV surplus', battery: 'Battery', grid: 'Grid',
@@ -2555,7 +2555,7 @@ const HFC_I18N = {
     source_flow: 'Quelle', target: 'Soll', curve_offset: 'Kurve', curve_shift: 'Verschiebung', mixer: 'Mischer', mixer_opening: 'öffnet', mixer_closing: 'schließt', return_short: 'RL', error: 'Fehler', circulation: 'Zirk.', circulation_from: 'ab', circulation_until: 'bis', valve_dhw: 'WW', solar: 'Solar',
     brine_pressure: 'Soledruck', hc_pressure: 'Heizungsdruck', system_pressure: 'Anlagendruck', pressure_normal: 'normal', pressure_warning: 'Warnung', pressure_critical: 'kritisch',
     timeline_title: 'Letzte {h} Stunden', timeline_gap: 'Keine Daten', timeline_aria: 'Betriebsart der letzten {h} Stunden. Mit den Pfeiltasten einen Zeitraum wählen.',
-    run_series: '{n}. Lauf seit {t}', run_pause: 'Pause davor {d}', run_partial: 'begann vor der Zeitleiste', run_ongoing: 'läuft noch', run_phase: 'Betriebsphase, ohne Verdichterdaten', run_close: 'Schließen', run_electricity: 'Strom', run_heat: 'Wärme', sec_units: 'Einheiten', unit: 'Einheit', units_running: '{n} von {m} Einheiten', unit_off: 'aus', unit_stale: 'Wärme nicht aktuell', run_flow: 'Vorlauf', run_reached: 'erreicht', run_missed: '{d} K darunter', run_heater: 'Heizstab', run_on: 'an', run_off: 'aus', run_tank_top: 'Speicher oben', run_tank_middle: 'Speicher Mitte', run_tank_bottom: 'Speicher unten', sec_months: 'COP je Monat', sec_building: 'Gebäude', sig_button: 'Energiesignatur', sig_aria: 'Energiesignatur des Gebäudes zeigen', sig_loading: 'Lade die Tageswerte des letzten Jahres…', sig_none: 'Noch keine Tageswerte von Wärme und Außentemperatur', sig_wait: 'Noch nicht genug Daten: {why}', sig_x: 'außen, Tagesmittel', sig_y: 'Heizleistung, Tagesmittel', sig_day: 'Heiztag', sig_mild: 'nicht gewertet', sig_fit: 'Heizung', sig_loss: 'Hausverlust', sig_gains: 'freie Wärme', sig_design: 'Norm {t}', sig_pv: 'PV-Ertrag', sig_pv_low: 'trüb', sig_pv_mid: 'gemischt', sig_pv_high: 'sonnig', sig_foot: '{n} Heiztage vom {from} bis {to}, außen {lo} bis {hi}, Raum {room}. Kältestes Zwei-Tages-Mittel: {c2}.', sig_summary: 'Energiesignatur aus {n} Heiztagen: Wärmeverlust {h}, R² {r2}; Heizgrenze {limit}; Heizlast bei {t}: {p}, Hausverlust {q}.', sig_line: 'Die Heiztage folgen noch keiner Linie (R² {r2}, nötig sind {need}), daher gibt es keinen Wert. Wurden die Wärmepumpe oder ihre Einstellungen in dieser Zeit geändert, den ersten Tag danach als Beginn der Energiesignatur setzen (building_start).', sig_far: 'Die Heizgrenze liegt {k} über dem wärmsten Heiztag ({t}): so weit ist die Linie verlängert, sie ist ein Richtwert.', sig_start: 'Tage vor dem {d} bleiben außen vor (building_start).', sig_dhw: 'Der Wärmezähler enthält das Warmwasser: die freie Wärme fällt zu niedrig aus.', sig_boiler: 'Der Kessel hat keinen Leistungswert: Tage, an denen er lief, können nicht herausfallen.', month_col: 'Monat', months_none: 'Noch keine Monatsstatistik', brine_min_prev: 'Tiefste Sole letzte Saison', building_rough: 'Richtwert', building_days: '{n} von {need} Heiztagen', building_spread: '{s} von {need} Spreizung', building_fit: 'kein Zusammenhang', building_line: 'Tage streuen (R² {r2})', building_set: 'eingestellt {t}', building_at: 'bei {t}', building_coldest: 'kältester Tag {t}', building_house: 'Hausverlust {p}', run_compare: 'Vergleichen', run_compare_aria: 'Mit früheren Heizläufen vergleichen', run_duration: 'Dauer', run_pause_before: 'Pause davor', run_cmp_none: 'Kein früherer vollständiger Heizlauf in der Zeitleiste', run_cmp_none_days: 'Kein früherer vollständiger Heizlauf in den letzten {d} Tagen', run_cmp_loading: 'Heizläufe der letzten {d} Tage werden geladen', run_cmp_after: 'nach {kind}', run_cmp_cascade: 'Läufe der ganzen Kaskade, nicht einzelner Verdichter',
+    run_series: '{n}. Lauf seit {t}', run_pause: 'Pause davor {d}', run_partial: 'begann vor der Zeitleiste', run_ongoing: 'läuft noch', run_phase: 'Betriebsphase, ohne Verdichterdaten', run_close: 'Schließen', run_electricity: 'Strom', run_heat: 'Wärme', sec_units: 'Einheiten', unit: 'Einheit', units_running: '{n} von {m} Einheiten', unit_off: 'aus', unit_stale: 'Wärme nicht aktuell', run_flow: 'Vorlauf', run_reached: 'erreicht', run_missed: '{d} K darunter', run_heater: 'Heizstab', run_on: 'an', run_off: 'aus', run_tank_top: 'Speicher oben', run_tank_middle: 'Speicher Mitte', run_tank_bottom: 'Speicher unten', sec_months: 'COP je Monat', sec_building: 'Gebäude', sig_button: 'Energiesignatur', sig_aria: 'Energiesignatur des Gebäudes zeigen', sig_loading: 'Lade die Tageswerte des letzten Jahres…', sig_none: 'Noch keine Tageswerte von Wärme und Außentemperatur', sig_wait: 'Noch nicht genug Daten: {why}', sig_x: 'außen, Tagesmittel', sig_y: 'Heizleistung, Tagesmittel', sig_day: 'Heiztag', sig_mild: 'nicht gewertet', sig_fit: 'Heizung', sig_loss: 'Hausverlust', sig_gains: 'freie Wärme', sig_design: 'Norm {t}', sig_pv: 'PV-Ertrag', sig_pv_low: 'trüb', sig_pv_mid: 'gemischt', sig_pv_high: 'sonnig', sig_foot: '{n} Heiztage vom {from} bis {to}, außen {lo} bis {hi}, Raum {room}. Kältestes Zwei-Tages-Mittel: {c2}.', sig_summary: 'Energiesignatur aus {n} Heiztagen: Wärmeverlust {h}, R² {r2}; Heizgrenze {limit}; Heizlast bei {t}: {p}, Hausverlust {q}.', sig_line: 'Die Heiztage folgen noch keiner Linie (R² {r2}, nötig sind {need}), daher gibt es keinen Wert. Wurden die Wärmepumpe oder ihre Einstellungen in dieser Zeit geändert, den ersten Tag danach als Beginn der Energiesignatur setzen (building_start).', sig_far: 'Die Heizgrenze liegt {k} über dem wärmsten Heiztag ({t}): so weit ist die Linie verlängert, sie ist ein Richtwert.', sig_start: 'Tage vor dem {d} bleiben außen vor (building_start).', sig_dhw: 'Der Wärmezähler enthält das Warmwasser: die freie Wärme fällt zu niedrig aus.', sig_boiler: 'Der Kessel hat keinen Leistungswert: Tage, an denen er lief, können nicht herausfallen.', month_col: 'Monat', months_none: 'Noch keine Monatsstatistik', brine_min_prev: 'Tiefste Sole letzte Saison', building_rough: 'Richtwert', building_days: '{n} von {need} Heiztagen', building_spread: '{s} von {need} Spreizung', building_fit: 'kein Zusammenhang', building_line: 'Tage streuen (R² {r2})', building_set: 'eingestellt {t}', building_at: 'bei {t}', building_coldest: 'kältester Tag {t}', building_house: 'Hausverlust {p}', run_compare: 'Vergleichen', run_compare_aria: 'Mit früheren Heizläufen vergleichen', run_compare_entry: 'Läufe vergleichen', run_compare_entry_aria: 'Den letzten vollständigen Heizlauf mit früheren vergleichen', run_duration: 'Dauer', run_pause_before: 'Pause davor', run_cmp_none: 'Kein früherer vollständiger Heizlauf in der Zeitleiste', run_cmp_none_days: 'Kein früherer vollständiger Heizlauf in den letzten {d} Tagen', run_cmp_loading: 'Heizläufe der letzten {d} Tage werden geladen', run_cmp_after: 'nach {kind}', run_cmp_cascade: 'Läufe der ganzen Kaskade, nicht einzelner Verdichter',
     programs: { eco: 'Eco', night: 'Nacht', party: 'Party', holiday: 'Urlaub' },
     sg_ready: { normal: 'SG normal', blocked: 'EVU-Sperre', boost: 'SG-Anhebung', forced: 'SG-Zwangsbetrieb' },
     valve_heating: 'Heizen', valve_cooling: 'Kühlen', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV-Überschuss', battery: 'Akku', grid: 'Netz',
@@ -8241,15 +8241,41 @@ class HeatpumpFlowCard extends HTMLElement {
         this._drawerOpen = !this._drawerOpen;
         drawer.hidden = !this._drawerOpen;
         this._$('drawer-toggle').setAttribute('aria-expanded', String(this._drawerOpen));
+        const sig = this._$('d-go-sig'); if (sig) sig.hidden = this._drawerOpen;
+        this._a11y(true);
         // The monthly table (#480) asks the statistics only while the details are open.
         if (this._drawerOpen) { this._updateMonths(); this._updateSignature(); }
       });
       // The energy signature of the building (#427) asks its year of daily statistics only once it is opened.
       drawer.addEventListener('click', (ev) => {
+        // A section header on a phone (#694) folds its rows; the rows that are shown again take part in the arrow keys.
+        const fold = ev.target.closest('.dsec-btn');
+        if (fold) {
+          const sec = fold.closest('.dsec');
+          const shut = !sec.classList.contains('dsec-shut');
+          this._dsecShut[sec.dataset.dsec] = shut;
+          sec.classList.toggle('dsec-shut', shut);
+          fold.setAttribute('aria-expanded', String(!shut));
+          this._a11y(true);
+          return;
+        }
         if (!ev.target.closest('#d-sig-btn')) return;
         this._sigOpen = !this._sigOpen;
         this._$('d-sig-btn').setAttribute('aria-pressed', String(this._sigOpen));
         this._updateSignature();
+      });
+      // The shortcuts on a phone (#694): the energy signature opens the details and the signature; the comparison selects the last
+      // complete heating run of the timeline and opens its comparison. The focus moves to the button there, which also scrolls to it.
+      this._$('d-go-sig')?.addEventListener('click', () => {
+        if (!this._drawerOpen) this._$('drawer-toggle').click();
+        if (!this._sigOpen) this._$('d-sig-btn').click();
+        this._$('d-sig-btn').focus();
+      });
+      this._$('d-go-cmp')?.addEventListener('click', () => {
+        const run = this._lastHeatRun(); if (!run) return;
+        this._tlCmp = true;
+        if (this._selectRun(this._runId(run))) this._$('tl-run-cmp')?.focus({ preventScroll: true });
+        else this._tlCmp = false;
       });
     }
     const ctl = this._$('controls');
@@ -9376,12 +9402,28 @@ class HeatpumpFlowCard extends HTMLElement {
     if (!sections.length && !months && !building) return '';
     if (this._drawerOpen === undefined) this._drawerOpen = !!this._config.details_open;
     const chevron = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    const i = this._i;
+    // On a phone (#694) a section folds under a header with its number of rows; the first one starts open, the others closed,
+    // and a section keeps what the user chose while the card lives. A wider card shows the plain title and every section, as
+    // before: the container query of the side picks the title or the button, so the layout never measures the card itself.
+    this._dsecShut = this._dsecShut || {};
+    const fold = (key, n, title, count, id, body, extra = '') => {
+      const shut = this._dsecShut[key] ?? n > 0;
+      return `<div class="dsec${shut ? ' dsec-shut' : ''}" data-dsec="${this._esc(key)}"><div class="dsec-title dsec-plain"${extra}>${this._esc(title)}</div>
+        <button type="button" class="dsec-btn" aria-expanded="${!shut}" aria-controls="${id}"><span class="dsec-name">${this._esc(title)}</span><span class="dsec-n"${key === 'months' ? ' id="d-months-n"' : ''}>${count}</span>${chevron}</button>${body}</div>`;
+    };
+    // Shortcuts on a phone: the energy signature and the comparison of the last heating run, which otherwise stand at the end of the
+    // list and behind a tap on the timeline. The comparison shows once the timeline holds a complete heating run (_updateTimeline);
+    // the signature only while the details are closed, since open details show its button in the section of the building.
+    const runs = this._config.timeline && this._config.timeline_details !== false;
+    const go = building || runs ? `<span class="drawer-go">${building ? `<button type="button" class="tl-run-cmp drawer-go-btn" id="d-go-sig" title="${this._esc(i.sig_aria)}"${this._drawerOpen ? ' hidden' : ''}>${this._esc(i.sig_button)}</button>` : ''}${runs
+      ? `<button type="button" class="tl-run-cmp drawer-go-btn" id="d-go-cmp" title="${this._esc(i.run_compare_entry_aria)}" hidden>${this._esc(i.run_compare_entry)}</button>` : ''}</span>` : '';
     return `<div class="drawer">
-      <button class="drawer-toggle" id="drawer-toggle" aria-expanded="${this._drawerOpen}">${this._esc(this._i.details)}${chevron}</button>
-      <div class="drawer-body" id="drawer-body" ${this._drawerOpen ? '' : 'hidden'}>${sections.map(([title, rows]) => `<div class="dsec"><div class="dsec-title">${this._esc(title)}</div>
-        <div class="dgrid">${rows.map(([id, label, entity]) => `<div class="drow" data-entity="${this._esc(entity)}"><span>${this._esc(label)}</span><b id="d-${id}"></b></div>`).join('')}</div></div>`).join('')}
-        ${months ? `<div class="dsec"><div class="dsec-title" id="d-months-title">${this._esc(this._i.sec_months)}</div><div class="dmonths" id="d-months" role="region" aria-labelledby="d-months-title" tabindex="0"></div></div>` : ''}
-        ${building ? `<div class="dsec"><div class="dsec-title dsig-head"><span id="d-sig-title">${this._esc(this._i.sec_building)}</span><button class="tl-run-cmp" id="d-sig-btn" type="button" aria-controls="d-sig" aria-pressed="${this._sigOpen ? 'true' : 'false'}" title="${this._esc(this._i.sig_aria)}">${this._esc(this._i.sig_button)}</button></div><div class="dsig" id="d-sig" role="region" aria-labelledby="d-sig-title" aria-live="polite"></div></div>` : ''}</div>
+      <div class="drawer-head"><button class="drawer-toggle" id="drawer-toggle" aria-expanded="${this._drawerOpen}">${this._esc(i.details)}${chevron}</button>${go}</div>
+      <div class="drawer-body" id="drawer-body" ${this._drawerOpen ? '' : 'hidden'}>${sections.map(([title, rows], n) => fold(`s:${title}`, n, title, rows.length, `dsec-${n}`, `
+        <div class="dgrid" id="dsec-${n}">${rows.map(([id, label, entity]) => `<div class="drow" data-entity="${this._esc(entity)}"><span>${this._esc(label)}</span><b id="d-${id}"></b></div>`).join('')}</div>`)).join('')}
+        ${months ? fold('months', sections.length, i.sec_months, '', 'd-months', '<div class="dmonths" id="d-months" role="region" aria-labelledby="d-months-title" tabindex="0"></div>', ' id="d-months-title"') : ''}
+        ${building ? `<div class="dsec"><div class="dsec-title dsig-head"><span id="d-sig-title">${this._esc(i.sec_building)}</span><button class="tl-run-cmp" id="d-sig-btn" type="button" aria-controls="d-sig" aria-pressed="${this._sigOpen ? 'true' : 'false'}" title="${this._esc(i.sig_aria)}">${this._esc(i.sig_button)}</button></div><div class="dsig" id="d-sig" role="region" aria-labelledby="d-sig-title" aria-live="polite"></div></div>` : ''}</div>
     </div>`;
   }
 
@@ -9742,6 +9784,8 @@ class HeatpumpFlowCard extends HTMLElement {
         <tbody>${rows.map((r) => `<tr><th scope="row">${this._esc(month.format(r.t))}</th><td>${r.estimated ? '≈' : ''}${kwh(r.heat)}</td><td>${kwh(r.energy)}</td><td>${Number.isFinite(r.cop) ? `${r.estimated ? '≈' : ''}${this._fmt(r.cop, 2)}` : '–'}</td></tr>`).join('')}</tbody></table>`;
     }
     if (box._html !== html) { box._html = html; box.innerHTML = html; }
+    // The number of months in the header of the folded section on a phone (#694).
+    this._txt('d-months-n', rows?.length ? String(rows.length) : '');
   }
 
   // Series buffer in the return of the heating circuits with a 3-way valve (A: bypass from the flow, B: circuit return, AB: buffer).
@@ -11261,6 +11305,9 @@ class HeatpumpFlowCard extends HTMLElement {
     const lanes = marks.map((m, n) => ({ ...m, n, segs: this._timelineMarkSegments(hist, m, start, now) })).filter((l) => l.segs.length);
     // Runs and their detail panel (#325); `timeline_details: false` keeps the one-line period detail of before.
     const runs = this._config.timeline_details === false ? [] : this._timelineRuns(hist, ids, segs, start, now);
+    // The shortcut to the comparison in the details on a phone (#694) shows while the timeline holds a complete heating run.
+    const go = this._$('d-go-cmp');
+    if (go) { const has = !!this._lastHeatRun(runs) && this._layout !== 'wall'; if (go.hidden === has) go.hidden = !has; }
     // The values of a selected run arrive with their own query (#326); the panel redraws when they are there.
     const run = runs.find((r) => this._runId(r) === this._tlRun);
     // A selected run that left the window is no longer selected, so a later run cannot take its place.
@@ -11295,6 +11342,9 @@ class HeatpumpFlowCard extends HTMLElement {
     // A selected run opens the panel under the axis; the wall display, which nobody taps, keeps the one line.
     if (run) detail = panel ? '' : [this._runHead(run), ...this._runNotes(run)].join(' · ');
     const edges = [...new Set(runs.filter((r) => r.source === 'run').flatMap((r) => [r.from, r.to]).filter((t) => t > start && t < now))];
+    // A redraw keeps the focus on the bar or a button of the panel: the values and the comparison of a run arrive later and draw
+    // the panel again, which took the focus from the Compare button (#694).
+    const had = box.contains(this.shadowRoot.activeElement) ? this.shadowRoot.activeElement.id : '';
     box.innerHTML = `<div class="tl-head"><span>${this._esc(i.timeline_title.replace('{h}', hours))}</span><span class="tl-detail" id="tl-detail" aria-live="polite">${this._esc(detail)}</span></div>
       <div class="tl-bar" id="tl-bar" tabindex="0" role="group" aria-label="${this._esc(i.timeline_aria.replace('{h}', hours))}">${segs.map((s, n) =>
     `<span class="seg k-${s.kind}${n === sel && !run ? ' sel' : ''}" data-seg="${n}" style="left:${pct(s.from)}%;width:${(pct(s.to) - pct(s.from)).toFixed(3)}%" title="${this._esc(this._timelineDetail(s))}"></span>`).join('')}${edges.map((t) =>
@@ -11304,7 +11354,11 @@ class HeatpumpFlowCard extends HTMLElement {
       <div class="tl-axis">${ticks.map(([t, l]) => `<span style="left:${pct(t)}%">${l}</span>`).join('')}</div>
       ${panel ? this._runPanel(run, rows, cmp) : ''}
       <div class="tl-legend">${kinds.map((k) => `<span><i class="k-${k}"></i>${this._esc(this._timelineLabel({ kind: k }))}</span>`).join('')}${lanes.map((l) => `<span><i class="k-mark"${l.color ? ` style="background:${this._esc(l.color)}"` : ''}></i>${this._esc(l.label)}</span>`).join('')}</div>`;
+    if (had) this._$(had)?.focus({ preventScroll: true });
   }
+
+  // The last heating run of the timeline that began and ended inside it: the one the shortcut in the details compares (#694).
+  _lastHeatRun(runs = this._tl?.runs || []) { return runs.filter((r) => r.kind === 'heat' && !r.partial && !r.ongoing).at(-1) || null; }
 
   // Identity of a run for the selection and its query. A run cut by the window starts at the window start, which moves with
   // every update, so it is known by its end; one that also still runs is the only run in the window.
@@ -13058,6 +13112,17 @@ HeatpumpFlowCard.styles = `
   .drawer-toggle { font: inherit; font-size: .9em; color: var(--hfc-muted); background: none; border: none; cursor: pointer; padding: 4px 0; display: inline-flex; align-items: center; gap: 4px; }
   .drawer-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .2s; }
   .drawer-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  /* The header of the details: the toggle, and on a phone the shortcuts and the folding headers of the sections (#694). */
+  .drawer-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+  .drawer-go, .dsec-btn { display: none; }
+  .dsec-btn { width: 100%; min-height: 40px; box-sizing: border-box; font: inherit; font-size: .78em; text-transform: uppercase; letter-spacing: .04em; color: var(--hfc-muted);
+    background: none; border: 0; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.18)); padding: 6px 0; align-items: center; gap: 8px; cursor: pointer; text-align: start; }
+  .dsec-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .dsec-n { flex: none; font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; }
+  .dsec-n:empty { display: none; }
+  .dsec-btn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .2s; }
+  .dsec-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .dsec-btn:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: -2px; }
   .dsec { margin: 4px 0 10px; }
   .dsec-title { font-size: .78em; text-transform: uppercase; letter-spacing: .04em; color: var(--hfc-muted); margin-bottom: 4px; }
   .dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 16px; }
@@ -13116,6 +13181,15 @@ HeatpumpFlowCard.styles = `
     ha-card:not(.layout-wide):not(.layout-wall) .sv-dot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
     ha-card:not(.layout-wide):not(.layout-wall) .sv-sfx { display: block; font-size: .78em; font-weight: 600; line-height: 1.25; }
     ha-card:not(.layout-wide):not(.layout-wall) .sl { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+    /* Details on a phone (#694): the sections fold under a header with their number of rows, the shortcuts stand beside the toggle. */
+    ha-card:not(.layout-wide):not(.layout-wall) .drawer-go { display: flex; flex-wrap: wrap; gap: 6px; }
+    ha-card:not(.layout-wide):not(.layout-wall) .drawer-go-btn { font-size: .85em; padding: 5px 10px; border-radius: 999px; }
+    ha-card:not(.layout-wide):not(.layout-wall) .drawer-go-btn[hidden] { display: none; }
+    ha-card:not(.layout-wide):not(.layout-wall) .dsec-plain { display: none; }
+    ha-card:not(.layout-wide):not(.layout-wall) .dsec-btn { display: flex; }
+    ha-card:not(.layout-wide):not(.layout-wall) .dsec { margin: 0 0 6px; }
+    ha-card:not(.layout-wide):not(.layout-wall) .dsec-shut { margin: 0; }
+    ha-card:not(.layout-wide):not(.layout-wall) .dsec-shut > .dgrid, ha-card:not(.layout-wide):not(.layout-wall) .dsec-shut > .dmonths { display: none; }
   }
   .trend { font-size: .8em; font-weight: 600; margin-left: .35em; white-space: nowrap; color: var(--hfc-muted); }
   .trend.good { color: ${hfcInk('good')}; } .trend.bad { color: ${hfcInk('hot')}; }

@@ -254,6 +254,31 @@
     check(runs === 1, `the editor detects the presets once per registry, not on every change (${runs} runs)`);
     check(/also detected here:|ebenfalls erkannt:/i.test(helper) && helper.includes(HFC_PRESETS.ebusd.name) && !helper.includes(`${HFC_PRESETS.vaillant.name}.`), `the helper names the other detected preset (${helper.slice(-80)})`);
     ed.remove();
+    // Found in the Home Assistant of a tester: the list said 34 entities, the helper below it 42. The helper counted keys, so
+    // one entity under two keys and unavailable ones counted too. Both now count the live entities, each once.
+    {
+      const lam = setups.find((x) => x.config.preset === 'lambda');
+      const st = toStates(lam.states('heat'));
+      const lh = hassOf(st, lam.registry || {});
+      const le = document.createElement('heatpump-flow-card-editor'); le.setConfig({ ...lam.config }); le.hass = lh; await wait(10);
+      const counts = () => {
+        const label = le._form.schema.flatMap(function f(n) { return n.schema ? n.schema.flatMap(f) : [n]; }).find((x) => x.name === 'preset')
+          .selector.select.options.find((o) => o.value === 'lambda').label;
+        return [+(label.match(/\((\d+) /) || [])[1], +(le._form.computeHelper({ name: 'preset' }).match(/ (\d+) (entities|Entitäten)/) || [])[1]];
+      };
+      const [list, help] = counts();
+      const keys = Object.keys(le._fromPreset).length;
+      check(list > 0 && list === help, `#145: the preset list and its helper name the same number (${list} / ${help})`);
+      const mapped = Object.values(C._resolve(le._config, lh).fromPreset).filter((id) => typeof id === 'string' && st[id]);
+      const twice = mapped.find((id, k) => mapped.indexOf(id) !== k);
+      check(!twice || help < keys, `#145: an entity under two keys counts once (${twice || 'none'}; ${help} of ${keys} keys)`);
+      const gone = mapped.find((id) => id !== twice);
+      const lh2 = hassOf({ ...st, [gone]: { ...st[gone], state: 'unavailable' } }, lam.registry || {});
+      le.hass = lh2; le.setConfig({ ...lam.config, title: 'x' }); await wait(10);
+      const [list2, help2] = counts();
+      check(help2 === help - 1 && list2 === help2, `#145: an unavailable entity does not count (${list2} / ${help2}, before ${help})`);
+      le.remove();
+    }
   }
 
   // 5-0. No supported integration (#142): the stub has no preset and the card shows its start state, not an error

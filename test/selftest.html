@@ -11847,6 +11847,51 @@
     card.remove();
   }
 
+  // 74. #694, part 5: the timeline legend on a phone stands on one line; the entries that do not fit it stand behind a "+N" button
+  // that shows the whole legend, and no entry is shortened. A card of 500 px shows the whole legend as before.
+  {
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    const card = mountPhone({ ...lam.config, timeline: true }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam));
+    card.style.display = 'block'; card.style.width = '360px'; await wait(30); card.hass = { ...card._hass }; await wait(80);
+    const r = card.shadowRoot;
+    const leg = r.getElementById('tl-legend'); const btn = r.getElementById('tl-more');
+    const keys = [...leg.querySelectorAll('.tl-key')];
+    const rows = () => new Set([...leg.children].filter((c) => !c.hidden).map((c) => Math.round(c.getBoundingClientRect().top))).size;
+    const hidden = () => keys.filter((k) => k.hidden).length;
+    const whole = keys.map((k) => k.textContent).join('|');
+    check(keys.length >= 4 && rows() === 1 && !btn.hidden && hidden() > 0 && btn.textContent === `+${hidden()}`
+      && btn.getAttribute('aria-label') === `Show the whole legend (${hidden()} more)` && btn.getAttribute('aria-expanded') === 'false',
+    `#694: the timeline legend on a phone stands on one line, the rest behind +N (${rows()} lines, ${btn.hidden ? 'no button' : btn.textContent})`);
+    check(keys.filter((k) => !k.hidden).every((k) => k.getClientRects().length === 1), '#694: a legend entry never breaks inside');
+    btn.click(); await wait(10);
+    check(hidden() === 0 && rows() > 1 && btn.getAttribute('aria-expanded') === 'true' && btn.textContent === 'Hide' && keys.map((k) => k.textContent).join('|') === whole,
+      '#694: the button shows the whole legend, with every entry in full');
+    btn.click(); await wait(10);
+    check(hidden() > 0 && rows() === 1 && btn.getAttribute('aria-expanded') === 'false', '#694: a second tap folds the legend to one line again');
+    // A wider card measures again without an update of Home Assistant and shows the whole legend.
+    card.style.width = '500px'; await wait(60);
+    check(hidden() === 0 && btn.hidden, `#694: a card of 500 px shows the whole timeline legend (${hidden()} hidden)`);
+    card.style.width = '360px'; await wait(60);
+    check(hidden() > 0 && rows() === 1, '#694: back on a phone width the legend folds again');
+    // Codex on #722: a redraw of the timeline keeps the keyboard focus on the button, which stands hidden until the legend is measured.
+    r.getElementById('tl-more').focus();
+    r.getElementById('timeline')._k = null; card._updateTimeline();
+    check(r.activeElement?.id === 'tl-more' && !r.getElementById('tl-more').hidden, `#694: a redraw keeps the focus on the legend button (${r.activeElement?.id})`);
+    const mark = card._timelineMarks()[0];
+    card.remove();
+    // Codex on #722: a badge lane whose name is wider than the card breaks inside its entry instead of being cut, folded and open.
+    const long = 'Smart grid ready boost from the photovoltaic surplus of the whole house and the garage';
+    const c2 = mountPhone({ ...lam.config, timeline: true, timeline_marks: [{ entity: mark?.entity, label: long }] }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam));
+    c2.style.display = 'block'; c2.style.width = '360px'; await wait(30); c2.hass = { ...c2._hass }; await wait(80);
+    const leg2 = c2.shadowRoot.getElementById('tl-legend');
+    const inside = () => [...leg2.querySelectorAll('.tl-key')].filter((k) => !k.hidden).every((k) => k.getBoundingClientRect().right <= leg2.getBoundingClientRect().right + 1);
+    const entry = [...leg2.querySelectorAll('.tl-key')].find((k) => k.textContent === long);
+    const folded = inside();
+    c2.shadowRoot.getElementById('tl-more')?.click(); await wait(10);
+    check(!!mark && !!entry && !entry.hidden && folded && inside() && entry.textContent === long, '#694: a legend entry wider than the card breaks inside it and stays whole');
+    c2.remove();
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

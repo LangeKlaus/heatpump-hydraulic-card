@@ -2483,7 +2483,7 @@ const HFC_I18N = {
     version_stale: 'This browser still runs version {running} of the card; Home Assistant has {installed} installed. Reload the page. In the companion app: Settings → Companion app → Troubleshooting (Android) or Debugging (iOS) → Reset frontend cache.',
     start: 'No supported heat pump integration found. Open the card editor to pick a preset or to map your entities.', start_link: 'Supported integrations',
     title: 'Heat pump', heat_pump: 'Heat pump', boiler: 'Boiler', boiler_off: 'Boiler off', dhw: 'Hot water', buffer: 'Buffer', series_tank: 'Series buffer', combined_tank: 'Combined storage', heating_zone: 'Heating', fresh_water_station: 'Fresh-water station', heating_circuit: 'Heating circuit', separator: 'Separator', hp_off_below: 'off < {t}',
-    hidden_value: '1 value hidden', hidden_values: '{n} values hidden', hidden_show: 'Show', hidden_hide: 'Hide',
+    hidden_value: '1 value hidden', hidden_values: '{n} values hidden', hidden_show: 'Show', hidden_hide: 'Hide', legend_more: 'Show the whole legend ({n} more)',
     house: 'Rooms', room: 'Room', room_target: 'Room target', humidity: 'Humidity', dew_point: 'Dew point', dew_margin: 'Dew-point margin', dew_warning: 'condensation risk', flow_short: 'Flow', comfort_below: 'below target', comfort_on: 'at target', comfort_above: 'above target', running: 'running', compressor_off: 'Compressor off', source_in: 'Air inlet', outdoor: 'Outdoor',
     energy_missing: 'Energy dashboard: no power sensor for {sources}; energy counters alone cannot show live flow.',
     brine_in: 'Brine in', brine_out: 'Brine out', well_in: 'Well in', well_out: 'Well out', exhaust_in: 'Exhaust air', exhaust_out: 'Vented air',
@@ -2534,7 +2534,7 @@ const HFC_I18N = {
     version_stale: 'Dieser Browser verwendet noch Version {running} der Karte, installiert ist {installed}. Seite neu laden. In der Companion-App: Einstellungen → Companion-App → Fehlerbehebung (Android) bzw. Debugging (iOS) → Frontend-Cache zurücksetzen.',
     start: 'Keine unterstützte Wärmepumpen-Integration gefunden. Im Karteneditor eine Voreinstellung wählen oder die Entitäten selbst zuordnen.', start_link: 'Unterstützte Integrationen',
     title: 'Wärmepumpe', heat_pump: 'Wärmepumpe', boiler: 'Heizkessel', boiler_off: 'Kessel aus', dhw: 'Warmwasser', buffer: 'Puffer', series_tank: 'Reihenpuffer', combined_tank: 'Kombispeicher', heating_zone: 'Heizung', fresh_water_station: 'Frischwasserstation', heating_circuit: 'Heizkreis', separator: 'Weiche', hp_off_below: 'aus < {t}',
-    hidden_value: '1 Wert ausgeblendet', hidden_values: '{n} Werte ausgeblendet', hidden_show: 'Anzeigen', hidden_hide: 'Ausblenden',
+    hidden_value: '1 Wert ausgeblendet', hidden_values: '{n} Werte ausgeblendet', hidden_show: 'Anzeigen', hidden_hide: 'Ausblenden', legend_more: 'Ganze Legende zeigen ({n} weitere)',
     house: 'Wohnräume', room: 'Raum', room_target: 'Raum-Soll', humidity: 'Luftfeuchte', dew_point: 'Taupunkt', dew_margin: 'Taupunktabstand', dew_warning: 'Kondensationsgefahr', flow_short: 'VL', comfort_below: 'unter Soll', comfort_on: 'im Soll', comfort_above: 'über Soll', running: 'läuft', compressor_off: 'Verdichter aus', source_in: 'Luft-Eintritt', outdoor: 'Außen',
     energy_missing: 'Energie-Dashboard: kein Leistungssensor für {sources}; Energiezähler allein zeigen keinen aktuellen Fluss.',
     brine_in: 'Sole ein', brine_out: 'Sole aus', well_in: 'Brunnen ein', well_out: 'Brunnen aus', exhaust_in: 'Abluft', exhaust_out: 'Fortluft',
@@ -11354,8 +11354,48 @@ class HeatpumpFlowCard extends HTMLElement {
     `<span class="mseg${`${l.n}:${s.from}` === this._tlMarkSel ? ' sel' : ''}" data-mseg="${l.n}:${s.from}" style="left:${pct(s.from)}%;width:${(pct(s.to) - pct(s.from)).toFixed(3)}%${l.color ? `;background:${this._esc(l.color)}` : ''}" title="${this._esc(markDetail(l, s))}"></span>`).join('')}</div>`).join('')}
       <div class="tl-axis">${ticks.map(([t, l]) => `<span style="left:${pct(t)}%">${l}</span>`).join('')}</div>
       ${panel ? this._runPanel(run, rows, cmp) : ''}
-      <div class="tl-legend">${kinds.map((k) => `<span><i class="k-${k}"></i>${this._esc(this._timelineLabel({ kind: k }))}</span>`).join('')}${lanes.map((l) => `<span><i class="k-mark"${l.color ? ` style="background:${this._esc(l.color)}"` : ''}></i>${this._esc(l.label)}</span>`).join('')}</div>`;
+      <div class="tl-legend" id="tl-legend">${kinds.map((k) => `<span class="tl-key"><i class="k-${k}"></i>${this._esc(this._timelineLabel({ kind: k }))}</span>`).join('')}${lanes.map((l) => `<span class="tl-key"><i class="k-mark"${l.color ? ` style="background:${this._esc(l.color)}"` : ''}></i>${this._esc(l.label)}</span>`).join('')}<button type="button" class="tl-more" id="tl-more" aria-controls="tl-legend" aria-expanded="false" hidden></button></div>`;
+    // The legend is measured first: its "+N" button stands hidden until then and would not take the focus back (Codex on #722).
+    this._tlLegend();
     if (had) this._$(had)?.focus({ preventScroll: true });
+  }
+
+  // The legend of the timeline on a phone (#694): one line, and the entries that do not fit it stand behind a "+N" button that shows
+  // the whole legend. The card's own words are never shortened. The container query of the side says when (--tl-one); a wider card
+  // shows the whole legend as before. Measured again when the width, the entries or the choice change.
+  _tlLegend() {
+    const leg = this._$('tl-legend'); if (!leg || this._$('timeline')?.hidden) return;
+    // A new width (a turned phone, a column of the dashboard) measures again without waiting for an update of Home Assistant.
+    if (this._legObs !== leg && typeof ResizeObserver === 'function') {
+      this._legRO = this._legRO || new ResizeObserver(() => this._tlLegend());
+      this._legRO.disconnect(); this._legRO.observe(leg); this._legObs = leg;
+    }
+    const btn = this._$('tl-more'); const keys = [...leg.querySelectorAll('.tl-key')];
+    const one = getComputedStyle(leg).getPropertyValue('--tl-one').trim() === '1';
+    const key = `${one}|${!!this._tlLegOpen}|${leg.clientWidth}|${keys.length}`;
+    if (!btn || leg._k === key) return;
+    leg._k = key;
+    keys.forEach((k) => { k.hidden = false; k.classList.remove('tl-long'); });
+    btn.hidden = true;
+    // An entry wider than the whole line (a long name of a badge lane) may break, so its text stays readable (Codex on #722).
+    if (one) keys.forEach((k) => { if (k.getBoundingClientRect().width > leg.clientWidth + 0.5) k.classList.add('tl-long'); });
+    if (!one || keys.length < 2) return;
+    const line = keys[0].getBoundingClientRect().bottom;
+    const below = (el) => el.getBoundingClientRect().top >= line;
+    if (!keys.some(below)) return;
+    const i = this._i;
+    btn.hidden = false;
+    btn.setAttribute('aria-expanded', String(!!this._tlLegOpen));
+    if (this._tlLegOpen) { btn.textContent = i.hidden_hide; btn.removeAttribute('aria-label'); return; }
+    // Entries leave from the end, the lanes of the badges first, until the rest and the button share the first line.
+    let n = 0;
+    for (let k = keys.length - 1; k > 0; k--) {
+      keys[k].hidden = true; n++;
+      btn.textContent = `+${n}`;
+      if (!below(btn) && !keys.some((x) => !x.hidden && below(x))) break;
+    }
+    btn.setAttribute('aria-label', i.legend_more.replace('{n}', n));
+    btn.title = i.legend_more.replace('{n}', n);
   }
 
   // Identity of a run for the selection and its query. A run cut by the window starts at the window start, which moves with
@@ -11710,6 +11750,7 @@ class HeatpumpFlowCard extends HTMLElement {
     box.addEventListener('click', (ev) => {
       if (ev.target.closest('#tl-run-x')) { this._tlRun = null; this._tlCmp = false; redraw(true); return; }
       if (ev.target.closest('#tl-run-cmp')) { this._tlCmp = !this._tlCmp; redraw(false); this._$('tl-run-cmp')?.focus({ preventScroll: true }); return; }
+      if (ev.target.closest('#tl-more')) { this._tlLegOpen = !this._tlLegOpen; this._tlLegend(); return; }
       const el = ev.target.closest('[data-seg]'); if (el) { select(+el.dataset.seg, timeAt(ev)); return; }
       // A tap on a lane shows that period; a second tap on the same one clears it.
       const m = ev.target.closest('[data-mseg]');
@@ -12029,7 +12070,7 @@ class HeatpumpFlowCard extends HTMLElement {
   }
   // Detached in full screen (a view switch): rebuilt as a normal card, so a reinserted card is neither hidden in a closed popover nor
   // left full screen without a way back.
-  disconnectedCallback() { clearTimeout(this._sleepTimer); clearTimeout(this._diagnosticTimer); this._closeFullscreen(false); }
+  disconnectedCallback() { clearTimeout(this._sleepTimer); clearTimeout(this._diagnosticTimer); this._closeFullscreen(false); this._legRO?.disconnect(); this._legObs = null; }
 
   // Tiles: the actions of the tile under the pointer.
   _tileEvents(box) {
@@ -12267,6 +12308,7 @@ class HeatpumpFlowCard extends HTMLElement {
     this._placeLabels();
     this._roomLabels();
     this._minLabels();
+    this._tlLegend();
   }
 
   _updateDrawing() {
@@ -13181,6 +13223,10 @@ HeatpumpFlowCard.styles = `
     ha-card:not(.layout-wide):not(.layout-wall) .sl { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
     /* Details on a phone (#694): the sections fold under a header with their number of rows, the shortcuts stand beside the toggle. */
     ha-card:not(.layout-wide):not(.layout-wall) .drawer-go { display: flex; flex-wrap: wrap; gap: 6px; }
+    /* The timeline legend on a phone (#694): one line, the rest behind "+N" (_tlLegend); an entry never breaks inside. */
+    ha-card:not(.layout-wide):not(.layout-wall) .tl-legend { --tl-one: 1; }
+    ha-card:not(.layout-wide):not(.layout-wall) .tl-key { white-space: nowrap; }
+    ha-card:not(.layout-wide):not(.layout-wall) .tl-key.tl-long { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
     ha-card:not(.layout-wide):not(.layout-wall) .drawer-go-btn { font-size: .85em; padding: 5px 10px; border-radius: 999px; }
     ha-card:not(.layout-wide):not(.layout-wall) .drawer-go-btn[hidden] { display: none; }
     ha-card:not(.layout-wide):not(.layout-wall) .dsec-plain { display: none; }
@@ -13402,6 +13448,9 @@ HeatpumpFlowCard.styles = `
   .tl-axis span { position: absolute; top: 2px; transform: translateX(-50%); }
   .tl-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: .78em; color: var(--hfc-muted); }
   .tl-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .tl-more { position: relative; font: inherit; color: var(--primary-color, #03a9f4); background: none; border: 0; padding: 0 4px; margin: 0 -4px; cursor: pointer; white-space: nowrap; }
+  .tl-more::before { content: ''; position: absolute; inset: -10px -6px; }
+  .tl-more:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); }
   /* keyboard focus */
   .focus-ring { fill: none; stroke: var(--primary-color, #03a9f4); stroke-width: 3; pointer-events: none; }
   .tap:focus, .tap:focus-visible, #svg:focus { outline: none; }

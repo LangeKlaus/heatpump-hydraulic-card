@@ -3152,6 +3152,8 @@ const HFC_EDITOR = {
     sec_maps: 'State maps', smap_mode_map: 'Operating mode', smap_dhw_mode_map: 'Hot-water mode', smap_buffer_mode_map: 'Buffer mode', smap_hc_mode_map: 'Circuit mode',
     smap_raw: 'As reported', smap_now: 'The entity reports this state now.',
     warn_map_reversed: '{map} looks the wrong way round: on the left the states the entity reports, on the right what the card shows (heating, dhw, idle …). The editor offers one choice per state under Expert settings.',
+    pumps_absent: 'Pumps that do not exist', pumps_absent_help: 'The card finds an entity for these pumps. A ticked pump is not drawn, e.g. where the installation does not have it.',
+    pump_primary: 'Primary pump', pump_hc: 'Circuit pump', pump_hcn: 'Circuit pump, circuit {n}', pump_dhw: 'Hot-water charging pump', pump_circulation: 'Circulation pump',
     new_keys: 'Use the new keys', new_keys_help: 'Writes this card with the grouped keys (circuits, pumps, storage, timeline …). The card stays the same. Version 0.23 and older cannot read them.',
     all_entities_help: 'Off: measurement fields offer entities whose unit or device class fits (°C, W, kWh, bar, l/h). On: every entity, for sensors without a unit.',
     assistant_device: 'Find entities on this heat pump device',
@@ -3310,6 +3312,8 @@ const HFC_EDITOR = {
     sec_maps: 'Zustandsabbildungen', smap_mode_map: 'Betriebsart', smap_dhw_mode_map: 'Warmwasser-Modus', smap_buffer_mode_map: 'Puffer-Modus', smap_hc_mode_map: 'Heizkreis-Modus',
     smap_raw: 'Wie gemeldet', smap_now: 'Diesen Zustand meldet die Entität gerade.',
     warn_map_reversed: '{map} scheint vertauscht: links die Zustände, die die Entität meldet, rechts was die Karte zeigt (heating, dhw, idle …). Der Editor bietet unter Experteneinstellungen je Zustand eine Auswahl.',
+    pumps_absent: 'Pumpen, die es nicht gibt', pumps_absent_help: 'Für diese Pumpen findet die Karte eine Entität. Eine angehakte Pumpe wird nicht gezeichnet, z. B. wenn die Anlage sie nicht hat.',
+    pump_primary: 'Primärpumpe', pump_hc: 'Heizkreispumpe', pump_hcn: 'Heizkreispumpe, Kreis {n}', pump_dhw: 'Warmwasser-Ladepumpe', pump_circulation: 'Zirkulationspumpe',
     new_keys: 'Auf neue Schlüssel umstellen', new_keys_help: 'Schreibt diese Karte mit den gruppierten Schlüsseln (circuits, pumps, storage, timeline …). Die Karte bleibt gleich. Version 0.23 und älter kann sie nicht lesen.',
     all_entities_help: 'Aus: Messfelder bieten Entitäten an, deren Einheit oder Geräteklasse passt (°C, W, kWh, bar, l/h). Ein: alle Entitäten, für Sensoren ohne Einheit.',
     assistant_device: 'Entitäten auf diesem Wärmepumpen-Gerät finden',
@@ -4682,6 +4686,9 @@ const HFC_PUMP_HIDE = {
   ...Object.fromEntries([2, 3, 4, 5, 6].map((n) => [`hc${n}`, { entities: [`hc${n}_pump`] }])),
   dhw: { flag: 'dhw_pump', entities: ['dhw_pump_state'] }, circulation: { entities: ['circulation', 'circulation_start', 'circulation_end', 'circulation_schedule'] },
 };
+// Pumps hidden in the flat form: all their entities null and, for a pump with a switch, the switch off (the same rule as pumps.hide).
+const hfcPumpsHidden = (config) => Object.entries(HFC_PUMP_HIDE).filter(([, h]) => h.entities.every((k) => config?.entities?.[k] === null)
+  && (!h.flag || config?.[h.flag] === false)).map(([p]) => p);
 // The keys of a `circuits` entry, and its entities: the keys of the circuit without its prefix (flow for hc_flow and hc2_flow, room
 // for room and hc2_room).
 const HFC_CIRCUIT_KEYS = ['number', 'name', 'type', 'pump_name', 'entities'];
@@ -5589,6 +5596,9 @@ class HeatpumpFlowCard extends HTMLElement {
                 ...HFC_SWITCH_POINTS.filter((name) => typeof config[name] !== 'string')
                   .map((name) => ({ name, selector: { number: { ...(opts.fahrenheit ? { min: -22, max: 86 } : { min: -30, max: 30 }), step: 1, mode: 'box', unit_of_measurement: opts.fahrenheit ? '°F' : '°C' } } })),
               ] : []),
+              // Pumps the preset finds but the installation does not have (#693): ticked ones are not drawn.
+              ...(opts.pumps?.length ? [{ name: 'pumps_absent', selector: { select: { multiple: true, mode: 'list', options: opts.pumps.map((p) => ({ value: p.key,
+                label: p.n ? `${p.n > 1 || opts.pumps.some((q) => q.n > 1) ? L.pump_hcn.replace('{n}', p.n) : L.pump_hc}${p.name ? ` · ${p.name}` : ''}` : L[`pump_${p.key}`] })) } } }] : []),
               { name: 'primary_pump', selector: { boolean: {} } },
               // Pump names are optional: an empty field leaves the pump unnamed (#493).
               { name: 'primary_pump_name', selector: { text: {} } },
@@ -5778,6 +5788,19 @@ class HeatpumpFlowCard extends HTMLElement {
         value: named(norm({ ...preset, ...own }, raw)), preset: named(norm(preset, raw)), own: norm(own, raw) !== undefined })) }];
     });
   }
+  // "Pumps that do not exist" (#693): every pump for which the preset or the card finds a reporting entity, a pump switched on in the
+  // card, and every pump already hidden. A circuit pump only up to the number of circuits.
+  static _pumpChoices(config, hass, r) {
+    const hidden = hfcPumpsHidden(config);
+    const count = hfcHcCount(config);
+    return Object.entries(HFC_PUMP_HIDE).flatMap(([key, h]) => {
+      const n = key === 'hc' ? 1 : /^hc\d$/.test(key) ? +key.slice(2) : 0;
+      if (n > count) return [];
+      const found = h.entities.some((k) => r?.entities?.[k] && hass?.states?.[r.entities[k]]) || (h.flag && config?.[h.flag] === true);
+      return found || hidden.includes(key) ? [{ key, n, name: n ? config?.[n === 1 ? 'hc_name' : `hc${n}_name`] : '' }] : [];
+    });
+  }
+
   // Keys and values of a map swapped (#295): every key is a name of the card and some value is not.
   static _mapReversed(map) {
     const keys = map && typeof map === 'object' ? Object.keys(map) : [];
@@ -5788,7 +5811,7 @@ class HeatpumpFlowCard extends HTMLElement {
   // group that lists the mapped areas, with a field to add a sensor. The Expert view is the full schema. Values that are not shown
   // stay as they are: the form passes all its data back, not only the fields it shows.
   static _simpleSchema(full, config, opts, L, keyLabel) {
-    const simple = new Set(['expert_view', 'preset', 'assistant_device', 'title', 'hc_count', 'layout', 'source_type', 'storage', 'dhw_type',
+    const simple = new Set(['expert_view', 'preset', 'assistant_device', 'title', 'hc_count', 'layout', 'source_type', 'storage', 'dhw_type', 'pumps_absent',
       ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`hc${n === 1 ? '' : n}_type`, `hc${n === 1 ? '' : n}_name`]),
       'controls', 'control_add', 'tiles_custom', 'tiles', 'tile_pick', 'tile_period', 'tile_entity', 'price_fixed', 'price_entity',
       'design_outdoor_temperature', 'building_start', 'timeline']);
@@ -13480,6 +13503,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // The merged choices as the editor shows them (#693); _changed compares with them to see whether the user picked another.
     this._storageShown = hfcStorageChoice(this._config, stored.storage === 'combined');
     this._narrowShown = hfcNarrowChoice(this._config);
+    const pumps = HeatpumpFlowCard._pumpChoices(this._config, this._hass, r);
+    this._pumpsAbsent = hfcPumpsHidden(this._config);
     // What "Automatic" finds now: the combined storage, a buffer from the sensors or the heat generator, or none.
     this._storageFound = stored.storage === 'combined' ? 'combined'
       : ['buffer_top', 'buffer_mode'].some((k) => r.entities[k] && this._hass.states[r.entities[k]]) || (defaults.buffer === true && this._config.buffer !== false) ? 'buffer' : 'direct';
@@ -13492,7 +13517,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     const { schema, computeLabel, L } = HeatpumpFlowCard._formSchema(this._config, tiles,
       { valve: !!valveId, matches: this._matches, fits: this._fits, all: !!this._allEntities, shown, assistant, controls: ctlChoices,
         view: this._viewMode(), sensorAdds: [...(this._sensorAdds || []), ...Object.keys(derived)], newKeys,
-        stateMaps, modeNames: HeatpumpFlowCard._texts(this._config, this._hass).modes,
+        pumps, stateMaps, modeNames: HeatpumpFlowCard._texts(this._config, this._hass).modes,
         buildingCheck: this._buildingReadiness(r),
         storage: stored, sourceType: HeatpumpFlowCard._sourceTypeOf(this._config, this._hass, r.entities),
         fahrenheit: hfcTempUnit(this._hass?.config?.unit_system?.temperature) === '°f' });
@@ -13583,6 +13608,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       if (s.name === 'expert_view') return L.expert_view_help;
       if (s.name === 'sensor_add') return L.sensor_add_help;
       if (s.name === 'new_keys') return L.new_keys_help;
+      if (s.name === 'pumps_absent') return L.pumps_absent_help;
       const smapRow = this._stateMapRows.find((row) => row.field === s.name);
       if (smapRow) return smapRow.now ? L.smap_now : !smapRow.own && smapRow.preset !== '-' ? L.from_preset : '';
       if (s.name === 'storage' && this._storageShown === 'auto') return L.storage_found.replace('{found}', L[`storage_${this._storageFound}`]);
@@ -13607,7 +13633,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       animations: this._config.animations || 'auto', flow_speed: this._config.flow_speed ?? 1, source_spread: this._config.source_spread !== false,
       hc_flow_label: this._config.hc_flow_label !== false,
       theme: this._config.theme || 'auto', fullscreen: this._config.fullscreen !== false, diagnostic: this._config.diagnostic !== false, series_bypass: this._config.series_bypass !== false,
-      storage: this._storageShown, narrow: this._narrowShown, dhw_type: stored.dhw, condenser: stored.condenser,
+      storage: this._storageShown, narrow: this._narrowShown, pumps_absent: this._pumpsAbsent, dhw_type: stored.dhw, condenser: stored.condenser,
       valve_dhw_text: this._valveText.dhw, valve_heating_text: this._valveText.heating, all_entities: !!this._allEntities, new_keys: false,
       ...Object.fromEntries(this._stateMapRows.map((row) => [row.field, row.value])),
       ...(assistant ? { assistant_device: this._assistantDevice || '' } : {}),
@@ -13794,6 +13820,18 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     if (JSON.stringify(errorOk) !== JSON.stringify(this._presetErrorOk || [])) config.error_ok = errorOk; else delete config.error_ok;
     const errors = Array.isArray(value.errors) ? value.errors.filter(Boolean) : [];
     if (JSON.stringify(errors) !== JSON.stringify(this._presetErrors || [])) config.errors = errors; else delete config.errors;
+    // "Pumps that do not exist" (#693): a ticked pump gets its entities null and its switch off, an unticked one gets them back.
+    if (Array.isArray(value.pumps_absent)) {
+      const before = new Set(this._pumpsAbsent || []); const now = new Set(value.pumps_absent);
+      Object.entries(HFC_PUMP_HIDE).forEach(([p, h]) => {
+        if (now.has(p) === before.has(p)) return;
+        if (now.has(p)) { if (h.flag) config[h.flag] = false; h.entities.forEach((k) => { ents[k] = null; }); return; }
+        // Unticked means the pump exists: its switch goes back on, written only where the preset does not switch it on itself.
+        if (h.flag) { if (HFC_PRESETS[config.preset]?.[h.flag] === true) delete config[h.flag]; else config[h.flag] = true; }
+        h.entities.forEach((k) => { if (ents[k] === null) delete ents[k]; });
+      });
+    }
+    delete config.pumps_absent;
     if (Object.keys(ents).length) config.entities = ents; else delete config.entities;
     // Tiles: off = default tiles; switched on = start from the default set; tiles with own options stay as in YAML.
     const picked = value.tile_entity && value.tile_entity !== this._tilePicked ? value.tile_entity : '';

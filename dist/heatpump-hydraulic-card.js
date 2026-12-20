@@ -11355,8 +11355,9 @@ class HeatpumpFlowCard extends HTMLElement {
       <div class="tl-axis">${ticks.map(([t, l]) => `<span style="left:${pct(t)}%">${l}</span>`).join('')}</div>
       ${panel ? this._runPanel(run, rows, cmp) : ''}
       <div class="tl-legend" id="tl-legend">${kinds.map((k) => `<span class="tl-key"><i class="k-${k}"></i>${this._esc(this._timelineLabel({ kind: k }))}</span>`).join('')}${lanes.map((l) => `<span class="tl-key"><i class="k-mark"${l.color ? ` style="background:${this._esc(l.color)}"` : ''}></i>${this._esc(l.label)}</span>`).join('')}<button type="button" class="tl-more" id="tl-more" aria-controls="tl-legend" aria-expanded="false" hidden></button></div>`;
-    if (had) this._$(had)?.focus({ preventScroll: true });
+    // The legend is measured first: its "+N" button stands hidden until then and would not take the focus back (Codex on #722).
     this._tlLegend();
+    if (had) this._$(had)?.focus({ preventScroll: true });
   }
 
   // The legend of the timeline on a phone (#694): one line, and the entries that do not fit it stand behind a "+N" button that shows
@@ -11374,8 +11375,10 @@ class HeatpumpFlowCard extends HTMLElement {
     const key = `${one}|${!!this._tlLegOpen}|${leg.clientWidth}|${keys.length}`;
     if (!btn || leg._k === key) return;
     leg._k = key;
-    keys.forEach((k) => { k.hidden = false; });
+    keys.forEach((k) => { k.hidden = false; k.classList.remove('tl-long'); });
     btn.hidden = true;
+    // An entry wider than the whole line (a long name of a badge lane) may break, so its text stays readable (Codex on #722).
+    if (one) keys.forEach((k) => { if (k.getBoundingClientRect().width > leg.clientWidth + 0.5) k.classList.add('tl-long'); });
     if (!one || keys.length < 2) return;
     const line = keys[0].getBoundingClientRect().bottom;
     const below = (el) => el.getBoundingClientRect().top >= line;
@@ -13223,6 +13226,7 @@ HeatpumpFlowCard.styles = `
     /* The timeline legend on a phone (#694): one line, the rest behind "+N" (_tlLegend); an entry never breaks inside. */
     ha-card:not(.layout-wide):not(.layout-wall) .tl-legend { --tl-one: 1; }
     ha-card:not(.layout-wide):not(.layout-wall) .tl-key { white-space: nowrap; }
+    ha-card:not(.layout-wide):not(.layout-wall) .tl-key.tl-long { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
     ha-card:not(.layout-wide):not(.layout-wall) .drawer-go-btn { font-size: .85em; padding: 5px 10px; border-radius: 999px; }
     ha-card:not(.layout-wide):not(.layout-wall) .drawer-go-btn[hidden] { display: none; }
     ha-card:not(.layout-wide):not(.layout-wall) .dsec-plain { display: none; }

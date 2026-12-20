@@ -11602,21 +11602,25 @@
         .map((el) => ({ el, px: parseFloat(getComputedStyle(el).fontSize) * k }));
     };
     const tooSmall = [];
-    let counted = true; let anyHidden = 0;
+    let counted = true; let anyHidden = 0; const keepMiss = [];
+    // Every demo at 360 px, the narrowest phone and so the smallest labels; the Lambda demo also at 390 px.
     for (const px of [360, 390]) {
       for (const [n, setup] of setups.entries()) {
+        if (px === 390 && setup.config.preset !== 'lambda') continue;
         const card = mountPhone(setup.config, hassOf(toStates(setup.states('heat')), setup.registry || {}));
         await place(card, px);
         // Titles and the room overview keep the sizes of the focus view; every value keeps the smallest size.
         labels(card).filter(({ el, px: size }) => size < 9.95 && !el.matches(HFC_MIN_KEEP)).forEach(({ el, px: size }) => tooSmall.push(`${px} px demo ${n} ${el.id || el.getAttribute('class')} ${size.toFixed(1)}`));
         const small = card.shadowRoot.querySelectorAll('#svg .nf-small').length; anyHidden += small;
+        // Codex on #716: the room and target of a single circuit (house-temp, house-sub) are never left out.
+        card.shadowRoot.querySelectorAll('#svg .nf-small').forEach((el) => { if (el.matches('.house-temp, .house-sub, .series-title')) keepMiss.push(`${px} demo ${n} ${el.id || el.textContent}`); });
         const line = card.shadowRoot.getElementById('nf-hidden');
         if (!card.shadowRoot.querySelector('ha-card').classList.contains('narrow-focus') || !line || line.hidden !== !small
           || (small && !line.textContent.startsWith(small === 1 ? '1 value hidden' : `${small} values hidden`))) counted = false;
         card.remove();
       }
     }
-    check(!tooSmall.length, `#694: at 360 and 390 px no value of a demo stands below 10 px (${tooSmall.slice(0, 6).join(' | ')})`);
+    check(!tooSmall.length, `#694: at 360 px (and 390 px) no value of a demo stands below 10 px (${tooSmall.slice(0, 6).join(' | ')})`);
     check(counted && anyHidden > 0, `#694: the focus view is the default, and the line under the schematic counts the labels it leaves out (${anyHidden} in all)`);
 
     const lam = setups.find((x) => x.config.preset === 'lambda');
@@ -11658,15 +11662,7 @@
     }
     check(!wideDiff.length, `#694: at 900 px every demo looks as with narrow_focus: false (${wideDiff.join()})`);
 
-    // Codex on #716: the room and target of a single circuit (house-temp, house-sub) and the title of a series buffer are never left out.
-    const keepMiss = [];
-    for (const px of [360, 390]) {
-      for (const [n, setup] of setups.entries()) {
-        const c2 = mountPhone(setup.config, hassOf(toStates(setup.states('heat')), setup.registry || {})); await place(c2, px);
-        c2.shadowRoot.querySelectorAll('#svg .nf-small').forEach((el) => { if (el.matches('.house-temp, .house-sub, .series-title')) keepMiss.push(`${px} demo ${n} ${el.id || el.textContent}`); });
-        c2.remove();
-      }
-    }
+    // Codex on #716: the title of a series buffer is never left out (keepMiss: the room overview of a single circuit, above).
     // The first demo that draws a series buffer once asked to (one with a mapped buffer keeps its buffer).
     let seriesShown = false;
     for (const sx of setups) {

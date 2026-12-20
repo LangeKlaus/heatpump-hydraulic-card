@@ -11,7 +11,7 @@ Answers to the questions about settings and configuration that come up most. Som
 
 ## Troubleshooting
 
-The card editor checks the mapped entities and names most of these cases itself (*Check these fields*); the [diagnostic report](CONFIGURATION.md#diagnostic-report) lists the same checks and where each entity comes from (`[preset]` or `[own]`).
+The card editor checks the mapped entities and names most of these cases itself (*Check these fields*); the [diagnostic report](CONFIGURATION.md#diagnostic-report) lists the same checks and where each entity comes from (`[preset]` or `[own]`). For a value that stays empty, or water that does not move, the question-mark button in the card header says why: what the value needs, what is mapped and where to set it ([Why is something missing?](CONFIGURATION.md#why-is-something-missing)).
 
 | Symptom | Usual cause | Fix |
 |---|---|---|

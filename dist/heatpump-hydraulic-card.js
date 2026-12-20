@@ -2505,6 +2505,16 @@ const HFC_I18N = {
     brine_pressure: 'Brine pressure', hc_pressure: 'Heating pressure', system_pressure: 'System pressure', pressure_normal: 'normal', pressure_warning: 'warning', pressure_critical: 'critical',
     timeline_title: 'Last {h} hours', timeline_gap: 'No data', timeline_aria: 'Operating mode of the last {h} hours. Arrow keys select a period.',
     run_series: 'run {n} since {t}', run_pause: 'pause before {d}', run_partial: 'began before the timeline', run_ongoing: 'still running', run_phase: 'operating period, no compressor data', run_close: 'Close', run_electricity: 'Electricity', run_heat: 'Heat', sec_units: 'Units', unit: 'Unit', units_running: '{n} of {m} units', unit_off: 'off', unit_stale: 'heat not current', run_flow: 'Flow', run_reached: 'reached', run_missed: '{d} K below', run_heater: 'Heater rod', run_on: 'on', run_off: 'off', run_tank_top: 'Tank top', run_tank_middle: 'Tank middle', run_tank_bottom: 'Tank bottom', sec_months: 'COP per month', sec_building: 'Building', sig_button: 'Energy signature', sig_aria: 'Show the energy signature of the building', sig_loading: 'Loading the daily statistics of the last year…', sig_none: 'No daily statistics of heat and outdoor temperature yet', sig_wait: 'Not enough data yet: {why}', sig_x: 'outdoor, daily mean', sig_y: 'heating power, daily mean', sig_day: 'heating day', sig_mild: 'not counted', sig_fit: 'heating', sig_loss: 'house loss', sig_gains: 'free heat', sig_design: 'design {t}', sig_pv: 'PV yield', sig_pv_low: 'dull', sig_pv_mid: 'mixed', sig_pv_high: 'sunny', sig_foot: '{n} heating days from {from} to {to}, outdoor {lo} to {hi}, room {room}. Coldest two days in a row: {c2}.', sig_summary: 'Energy signature from {n} heating days: heat loss {h}, R² {r2}; heating limit {limit}; heating load at {t}: {p}, house loss {q}.', sig_line: 'The heating days do not follow one line yet (R² {r2}, {need} needed), so there is no value. If the heat pump or its settings changed in this period, set the first day after the change as the start of the energy signature (building_start).', sig_far: 'The heating limit lies {k} above the warmest heating day ({t}): the line is extended that far, so it is a guide value.', sig_start: 'Days before {d} are left out (building_start).', sig_dhw: 'The heat counter includes hot water: the free heat comes out too low.', sig_boiler: 'The boiler has no power reading: days on which it ran cannot be left out.', month_col: 'Month', months_none: 'No monthly statistics yet', brine_min_prev: 'Lowest brine last season', building_rough: 'guide value', building_days: '{n} of {need} heating days', building_spread: '{s} of {need} spread', building_fit: 'no correlation', building_line: 'days scatter (R² {r2})', building_set: 'set {t}', building_at: 'at {t}', building_coldest: 'coldest day {t}', building_house: 'house loss {p}', run_compare: 'Compare', run_compare_aria: 'Compare with earlier heating runs', run_compare_entry: 'Compare runs', run_compare_entry_aria: 'Compare the last complete heating run with earlier ones', run_duration: 'Duration', run_pause_before: 'Pause before', run_cmp_none: 'No earlier complete heating run in the timeline', run_cmp_none_days: 'No earlier complete heating run in the last {d} days', run_cmp_loading: 'Loading the heating runs of the last {d} days', run_cmp_after: 'after {kind}', run_cmp_cascade: 'Runs of the whole cascade, not of single compressors',
+    why_button: 'Why is something missing?', why_title: 'Why something is missing', why_none: 'Every value of the drawing has its data, and water moves through the heat pump.',
+    why_missing: '{label}: not mapped. Set it in the editor under {where}.', why_not_found: '{label}: {id} does not exist in Home Assistant. Check it in the editor under {where}.',
+    why_unavailable: '{label}: {id} is {state}, the integration does not report it right now.', why_no_number: '{label}: {id} gives no number ("{state}").',
+    why_still: 'Water in the heat pump circuit stands, so spread, flow rate, heat output and COP are not shown: {reason}.',
+    why_run_comp: 'the compressor {id} reports "{state}"', why_run_power: 'the power {id} is {p} W, running counts from {t} W',
+    why_run_status: 'the status {id} reports "{state}"', why_run_mode: 'the mode {id} reports "{raw}", read as {as}',
+    why_run_mode_unknown: 'the mode {id} reports "{raw}", which the card reads as standing; if the heat pump runs in it, add it to mode_map',
+    why_run_signal: 'the run signal ({id}) says the heat pump stands', why_run_none: 'neither mode, compressor, power nor status is mapped',
+    why_heat: 'Heat output: needs a heat sensor, or the flow rate with flow and return. Missing: {list}.',
+    why_cop: 'COP: needs the electrical power and the heat output. Missing: {list}.',
     programs: { eco: 'Eco', night: 'Night', party: 'Party', holiday: 'Holiday' },
     sg_ready: { normal: 'SG normal', blocked: 'Utility lock', boost: 'SG boost', forced: 'SG forced on' },
     valve_heating: 'Heating', valve_cooling: 'Cooling', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV surplus', battery: 'Battery', grid: 'Grid',
@@ -2556,6 +2566,16 @@ const HFC_I18N = {
     brine_pressure: 'Soledruck', hc_pressure: 'Heizungsdruck', system_pressure: 'Anlagendruck', pressure_normal: 'normal', pressure_warning: 'Warnung', pressure_critical: 'kritisch',
     timeline_title: 'Letzte {h} Stunden', timeline_gap: 'Keine Daten', timeline_aria: 'Betriebsart der letzten {h} Stunden. Mit den Pfeiltasten einen Zeitraum wählen.',
     run_series: '{n}. Lauf seit {t}', run_pause: 'Pause davor {d}', run_partial: 'begann vor der Zeitleiste', run_ongoing: 'läuft noch', run_phase: 'Betriebsphase, ohne Verdichterdaten', run_close: 'Schließen', run_electricity: 'Strom', run_heat: 'Wärme', sec_units: 'Einheiten', unit: 'Einheit', units_running: '{n} von {m} Einheiten', unit_off: 'aus', unit_stale: 'Wärme nicht aktuell', run_flow: 'Vorlauf', run_reached: 'erreicht', run_missed: '{d} K darunter', run_heater: 'Heizstab', run_on: 'an', run_off: 'aus', run_tank_top: 'Speicher oben', run_tank_middle: 'Speicher Mitte', run_tank_bottom: 'Speicher unten', sec_months: 'COP je Monat', sec_building: 'Gebäude', sig_button: 'Energiesignatur', sig_aria: 'Energiesignatur des Gebäudes zeigen', sig_loading: 'Lade die Tageswerte des letzten Jahres…', sig_none: 'Noch keine Tageswerte von Wärme und Außentemperatur', sig_wait: 'Noch nicht genug Daten: {why}', sig_x: 'außen, Tagesmittel', sig_y: 'Heizleistung, Tagesmittel', sig_day: 'Heiztag', sig_mild: 'nicht gewertet', sig_fit: 'Heizung', sig_loss: 'Hausverlust', sig_gains: 'freie Wärme', sig_design: 'Norm {t}', sig_pv: 'PV-Ertrag', sig_pv_low: 'trüb', sig_pv_mid: 'gemischt', sig_pv_high: 'sonnig', sig_foot: '{n} Heiztage vom {from} bis {to}, außen {lo} bis {hi}, Raum {room}. Kältestes Zwei-Tages-Mittel: {c2}.', sig_summary: 'Energiesignatur aus {n} Heiztagen: Wärmeverlust {h}, R² {r2}; Heizgrenze {limit}; Heizlast bei {t}: {p}, Hausverlust {q}.', sig_line: 'Die Heiztage folgen noch keiner Linie (R² {r2}, nötig sind {need}), daher gibt es keinen Wert. Wurden die Wärmepumpe oder ihre Einstellungen in dieser Zeit geändert, den ersten Tag danach als Beginn der Energiesignatur setzen (building_start).', sig_far: 'Die Heizgrenze liegt {k} über dem wärmsten Heiztag ({t}): so weit ist die Linie verlängert, sie ist ein Richtwert.', sig_start: 'Tage vor dem {d} bleiben außen vor (building_start).', sig_dhw: 'Der Wärmezähler enthält das Warmwasser: die freie Wärme fällt zu niedrig aus.', sig_boiler: 'Der Kessel hat keinen Leistungswert: Tage, an denen er lief, können nicht herausfallen.', month_col: 'Monat', months_none: 'Noch keine Monatsstatistik', brine_min_prev: 'Tiefste Sole letzte Saison', building_rough: 'Richtwert', building_days: '{n} von {need} Heiztagen', building_spread: '{s} von {need} Spreizung', building_fit: 'kein Zusammenhang', building_line: 'Tage streuen (R² {r2})', building_set: 'eingestellt {t}', building_at: 'bei {t}', building_coldest: 'kältester Tag {t}', building_house: 'Hausverlust {p}', run_compare: 'Vergleichen', run_compare_aria: 'Mit früheren Heizläufen vergleichen', run_compare_entry: 'Läufe vergleichen', run_compare_entry_aria: 'Den letzten vollständigen Heizlauf mit früheren vergleichen', run_duration: 'Dauer', run_pause_before: 'Pause davor', run_cmp_none: 'Kein früherer vollständiger Heizlauf in der Zeitleiste', run_cmp_none_days: 'Kein früherer vollständiger Heizlauf in den letzten {d} Tagen', run_cmp_loading: 'Heizläufe der letzten {d} Tage werden geladen', run_cmp_after: 'nach {kind}', run_cmp_cascade: 'Läufe der ganzen Kaskade, nicht einzelner Verdichter',
+    why_button: 'Warum fehlt etwas?', why_title: 'Warum etwas fehlt', why_none: 'Jeder Wert der Zeichnung hat seine Daten, und Wasser fließt durch die Wärmepumpe.',
+    why_missing: '{label}: nicht zugeordnet. Im Editor unter {where} setzen.', why_not_found: '{label}: {id} gibt es in Home Assistant nicht. Im Editor unter {where} prüfen.',
+    why_unavailable: '{label}: {id} ist {state}, die Integration meldet den Wert gerade nicht.', why_no_number: '{label}: {id} liefert keine Zahl („{state}“).',
+    why_still: 'Das Wasser im Wärmepumpenkreis steht, daher fehlen Spreizung, Durchfluss, Wärmeleistung und COP: {reason}.',
+    why_run_comp: 'der Verdichter {id} meldet „{state}“', why_run_power: 'die Leistung {id} beträgt {p} W, als laufend gilt sie ab {t} W',
+    why_run_status: 'der Status {id} meldet „{state}“', why_run_mode: 'die Betriebsart {id} meldet „{raw}“, gelesen als {as}',
+    why_run_mode_unknown: 'die Betriebsart {id} meldet „{raw}“, das liest die Karte als Stillstand; läuft die Wärmepumpe darin, in mode_map eintragen',
+    why_run_signal: 'das Laufsignal ({id}) sagt, die Wärmepumpe steht', why_run_none: 'weder Betriebsart, Verdichter, Leistung noch Status zugeordnet',
+    why_heat: 'Wärmeleistung: braucht einen Wärmesensor oder den Durchfluss mit Vor- und Rücklauf. Es fehlt: {list}.',
+    why_cop: 'COP: braucht die elektrische Leistung und die Wärmeleistung. Es fehlt: {list}.',
     programs: { eco: 'Eco', night: 'Nacht', party: 'Party', holiday: 'Urlaub' },
     sg_ready: { normal: 'SG normal', blocked: 'EVU-Sperre', boost: 'SG-Anhebung', forced: 'SG-Zwangsbetrieb' },
     valve_heating: 'Heizen', valve_cooling: 'Kühlen', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV-Überschuss', battery: 'Akku', grid: 'Netz',
@@ -6575,6 +6595,8 @@ class HeatpumpFlowCard extends HTMLElement {
     const sig = building.length ? building[0] : false;
     // The readiness of the other features (#681): only the card has the history and statistics they need; [] leaves the section out.
     const features = Array.isArray(building[1]) ? building[1] : null;
+    // Why values of the drawing are empty (#681), also only from the card, which knows its drawing.
+    const empty = Array.isArray(building[2]) ? building[2] : null;
     const r = HeatpumpFlowCard._resolve(config, hass);
     const clean = (value) => String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim();
     const entityLine = (key, id) => {
@@ -6741,6 +6763,8 @@ class HeatpumpFlowCard extends HTMLElement {
         const name = c.feature === 'units' && c.item === 'unit' ? E.fc_units_unit.replace('{n}', c.n) : E[`fc_${c.feature}_${c.item}`] || E.fc_error;
         return `- ${E[`fc_${c.feature}`]} · ${name}: ${clean(HeatpumpFlowCard._featureCheckText(c, E))}`;
       }) : ['- none configured']), ''] : []),
+      ...(empty ? ['Empty values:', ...(empty.length ? empty.map((x) => `- ${clean(HeatpumpFlowCard._whyText(x, HeatpumpFlowCard._texts({ language: 'en' }, hass), HFC_EDITOR.en))}`)
+        : ['- none']), ''] : []),
       'Maps:',
       ...(mapLines.length || misplaced.length ? [...mapLines, ...misplaced] : ['- none']),
       '',
@@ -8075,6 +8099,7 @@ class HeatpumpFlowCard extends HTMLElement {
     }
     const fullLabel = this._fullscreenOpen ? i.fullscreen_close : i.fullscreen_open;
     const diagnosticIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 7h4M10 11h4M10 15h4"/></svg>';
+    const whyIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.01" stroke-linecap="round"/></svg>';
     const fullscreenIcon = this._fullscreenOpen
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>';
@@ -8129,6 +8154,7 @@ class HeatpumpFlowCard extends HTMLElement {
               <span class="chip err" id="chip-err"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20.5h19z" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.5v.01" stroke-linecap="round"/></svg>${this._esc(i.error)}</span>
             </div>
             <div class="card-tools">
+              ${this._config.diagnostic === false ? '' : `<button class="icon-button" id="why-toggle" type="button" title="${this._esc(i.why_button)}" aria-label="${this._esc(i.why_button)}" aria-expanded="${!!this._whyOpen}" aria-controls="why-panel">${whyIcon}</button>`}
               ${this._config.diagnostic === false ? '' : `<button class="icon-button" id="diagnostic-copy" type="button" title="${this._esc(i.diagnostic_copy)}" aria-label="${this._esc(i.diagnostic_copy)}">${diagnosticIcon}</button>`}
               ${this._config.fullscreen === false ? '' : `<button class="icon-button" id="fullscreen-toggle" type="button" title="${this._esc(fullLabel)}" aria-label="${this._esc(fullLabel)}" aria-pressed="${!!this._fullscreenOpen}">${fullscreenIcon}</button>`}
               <span class="sr-only" id="tool-status" aria-live="polite"></span>
@@ -8138,6 +8164,10 @@ class HeatpumpFlowCard extends HTMLElement {
         ${this._needsBuild && this._preset ? `<div class="hint">${this._esc(i.not_found)}</div>` : ''}
         ${energyHint ? `<div class="hint">${this._esc(energyHint)}</div>` : ''}
         <div class="hint" id="version-hint"${this._staleText() ? '' : ' hidden'}>${this._esc(this._staleText())}</div>
+        ${this._config.diagnostic === false ? '' : `<section class="why" id="why-panel" aria-labelledby="why-title"${this._whyOpen ? '' : ' hidden'}>
+          <div class="why-head"><span class="why-title" id="why-title">${this._esc(i.why_title)}</span>
+          <button class="why-close" id="why-close" type="button">${this._esc(i.run_close)}</button></div>
+          <ul class="why-list" id="why-list"></ul></section>`}
         <div class="body">
         <div class="stage">
         <svg viewBox="0 0 1000 ${H}" id="svg" role="group" tabindex="-1" aria-label="${T}">
@@ -9738,6 +9768,76 @@ class HeatpumpFlowCard extends HTMLElement {
   // The headline of a check: ready, still checking (a line loads) or not ready yet.
   static _checkHead(list, L) {
     return list.some((x) => x.level === 'fail') ? L.bc_not_ready : list.some((x) => x.code === 'loading') ? L.bc_checking : L.bc_ready;
+  }
+
+  // Why a value of the drawing is empty (#681): the values the drawing has a place for, each one not shown with its reason, and the
+  // water of the heat pump circuit when it stands. [{ code, key, id, state, reasons, missing }]. A value a card may leave out
+  // (a middle sensor, the return of a circuit) is named only when it is mapped and gives no number; flow, return and the top of a
+  // drawn tank also when they are not mapped. _whyText() puts a row in words; the card lists the rows, the report too.
+  _whyEmpty() {
+    if (!this._hass || !this._e) return [];
+    const P = this._parts || {}; const F = this._flowModel(); const out = [];
+    const noData = (v) => ['unknown', 'unavailable'].includes(String(v ?? '').trim().toLowerCase());
+    const value = (key, required) => {
+      const id = this._e[key];
+      if (!id) { if (required) out.push({ code: 'missing', key }); return; }
+      const st = this._hass.states[id];
+      if (!st) out.push({ code: 'not_found', key, id });
+      else if (noData(st.state)) out.push({ code: 'unavailable', key, id, state: st.state });
+      else if (!Number.isFinite(this._n(key))) out.push({ code: 'no_number', key, id, state: hfcTempAttr(id, key) ? '' : st.state });
+    };
+    const units = Array.isArray(this._config.units) && this._config.units.length;
+    value('flow', true); value('return', true);
+    value('outdoor', !!P.house);
+    if (this._sourceType !== 'air') { value('source_in', true); value('source_out', false); }
+    value('volume', false);
+    if (!units) { value('power', false); value('heat', false); }
+    if (P.dhw) ['dhw_top', 'dhw_middle', 'dhw_bottom'].forEach((k, n) => value(k, !n && !this._has('dhw_bottom')));
+    if (P.buffer) ['buffer_top', 'buffer_middle', 'buffer_bottom'].forEach((k) => value(k, false));
+    Array.from({ length: hfcHcCount(this._config) }, (_, x) => x + 1).forEach((n) => {
+      ['flow', 'return', 'volume'].forEach((k) => value(this._hk(n, k), false));
+      value(n === 1 ? 'room' : `hc${n}_room`, n === 1 && !!P.house);
+    });
+    if (P.boiler) ['boiler_flow', 'boiler_power'].forEach((k) => value(k, false));
+    // The water of the heat pump circuit: what the card read to decide that it stands. Spread, flow rate, heat and COP need it.
+    if (!F.loop) {
+      const reasons = [];
+      const signal = this._runSignal();
+      if (signal) reasons.push({ code: 'signal', id: signal === 'units' ? 'units' : this._e.power });
+      if (!signal && this._has('compressor')) reasons.push({ code: 'comp', id: this._e.compressor, state: this._s('compressor') });
+      if (!signal && this._has('power')) reasons.push({ code: 'power', id: this._e.power, p: Math.round(this._w('power')), t: this._threshold });
+      if (!signal && this._has('status')) reasons.push({ code: 'status', id: this._e.status, state: this._s('status') });
+      if (this._has('mode')) {
+        const as = this._norm(this._maps.mode, F.rawMode);
+        reasons.push({ code: this._i.modes[as] ? 'mode' : 'mode_unknown', id: this._e.mode, raw: F.rawMode, as });
+      }
+      if (!reasons.length) reasons.push({ code: 'none' });
+      out.push({ code: 'still', reasons });
+    } else if (F.running && !units) {
+      // Running water without a heat value: the card estimates it from flow rate and spread.
+      const estimate = ['volume', 'flow', 'return'].filter((k) => !Number.isFinite(this._n(k)));
+      if (!this._has('heat') && estimate.length) out.push({ code: 'heat', missing: ['heat', ...estimate] });
+      if (!this._has('power')) out.push({ code: 'cop', missing: ['power'] });
+    }
+    return out;
+  }
+
+  // A row of _whyEmpty() in words: I the card's texts, E the editor's (for the names of the fields and their sections).
+  static _whyText(r, I, E) {
+    // The editor's field name without its unit, "Return temperature (°C)" → "Return temperature".
+    const field = (k) => String(E[k] || E[String(k).replace(/^hc[2-6]_/, 'hc_')] || E[String(k).replace(/^hc[2-6]_/, '')] || I.det?.[k] || k).replace(/\s*\([^)]*\)\s*$/, '');
+    const label = (k) => { const m = /^hc([2-6])_/.exec(k); return m ? `${field(k)} (${m[1]})` : field(k); };
+    const where = (k) => {
+      const sec = Object.keys(HFC_ENTITY_GROUPS).find((g) => HFC_ENTITY_GROUPS[g].includes(k));
+      return [sec ? (E[sec] || E.sec_hc) : '', field(k)].filter(Boolean).join(' › ');
+    };
+    const fill = (t, v) => String(t || '').replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ''));
+    if (r.code === 'still') {
+      const why = r.reasons.map((x) => fill(I[`why_run_${x.code}`], { ...x, as: I.modes?.[x.as] || x.as })).join('; ');
+      return fill(I.why_still, { reason: why });
+    }
+    if (r.code === 'heat' || r.code === 'cop') return fill(I[`why_${r.code}`], { list: r.missing.map(label).join(', ') });
+    return fill(I[`why_${r.code}`], { label: label(r.key), id: r.id || '', state: r.state ?? '', where: where(r.key) });
   }
 
   // Heating days for the energy signature (#427), from one query of the daily statistics of the last HFC_BUILDING.days complete days:
@@ -12160,9 +12260,31 @@ class HeatpumpFlowCard extends HTMLElement {
 
   /* ---------- card tools ---------- */
   _wireTools() {
+    this._$('why-toggle')?.addEventListener('click', () => this._toggleWhy(!this._whyOpen));
+    this._$('why-close')?.addEventListener('click', () => { this._toggleWhy(false); this._$('why-toggle')?.focus(); });
     this._$('diagnostic-copy')?.addEventListener('click', () => this._copyDiagnostic());
     this._$('fullscreen-toggle')?.addEventListener('click', () => (this._fullscreenOpen ? this._closeFullscreen() : this._openFullscreen()));
     this._$('fullscreen-backdrop')?.addEventListener('click', () => this._closeFullscreen());
+  }
+
+  // "Why is something missing?" (#681): the list of _whyEmpty(), under the header; it follows each update while it is open.
+  _toggleWhy(open) {
+    this._whyOpen = open;
+    const panel = this._$('why-panel'); if (!panel) return;
+    panel.hidden = !open;
+    this._$('why-toggle')?.setAttribute('aria-expanded', String(open));
+    if (open) { this._whyKey = null; this._updateWhy(); }
+  }
+
+  _updateWhy() {
+    const list = this._$('why-list');
+    if (!list || !this._whyOpen) return;
+    const I = this._i; const E = hfcBuiltin(HFC_EDITOR, this._lang);
+    const lines = this._whyEmpty().map((r) => HeatpumpFlowCard._whyText(r, I, E));
+    const key = lines.join('\n');
+    if (key === this._whyKey) return;
+    this._whyKey = key;
+    list.innerHTML = (lines.length ? lines : [I.why_none]).map((t) => `<li>${this._esc(t)}</li>`).join('');
   }
 
   async _writeClipboard(text) {
@@ -12177,7 +12299,7 @@ class HeatpumpFlowCard extends HTMLElement {
   async _copyDiagnostic() {
     const button = this._$('diagnostic-copy'); const status = this._$('tool-status');
     try {
-      await this._writeClipboard(HeatpumpFlowCard._diagnosticReport(this._config, this._hass, this._building(), this._featureChecks()));
+      await this._writeClipboard(HeatpumpFlowCard._diagnosticReport(this._config, this._hass, this._building(), this._featureChecks(), this._whyEmpty()));
       if (status) status.textContent = this._i.diagnostic_copied;
       if (button) { button.classList.add('done'); button.title = this._i.diagnostic_copied; button.setAttribute('aria-label', this._i.diagnostic_copied); }
     } catch (err) {
@@ -12486,6 +12608,7 @@ class HeatpumpFlowCard extends HTMLElement {
     this._roomLabels();
     this._minLabels();
     this._tlLegend();
+    this._updateWhy();
   }
 
   _updateDrawing() {
@@ -13135,6 +13258,13 @@ HeatpumpFlowCard.styles = `
   .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0 4px 4px; }
   .head-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
   .card-tools { display: inline-flex; align-items: center; gap: 3px; }
+  .why { margin: 4px 4px 8px; padding: 8px 12px; border-radius: 8px; background: ${hfcTint('heat', 8)}; color: var(--primary-text-color); font-size: .9em; }
+  .why[hidden] { display: none; }
+  .why-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .why-title { font-weight: 600; }
+  .why-close { min-height: 32px; padding: 0 10px; border: 0; border-radius: 16px; background: transparent; color: var(--primary-color); font: inherit; cursor: pointer; }
+  .why-list { margin: 4px 0 0; padding-left: 18px; }
+  .why-list li { margin: 3px 0; overflow-wrap: anywhere; }
   .icon-button { width: 30px; height: 30px; padding: 5px; border: 1px solid transparent; border-radius: 7px; color: var(--hfc-muted); background: transparent; cursor: pointer; }
   .icon-button:hover { border-color: var(--divider-color, rgba(127,127,127,.35)); background: var(--secondary-background-color, rgba(127,127,127,.12)); }
   .icon-button.done { color: ${hfcVar('good')}; }

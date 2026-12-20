@@ -7594,7 +7594,8 @@
     card._writeClipboard = async (text) => { copied = text; };
     card.shadowRoot.getElementById('diagnostic-copy').click(); await wait(0);
     // The card adds what only it has asked: the heating days and the feature checks (#681).
-    check(copied === C._diagnosticReport(s.config, h, card._building(), card._featureChecks()) && copied.replace(/\nFeatures:\n(- [^\n]*\n)+\n/, '\n') === report
+    check(copied === C._diagnosticReport(s.config, h, card._building(), card._featureChecks(), card._whyEmpty())
+      && copied.replace(/\nFeatures:\n(- [^\n]*\n)+\n/, '\n').replace(/\nEmpty values:\n(- [^\n]*\n)+\n/, '\n') === report
       && /copied/i.test(card.shadowRoot.getElementById('tool-status').textContent), 'diagnostic button copies the local report and announces success');
 
     const oldOverflow = document.body.style.overflow;
@@ -12036,6 +12037,75 @@
     ed.remove();
     const missingDe = Object.keys(HFC_EDITOR.en).filter((k) => /^fc_/.test(k) && !HFC_EDITOR.de[k]);
     check(!missingDe.length, `#681: every feature check text has a German version (${missingDe.join(', ')})`);
+  }
+
+  // 76. #681, part 2: "Why is something missing?". A button beside the diagnostic report opens a list under the header: every value
+  // of the drawing that is not shown, with what it needs, what is mapped and where to set it, and why the water of the heat pump
+  // stands. The diagnostic report lists the same rows.
+  {
+    const C = customElements.get('heatpump-hydraulic-card');
+    const base = { 'sensor.vl': ['35', '°C'], 'sensor.rl': ['30', '°C'], 'sensor.mode': 'heating', 'binary_sensor.comp': 'on', 'sensor.p': ['1200', 'W'], 'sensor.heat': ['5', 'kW'] };
+    const ents = { flow: 'sensor.vl', return: 'sensor.rl', mode: 'sensor.mode', compressor: 'binary_sensor.comp', power: 'sensor.p', heat: 'sensor.heat' };
+    const rowsOf = async (entities, states, extra = {}) => {
+      const card = mount({ entities, ...extra }, hassOf(toStates(states))); await wait(10);
+      const rows = card._whyEmpty(); const texts = rows.map((r) => C._whyText(r, card._i, HFC_EDITOR.en));
+      card.remove(); return { rows, texts, codes: rows.map((r) => `${r.code}${r.key ? `:${r.key}` : ''}`).join(' ') };
+    };
+    const ok = await rowsOf(ents, base);
+    check(ok.codes === '', `#681: a complete running installation has no empty value (${ok.codes})`);
+    const noRet = await rowsOf({ ...ents, return: undefined }, base);
+    check(noRet.codes === 'missing:return' && noRet.texts[0] === 'Heat pump return temperature: not mapped. Set it in the editor under Heat pump › Heat pump return temperature.',
+      `#681: a missing return is named with the editor field (${noRet.texts[0]})`);
+    const broken = await rowsOf({ ...ents, return: 'sensor.gone' }, { ...base, 'sensor.vl': 'unavailable' });
+    check(broken.codes === 'unavailable:flow not_found:return' && /sensor\.vl is unavailable/.test(broken.texts[0]) && /sensor\.gone does not exist in Home Assistant/.test(broken.texts[1]),
+      `#681: an unavailable and a missing entity are told apart (${broken.codes})`);
+    const text = await rowsOf(ents, { ...base, 'sensor.rl': 'cold' });
+    check(text.codes === 'no_number:return' && /sensor\.rl gives no number \("cold"\)/.test(text.texts[0]), `#681: a value without a number is named (${text.texts[0]})`);
+    check((await rowsOf({ ...ents, dhw_top: 'sensor.top' }, { ...base, 'sensor.top': ['48', '°C'] })).codes === '', '#681: a sensor the card may leave out (middle, bottom) is not asked for');
+    // Running without a heat value: the estimate needs the flow rate; without power there is no COP.
+    const noHeat = await rowsOf({ ...ents, heat: undefined, power: undefined }, base);
+    check(noHeat.codes === 'heat cop' && /Missing: Heat output, Flow rate/.test(noHeat.texts[0]) && /COP: needs the electrical power.*Missing: Electrical power/.test(noHeat.texts[1]),
+      `#681: heat and COP name what they lack while the heat pump runs (${noHeat.texts.join(' | ')})`);
+    // Still water: what the card read to decide it.
+    const idle = await rowsOf(ents, { ...base, 'sensor.mode': 'idle', 'binary_sensor.comp': 'off', 'sensor.p': ['12', 'W'] });
+    check(idle.codes === 'still' && idle.texts[0] === 'Water in the heat pump circuit stands, so spread, flow rate, heat output and COP are not shown: the compressor binary_sensor.comp reports "off"; the power sensor.p is 12 W, running counts from 100 W; the mode sensor.mode reports "idle", read as Standby.',
+      `#681: still water names compressor, power and mode (${idle.texts[0]})`);
+    const odd = await rowsOf({ mode: 'sensor.mode', flow: 'sensor.vl', return: 'sensor.rl' }, { ...base, 'sensor.mode': 'Heizen' });
+    check(odd.rows[0]?.reasons?.[0]?.code === 'mode_unknown' && /reports "Heizen", which the card reads as standing; if the heat pump runs in it, add it to mode_map/.test(odd.texts[0]),
+      `#681: a mode text the card does not know points at mode_map (${odd.texts[0]})`);
+    check((await rowsOf({ flow: 'sensor.vl', return: 'sensor.rl' }, base)).texts[0]?.endsWith('neither mode, compressor, power nor status is mapped.'), '#681: without any running signal the water stands for want of one');
+    // The panel: closed at first, opened by its button, follows updates, closed by its own button with the focus back on the toggle.
+    const card = mount({ entities: { ...ents, return: undefined } }, hassOf(toStates(base))); await wait(10);
+    const r = card.shadowRoot; const btn = r.getElementById('why-toggle'); const panel = r.getElementById('why-panel');
+    check(!!btn && panel.hidden && btn.getAttribute('aria-expanded') === 'false' && btn.getAttribute('aria-label') === 'Why is something missing?', '#681: the button stands beside the report, the list closed');
+    btn.click(); await wait(10);
+    const items = () => [...r.querySelectorAll('#why-list li')].map((li) => li.textContent);
+    check(!panel.hidden && btn.getAttribute('aria-expanded') === 'true' && items().length === 1 && /Heat pump return temperature: not mapped/.test(items()[0]), `#681: the button opens the list (${items().join(' | ')})`);
+    card.hass = hassOf(toStates({ ...base, 'sensor.vl': 'unavailable' })); await wait(10);
+    check(items().length === 2 && /sensor\.vl is unavailable/.test(items()[0]), '#681: the open list follows the states');
+    r.getElementById('why-close').click(); await wait(10);
+    check(panel.hidden && btn.getAttribute('aria-expanded') === 'false' && r.activeElement === btn, '#681: Close hides the list and gives the focus back to the button');
+    // The report of the card lists the rows; the report without the card has no such section.
+    card._writeClipboard = async (t) => { card._copied = t; };
+    r.getElementById('diagnostic-copy').click(); await wait(10);
+    check(/\nEmpty values:\n- Heat pump flow temperature: sensor\.vl is unavailable[^\n]*\n- Heat pump return temperature: not mapped[^\n]*\n/.test(card._copied || ''), '#681: the diagnostic report lists the empty values');
+    check(!/Empty values:/.test(C._diagnosticReport({ entities: ents }, hassOf(toStates(base)))), '#681: the report without the card leaves the empty values out');
+    card.remove();
+    const none = mount({ entities: ents }, hassOf(toStates(base))); await wait(10);
+    none.shadowRoot.getElementById('why-toggle').click(); await wait(10);
+    check(none.shadowRoot.querySelector('#why-list li')?.textContent === 'Every value of the drawing has its data, and water moves through the heat pump.', '#681: a complete installation says so');
+    none.remove();
+    const off = mount({ entities: ents, diagnostic: false }, hassOf(toStates(base))); await wait(10);
+    check(!off.shadowRoot.getElementById('why-toggle') && !off.shadowRoot.getElementById('why-panel'), '#681: diagnostic: false leaves the button and the list out');
+    off.remove();
+    // In German, and every text has a German version.
+    const de = mount({ entities: { ...ents, return: undefined }, language: 'de' }, hassOf(toStates(base))); await wait(10);
+    de.shadowRoot.getElementById('why-toggle').click(); await wait(10);
+    check(de.shadowRoot.querySelector('#why-list li')?.textContent === 'Rücklauftemperatur der Wärmepumpe: nicht zugeordnet. Im Editor unter Wärmepumpe › Rücklauftemperatur der Wärmepumpe setzen.',
+      `#681: the list speaks the card's language (${de.shadowRoot.querySelector('#why-list li')?.textContent})`);
+    de.remove();
+    const missingDe = Object.keys(HFC_I18N.en).filter((k) => /^why_/.test(k) && !HFC_I18N.de[k]);
+    check(!missingDe.length, `#681: every why text has a German version (${missingDe.join(', ')})`);
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

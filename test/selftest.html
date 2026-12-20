@@ -11713,6 +11713,18 @@
     const roomInfo = []; card.addEventListener('hass-more-info', (e) => roomInfo.push(e.detail.entityId));
     const room1 = card.shadowRoot.querySelector('.nf-room[data-entity]'); room1?.click(); await wait(20);
     check(!!room1 && roomInfo[0] === room1.dataset.entity, `#694: a room under the schematic opens its entity (${room1?.textContent})`);
+    // Codex on #717: a room under the schematic keeps the configured actions of its entity, and a long name wraps within the card.
+    const roomKey = Object.keys(card._e).find((k) => card._e[k] === room1?.dataset.entity);
+    card.remove();
+    card = mountPhone({ ...three.config, hc_name: 'Schlafzimmer im Dachgeschoss Nordflügel mit Gästebad und Ankleide', actions: { [roomKey]: { tap_action: { action: 'navigate', navigation_path: '/rooms' } } } },
+      hassOf(toStates(three.states('heat')), three.registry || {}));
+    await place(card, 360);
+    const acts = []; card.addEventListener('hass-action', (e) => acts.push(e.detail));
+    const roomA = [...card.shadowRoot.querySelectorAll('.nf-room')].find((b) => b.dataset.entity === card._e[roomKey]); roomA?.click(); await wait(300);
+    check(acts.length === 1 && acts[0].action === 'tap' && acts[0].config.tap_action.navigation_path === '/rooms', `#694: a room under the schematic keeps its configured tap action (${roomKey}, ${JSON.stringify(acts)})`);
+    const lineBox = card.shadowRoot.getElementById('nf-rooms').getBoundingClientRect();
+    const outside = [...card.shadowRoot.querySelectorAll('.nf-room')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < lineBox.left - 0.5 || r.right > lineBox.right + 0.5; });
+    check(!outside.length, `#694: a long room name wraps within the card (${outside.map((b) => b.textContent).join(' | ')})`);
     await place(card, 900);
     check(!card.shadowRoot.getElementById('svg').classList.contains('nf-rooms') && card.shadowRoot.getElementById('nf-rooms').hidden
       && [...card.shadowRoot.querySelectorAll('#svg .house-row')].every((row) => row.getClientRects().length), '#694: a wide card keeps its rows in the house');

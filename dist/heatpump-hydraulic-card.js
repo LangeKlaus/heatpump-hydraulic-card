@@ -7624,6 +7624,11 @@ class HeatpumpFlowCard extends HTMLElement {
     if (!(w > 0)) return;
     const next = { font, max };
     const own = parseFloat(cs.fontSize);
+    // A title that grew to the smallest size of a phone (#694) may shrink back as far as from its size before: a long word of a
+    // language (Lithuanian "Akumuliacinė") fits rather than being shortened.
+    const svg = el.ownerSVGElement;
+    const base = svg?.style.getPropertyValue('--nf-min') && el.matches('.unit-title, .tank-title') ? 17 * (parseFloat(getComputedStyle(svg).getPropertyValue('--k')) || 1) : own;
+    const low = HFC_FIT.small * Math.min(1, base / own);
     const smaller = (scale) => { if (scale < 1) { next.size = `${(own * scale).toFixed(2)}px`; el.style.fontSize = next.size; } };
     const optional = pre && el.dataset.fitPre === 'optional';
     if (w > max && optional) { pre.classList.add('fit-off'); w = width(); }
@@ -7638,13 +7643,13 @@ class HeatpumpFlowCard extends HTMLElement {
       let lines;
       if (scale(max) >= HFC_FIT.near) smaller(scale(max));
       else if (scale(room) >= HFC_FIT.near) { move(); smaller(scale(room)); }
-      else if ((lines = this._fitLines(el, max))) this._putLines(el, lines, next, smaller);
-      else if (wide && (lines = this._fitLines(el, room))) { move(); this._putLines(el, lines, next, smaller); }
-      else if (scale(max) >= HFC_FIT.small) smaller(scale(max));
-      else if (scale(room) >= HFC_FIT.small) { move(); smaller(scale(room)); }
+      else if ((lines = this._fitLines(el, max, low))) this._putLines(el, lines, next, smaller);
+      else if (wide && (lines = this._fitLines(el, room, low))) { move(); this._putLines(el, lines, next, smaller); }
+      else if (scale(max) >= low) smaller(scale(max));
+      else if (scale(room) >= low) { move(); smaller(scale(room)); }
       else {
         if (pre && !optional) { pre.classList.add('fit-off'); w = width(); }
-        if (w > max) smaller(Math.max(scale(max), HFC_FIT.small));
+        if (w > max) smaller(Math.max(scale(max), low));
         if (width() > max && !el.children.length) {
           // The value at the end of a label (data-keep: " · Target 50 °C") stays, the words before it are shortened.
           const keep = el.dataset.keep && full.endsWith(el.dataset.keep) ? el.dataset.keep : ''; const head = full.slice(0, full.length - keep.length);
@@ -7672,7 +7677,7 @@ class HeatpumpFlowCard extends HTMLElement {
   }
   // The visible text of a label in lines of at most `max`, broken between words: { rows, ratio } with the type size the longest line
   // needs, or null when a line would need less than HFC_FIT.small. A number stays with its unit and "Circuit 2" in one piece.
-  _fitLines(el, max) {
+  _fitLines(el, max, low = HFC_FIT.small) {
     if (!el.dataset.wrap) return null;
     const shown = [...el.childNodes].filter((n) => !(n instanceof Element) || getComputedStyle(n).display !== 'none').map((n) => n.textContent).join('').trim();
     const words = shown.split(/ (?!\d+$)(?<!\d (?=\D))/);
@@ -7680,7 +7685,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const widthOf = (text) => { const at = shown.indexOf(text); try { return el.getSubStringLength(at, text.length); } catch (err) { return Infinity; } };
     // The longest word sets the type size; at that size the words fill the lines one after another.
     const ratio = Math.min(1, (max / Math.max(...words.map(widthOf))) * 0.99);
-    if (ratio < HFC_FIT.small) return null;
+    if (ratio < low) return null;
     const rows = [];
     for (const word of words) {
       const joined = rows.length ? `${rows[rows.length - 1]} ${word}` : word;
@@ -8219,12 +8224,11 @@ class HeatpumpFlowCard extends HTMLElement {
     this._rove(this._$('svg'), '[data-entity]', 'svg');
     this._rove(this._$('stats'), '.stat', 'stats');
     const drawer = this._$('drawer-body');
-    // The rooms under the schematic on a phone (#694): each opens its entity, as its row in the house does.
-    this._$('nf-rooms')?.addEventListener('click', (ev) => { const room = ev.target.closest('.nf-room'); if (room?.dataset.entity) this._moreInfo(room.dataset.entity); });
+    // The rooms and the left-out values under the schematic on a phone (#694) act as their labels in the drawing do: the configured
+    // tap, hold and double-tap actions of their entity, else its more-info dialog (Codex on #717).
+    ['nf-rooms', 'nf-hidden'].forEach((id) => { const box = this._$(id); if (box) this._actEvents(box); });
     // The line of left-out labels on a phone (#694): its button shows the list of those values under it, each opens its entity.
     this._$('nf-hidden')?.addEventListener('click', (ev) => {
-      const item = ev.target.closest('.nf-hidden-item');
-      if (item) { if (item.dataset.entity) this._moreInfo(item.dataset.entity); return; }
       if (!ev.target.closest('#nf-hidden-btn')) return;
       this._nfOpen = !this._nfOpen;
       this._minKey = null; this._minLabels();
@@ -13321,7 +13325,8 @@ HeatpumpFlowCard.styles = `
      source values move to one line under the schematic, and the secondary labels are hidden. Wins over narrow_values. */
   #t-hp-heat, .focus-line, .nf-house { display: none; }
   .nf-rooms-line { margin: 2px 4px 0; text-align: center; font-size: .85em; line-height: 1.45; color: var(--primary-text-color); }
-  .nf-room { font: inherit; color: inherit; background: none; border: 0; padding: 1px 2px; cursor: pointer; white-space: nowrap; }
+  /* A room keeps its name and value together, and a long name wraps within the card rather than running out of it (Codex on #717). */
+  .nf-room { font: inherit; color: inherit; background: none; border: 0; padding: 1px 2px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
   .nf-room-name { color: var(--hfc-muted); }
   .nf-room-sep { color: var(--hfc-muted); }
   .nf-dot { display: inline-block; width: .55em; height: .55em; border-radius: 50%; margin-right: .3em; vertical-align: .05em; background: var(--disabled-text-color, #9e9e9e); }

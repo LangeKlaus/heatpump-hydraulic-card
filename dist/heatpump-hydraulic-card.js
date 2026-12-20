@@ -2483,6 +2483,7 @@ const HFC_I18N = {
     version_stale: 'This browser still runs version {running} of the card; Home Assistant has {installed} installed. Reload the page. In the companion app: Settings → Companion app → Troubleshooting (Android) or Debugging (iOS) → Reset frontend cache.',
     start: 'No supported heat pump integration found. Open the card editor to pick a preset or to map your entities.', start_link: 'Supported integrations',
     title: 'Heat pump', heat_pump: 'Heat pump', boiler: 'Boiler', boiler_off: 'Boiler off', dhw: 'Hot water', buffer: 'Buffer', series_tank: 'Series buffer', combined_tank: 'Combined storage', heating_zone: 'Heating', fresh_water_station: 'Fresh-water station', heating_circuit: 'Heating circuit', separator: 'Separator', hp_off_below: 'off < {t}',
+    hidden_value: '1 value hidden', hidden_values: '{n} values hidden', hidden_show: 'Show', hidden_hide: 'Hide',
     house: 'Rooms', room: 'Room', room_target: 'Room target', humidity: 'Humidity', dew_point: 'Dew point', dew_margin: 'Dew-point margin', dew_warning: 'condensation risk', flow_short: 'Flow', comfort_below: 'below target', comfort_on: 'at target', comfort_above: 'above target', running: 'running', compressor_off: 'Compressor off', source_in: 'Air inlet', outdoor: 'Outdoor',
     energy_missing: 'Energy dashboard: no power sensor for {sources}; energy counters alone cannot show live flow.',
     brine_in: 'Brine in', brine_out: 'Brine out', well_in: 'Well in', well_out: 'Well out', exhaust_in: 'Exhaust air', exhaust_out: 'Vented air',
@@ -2533,6 +2534,7 @@ const HFC_I18N = {
     version_stale: 'Dieser Browser verwendet noch Version {running} der Karte, installiert ist {installed}. Seite neu laden. In der Companion-App: Einstellungen → Companion-App → Fehlerbehebung (Android) bzw. Debugging (iOS) → Frontend-Cache zurücksetzen.',
     start: 'Keine unterstützte Wärmepumpen-Integration gefunden. Im Karteneditor eine Voreinstellung wählen oder die Entitäten selbst zuordnen.', start_link: 'Unterstützte Integrationen',
     title: 'Wärmepumpe', heat_pump: 'Wärmepumpe', boiler: 'Heizkessel', boiler_off: 'Kessel aus', dhw: 'Warmwasser', buffer: 'Puffer', series_tank: 'Reihenpuffer', combined_tank: 'Kombispeicher', heating_zone: 'Heizung', fresh_water_station: 'Frischwasserstation', heating_circuit: 'Heizkreis', separator: 'Weiche', hp_off_below: 'aus < {t}',
+    hidden_value: '1 Wert ausgeblendet', hidden_values: '{n} Werte ausgeblendet', hidden_show: 'Anzeigen', hidden_hide: 'Ausblenden',
     house: 'Wohnräume', room: 'Raum', room_target: 'Raum-Soll', humidity: 'Luftfeuchte', dew_point: 'Taupunkt', dew_margin: 'Taupunktabstand', dew_warning: 'Kondensationsgefahr', flow_short: 'VL', comfort_below: 'unter Soll', comfort_on: 'im Soll', comfort_above: 'über Soll', running: 'läuft', compressor_off: 'Verdichter aus', source_in: 'Luft-Eintritt', outdoor: 'Außen',
     energy_missing: 'Energie-Dashboard: kein Leistungssensor für {sources}; Energiezähler allein zeigen keinen aktuellen Fluss.',
     brine_in: 'Sole ein', brine_out: 'Sole aus', well_in: 'Brunnen ein', well_out: 'Brunnen aus', exhaust_in: 'Abluft', exhaust_out: 'Fortluft',
@@ -3068,7 +3070,7 @@ const HFC_EDITOR = {
     storage_auto: 'Automatic', storage_direct: 'No buffer: the circuits hang on the heat pump', storage_buffer: 'Parallel buffer',
     storage_series_buffer: 'Series buffer in the return, with bypass valve', storage_series_buffer_direct: 'Series buffer in the return, without bypass valve',
     storage_separator: 'Hydraulic separator', storage_found: 'From the sensors and the preset. Found now: {found}.', storage_direct_help: 'Also hides a buffer whose sensors the preset maps.',
-    narrow: 'Narrow cards (below 500 px)', narrow_choice_auto: 'Automatic (as much as fits)', narrow_choice_all: 'All values',
+    narrow: 'Narrow cards (below 500 px)', narrow_choice_auto: 'Automatic (phone focus, no value below 10 px)', narrow_choice_all: 'All values',
     narrow_choice_minimal: 'Key values only', narrow_choice_focus: 'Phone focus: key values larger, secondary values in one line below',
     warn_alias: '{new} applies; {old} is ignored. Saving in the editor leaves {old} out.', storage_dhw_share: 'Hot-water share of the combined storage (%)', storage_combined: 'Combined storage (one tank, hot-water zone on top)', buffer: 'Parallel buffer (also without sensors)', dhw_type: 'Hot-water preparation', dhw_type_coil: 'Tank with heat-exchanger coil', dhw_type_fresh_water: 'Fresh-water station (on the buffer or the combined storage)', dhw_type_tank_in_tank: 'Tank in tank (combined storage)', series_buffer: 'Series buffer in the return', series_bypass: 'Series buffer with bypass valve (off: the circuits run in defrost)', primary_pump: 'Primary pump', primary_pump_name: 'Name of the primary pump', hc_pump_name: 'Name of the circuit pump', hc2_pump_name: 'Name of the circuit 2 pump', hc3_pump_name: 'Name of the circuit 3 pump', hc4_pump_name: 'Name of the circuit 4 pump', hc5_pump_name: 'Name of the circuit 5 pump', hc6_pump_name: 'Name of the circuit 6 pump', dhw_pump: 'Charging pump on the hot-water flow', hydraulic_separator: 'Hydraulic separator between the heat generators and the consumers', boiler_parallel: 'Boiler beside the heat pump with its own flow and return (parallel)', bivalence_heating: 'Boiler helps with heating below (outdoor °C)', bivalence_dhw: 'Boiler helps with hot water below (outdoor °C)', alternative_point: 'Heat pump off below (outdoor °C)', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
     sec_hc2: 'Heating circuit 2', sec_hc3: 'Heating circuit 3', sec_hc4: 'Heating circuit 4', sec_hc5: 'Heating circuit 5', sec_hc6: 'Heating circuit 6', sec_details: 'Details: operation', sec_refrigerant: 'Details: refrigerant circuit', sec_cutouts: 'Details: cut-out counters',
@@ -3228,7 +3230,7 @@ const HFC_EDITOR = {
     storage_auto: 'Automatisch', storage_direct: 'Kein Puffer: die Heizkreise hängen an der Wärmepumpe', storage_buffer: 'Parallelpuffer',
     storage_series_buffer: 'Reihenpuffer im Rücklauf, mit Bypass-Ventil', storage_series_buffer_direct: 'Reihenpuffer im Rücklauf, ohne Bypass-Ventil',
     storage_separator: 'Hydraulische Weiche', storage_found: 'Aus Sensoren und Voreinstellung. Jetzt erkannt: {found}.', storage_direct_help: 'Blendet auch einen Puffer aus, dessen Sensoren die Voreinstellung zuordnet.',
-    narrow: 'Schmale Karten (unter 500 px)', narrow_choice_auto: 'Automatisch (so viel wie passt)', narrow_choice_all: 'Alle Werte',
+    narrow: 'Schmale Karten (unter 500 px)', narrow_choice_auto: 'Automatisch (Handy-Fokus, kein Wert unter 10 px)', narrow_choice_all: 'Alle Werte',
     narrow_choice_minimal: 'Nur Kernwerte', narrow_choice_focus: 'Handy-Fokus: Kernwerte größer, Nebenwerte in einer Zeile darunter',
     warn_alias: '{new} gilt; {old} wird ignoriert. Beim Speichern im Editor entfällt {old}.', storage_dhw_share: 'Warmwasser-Anteil des Kombispeichers (%)', storage_combined: 'Kombispeicher (ein Speicher, Warmwasserzone oben)', buffer: 'Parallelpuffer (auch ohne Sensoren)', dhw_type: 'Warmwasserbereitung', dhw_type_coil: 'Speicher mit Wärmetauscher-Wendel', dhw_type_fresh_water: 'Frischwasserstation (am Puffer oder Kombispeicher)', dhw_type_tank_in_tank: 'Tank im Tank (Kombispeicher)', series_buffer: 'Reihenpuffer im Rücklauf', series_bypass: 'Reihenpuffer mit Bypass-Ventil (aus: die Heizkreise laufen beim Abtauen)', primary_pump: 'Primärpumpe', primary_pump_name: 'Name der Primärpumpe', hc_pump_name: 'Name der Heizkreispumpe', hc2_pump_name: 'Name der Pumpe von Heizkreis 2', hc3_pump_name: 'Name der Pumpe von Heizkreis 3', hc4_pump_name: 'Name der Pumpe von Heizkreis 4', hc5_pump_name: 'Name der Pumpe von Heizkreis 5', hc6_pump_name: 'Name der Pumpe von Heizkreis 6', dhw_pump: 'Ladepumpe im Warmwasser-Vorlauf', hydraulic_separator: 'Hydraulische Weiche zwischen Wärmeerzeugern und Verbrauchern', boiler_parallel: 'Kessel neben der Wärmepumpe mit eigenem Vor- und Rücklauf (parallel)', bivalence_heating: 'Kessel hilft beim Heizen unter (außen °C)', bivalence_dhw: 'Kessel hilft beim Warmwasser unter (außen °C)', alternative_point: 'Wärmepumpe aus unter (außen °C)', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
     sec_hc2: 'Heizkreis 2', sec_hc3: 'Heizkreis 3', sec_hc4: 'Heizkreis 4', sec_hc5: 'Heizkreis 5', sec_hc6: 'Heizkreis 6', sec_details: 'Details: Betrieb', sec_refrigerant: 'Details: Kältekreis', sec_cutouts: 'Details: Abschaltzähler',
@@ -4881,7 +4883,8 @@ const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
   });
   // The merged choices (#693) in the form the configuration uses: one value instead of the flat options.
   // A combination no single value stands for stays in the flat keys, so writing the grouped form never changes the card: buffer: false
-  // overrides a buffer the preset assumes, narrow_focus with narrow_values keeps the values in the focus view.
+  // overrides a buffer the preset assumes, narrow_focus with narrow_values keeps the values in the focus view, narrow_focus: false turns
+  // off the phone focus that `narrow: auto` shows since 0.24 (#694).
   const same = (form, keys, norm) => keys.every((k) => norm(k, out[k]) === norm(k, form[k]));
   const storageNorm = (k, v) => (k === 'buffer' ? v : k === 'series_bypass' ? v !== false : !!v);
   const storageChoice = hfcStorageChoice(out);
@@ -4890,7 +4893,7 @@ const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
     if (storageChoice !== 'auto') out.storage = storageChoice; else if (out.storage !== 'separate') delete out.storage;
   }
   const narrowChoice = hfcNarrowChoice(out);
-  if (blocks.includes('narrow') && same(HFC_NARROW_FORMS[narrowChoice], ['narrow_values', 'narrow_focus'], (k, v) => (k === 'narrow_focus' ? !!v : v))) {
+  if (blocks.includes('narrow') && same(HFC_NARROW_FORMS[narrowChoice], ['narrow_values', 'narrow_focus'], (k, v) => v ?? undefined)) {
     delete out.narrow_values; delete out.narrow_focus;
     if (narrowChoice !== 'auto') out.narrow = narrowChoice; else delete out.narrow;
   }
@@ -5237,6 +5240,12 @@ const HFC_RUNS = { seriesGap: 60, dataGap: 2, dhwTail: 5 };
 const HFC_STAT_CACHE = { unused: 3600000, prune: 600000 };
 // Least gap between two labels in schematic units, or they read as one text (#395; the same as LABEL_GAP of the drawing tests).
 const HFC_LABEL_GAP = 2;
+// Smallest value label of the schematic on a phone, in screen pixels (#694): in the focus view below 500 px a value that would stand
+// smaller is left out and counted in the line under the schematic.
+const HFC_MIN_LABEL_PX = 10;
+// Never left out for size: titles, the room overview and a dew-point warning. They keep the sizes of the focus view, which the rows
+// of the house, the width fit of long titles and the place of the warning are laid out for.
+const HFC_MIN_KEEP = '.unit-title, .tank-title, .boiler-title, .sep-title, .series-title, .zone-title, .house-row-name, .house-row-value, .house-target, .house-temp, .house-sub, .dew-warning';
 // The heating limit set in the controller of each circuit (#427); the editor shows these keys with the building, not with the circuits.
 const HFC_HEATING_LIMITS = ['heating_limit', 'hc2_heating_limit', 'hc3_heating_limit', 'hc4_heating_limit', 'hc5_heating_limit', 'hc6_heating_limit'];
 // Fitting a label to its width budget (_fitText): `near` is a type size that still reads as the same, `small` the smallest one before
@@ -7075,7 +7084,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const rl = 'x="390" y="406" text-anchor="start"';
     return `<g class="tap" ${de('flow')}><text class="pipe-label${nf ? ' nf-big' : ''}${G.pump ? '' : ' no-pre'}" id="t-vl" ${vl}></text></g>
           <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" ${vol}></text></g>
-          <g class="tap" ${de('return')}><text class="pipe-label${P.separator ? '' : ' no-pre'}" id="t-rl" ${rl}></text></g>`;
+          <g class="tap" ${de('return')}><text class="pipe-label hyb-rl${P.separator ? '' : ' no-pre'}" id="t-rl" ${rl}></text></g>`;
   }
 
   // The parallel boiler (#493): its own block below the heat pump, x 60–280, y 490–552. While it stands it shows its switch
@@ -8096,7 +8105,7 @@ class HeatpumpFlowCard extends HTMLElement {
           </g>` : ''}
           ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${P.boiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"></text></g>`}
           <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" x="${P.boiler ? 336 : (this._primaryPump() ? 340 : 346)}" y="${P.boiler ? 324 : this._primaryPump() ? 284 : 275}" text-anchor="middle"></text></g>
-          <g class="tap" ${de('return')}><text class="pipe-label" id="t-rl" x="335" y="406" text-anchor="middle"></text></g>`}
+          <g class="tap" ${de('return')}><text class="pipe-label${P.series ? ' ser-rl' : ''}" id="t-rl" x="335" y="406" text-anchor="middle"></text></g>`}
           ${this._gaugeSvg()}
 
           <g class="tap" ${de('mode')}>
@@ -8174,7 +8183,7 @@ class HeatpumpFlowCard extends HTMLElement {
 
           ${P.house ? this._houseSvg() : (this._has('outdoor') && this._sourceType !== 'air' ? `<g class="tap" ${de('outdoor')}><text class="small" id="t-outdoor" x="880" y="120" text-anchor="middle"></text></g>` : '')}
         </svg>
-        ${nf ? '<div class="focus-line" id="focus-line"></div>' : ''}
+        ${nf ? '<div class="focus-line" id="focus-line"></div><div class="nf-hidden" id="nf-hidden" hidden></div>' : ''}
         </div>
         <div class="side">
           ${this._config.timeline ? '<div class="timeline" id="timeline" hidden></div>' : ''}
@@ -8205,6 +8214,15 @@ class HeatpumpFlowCard extends HTMLElement {
     this._rove(this._$('svg'), '[data-entity]', 'svg');
     this._rove(this._$('stats'), '.stat', 'stats');
     const drawer = this._$('drawer-body');
+    // The line of left-out labels on a phone (#694): its button shows the list of those values under it, each opens its entity.
+    this._$('nf-hidden')?.addEventListener('click', (ev) => {
+      const item = ev.target.closest('.nf-hidden-item');
+      if (item) { if (item.dataset.entity) this._moreInfo(item.dataset.entity); return; }
+      if (!ev.target.closest('#nf-hidden-btn')) return;
+      this._nfOpen = !this._nfOpen;
+      this._minKey = null; this._minLabels();
+      this._$('nf-hidden-btn')?.focus();
+    });
     if (drawer) {
       this._actEvents(drawer);
       this._rove(drawer, '.drow', 'drawer');
@@ -9954,8 +9972,56 @@ class HeatpumpFlowCard extends HTMLElement {
     return !!this._preset?.shared_pump && this._hcCount === 1 && !buffer && this._has('hc_pump') && (own === undefined || own === null);
   }
   // narrow_focus (#4): below 500 px the key values grow and the secondary ones move to one line under the schematic. Only CSS
-  // inside the narrow container query uses it, so wider schematics look the same with and without the option.
-  _narrowFocus() { return this._config[HFC_NARROW_FOCUS] === true; }
+  // inside the narrow container query uses it, so wider schematics look the same with and without the option. It is the default
+  // since 0.24 (#694): `narrow: auto`, without narrow_values and narrow_focus, shows the focus view on a phone; `narrow_focus: false`
+  // keeps the older choice by room.
+  _narrowFocus() { const c = this._config; return c[HFC_NARROW_FOCUS] === true || (c[HFC_NARROW_FOCUS] == null && c.narrow_values == null); }
+  // The smallest label size in schematic units on a phone (#694), as --nf-min on the schematic, for the pass after the fit
+  // (_minLabels). Empty on a wider schematic and with narrow_values: true.
+  _minSize() {
+    const svg = this._rendered && this._$('svg'); if (!svg) return;
+    let k = 0; try { k = svg.getScreenCTM()?.a || 0; } catch (err) { /* not laid out */ }
+    // narrow_values: true asks for its values on a narrow card, so nothing is left out for size then.
+    const on = this._narrowFocus() && this._config.narrow_values !== true && k > 0 && parseFloat(getComputedStyle(svg).getPropertyValue('--k')) >= 1.4;
+    const min = on ? `${(HFC_MIN_LABEL_PX / k).toFixed(2)}px` : '';
+    if (svg.style.getPropertyValue('--nf-min') !== min) { if (min) svg.style.setProperty('--nf-min', min); else svg.style.removeProperty('--nf-min'); }
+  }
+  // After the fit and the room pass: a label that still stands below the smallest size is left out (class nf-small), and the line
+  // under the schematic says how many, with a button to the details, where every value stays (#694, #360).
+  _minLabels() {
+    const svg = this._rendered && this._$('svg'); if (!svg) return;
+    const min = parseFloat(svg.style.getPropertyValue('--nf-min'));
+    const texts = [...svg.querySelectorAll('text')];
+    // A label shown or hidden by the room pass, or set smaller by the fit, changes its class or style, not its text.
+    const key = Number.isFinite(min) ? `${min}|${texts.map((el) => `${el.textContent}#${(el.getAttribute('class') || '').replace(' nf-small', '')}#${el.style.fontSize}`).join('|')}` : '';
+    if (key === this._minKey && this._minSvg === svg) return;
+    this._minKey = key; this._minSvg = svg;
+    svg.querySelectorAll('.nf-small').forEach((el) => el.classList.remove('nf-small'));
+    const small = !key ? [] : texts.filter((el) => el.textContent.trim() && el.getClientRects().length && getComputedStyle(el).visibility === 'visible'
+      && parseFloat(getComputedStyle(el).fontSize) < min - 0.01 && !el.matches(HFC_MIN_KEEP));
+    small.forEach((el) => el.classList.add('nf-small'));
+    const line = this._$('nf-hidden'); if (!line) return;
+    const i = this._i; const n = small.length; const open = !!this._nfOpen;
+    // Each left-out label with the name the card gives its value (the label itself often shows only the value); a tap opens its
+    // entity. The key comes from the label's id (t-system-pressure) or else from its tap group; a few labels show another value
+    // than their group (the buffer mode in the buffer, the heat output in the heat pump box), and the spread has no key of its own.
+    const other = { buf_mode: 'buffer_mode', hp_heat: 'heat', src_spread: '' };
+    const items = small.map((el) => {
+      const group = el.closest('[data-entity]')?.getAttribute('data-entity') || '';
+      const own = el.id.replace(/^t-/, '').replace(/-/g, '_');
+      const key = this._e[own] ? own : own in other ? other[own] : Object.keys(this._e).find((k) => this._e[k] === group) || '';
+      const entity = (key && this._e[key]) || group;
+      const name = key ? this._valueLabel(key) : '';
+      const text = el.textContent.trim();
+      return `<li><button type="button" class="nf-hidden-item"${entity ? ` data-entity="${this._esc(entity)}"` : ''}>${name && name !== text
+        ? `<span class="nf-hidden-name">${this._esc(name)}</span> ` : ''}<span class="nf-hidden-value">${this._esc(text)}</span></button></li>`;
+    }).join('');
+    const html = n ? `<span>${this._esc((n === 1 ? i.hidden_value : i.hidden_values).replace('{n}', n))}</span> · <button type="button"
+      class="nf-hidden-btn" id="nf-hidden-btn" aria-expanded="${open}" aria-controls="nf-hidden-list">${this._esc(open ? i.hidden_hide : i.hidden_show)}</button>
+      <ul class="nf-hidden-list" id="nf-hidden-list"${open ? '' : ' hidden'}>${items}</ul>` : '';
+    if (line.innerHTML !== html) line.innerHTML = html;
+    line.hidden = !n;
+  }
   // Three-way mixer of circuit n (#214): drawn as soon as one of its keys is mapped. Most controllers drive a three-point motor
   // without position feedback, so opening and closing are motor pulses and hc_mixer is shown as reported, not read as a position.
   _hasMixer(n) { return ['mixer', 'mixer_opening', 'mixer_closing'].some((key) => this._has(this._hk(n, key))); }
@@ -12101,9 +12167,11 @@ class HeatpumpFlowCard extends HTMLElement {
   /* ---------- update ---------- */
   _update() {
     this._updateDrawing();
+    this._minSize();
     this._fitLabels();
     this._placeLabels();
     this._roomLabels();
+    this._minLabels();
   }
 
   _updateDrawing() {
@@ -13215,6 +13283,11 @@ HeatpumpFlowCard.styles = `
   #t-hp-heat, .focus-line { display: none; }
   .focus-line { margin: 2px 4px 0; text-align: center; font-size: .85em; line-height: 1.45; color: var(--primary-text-color); }
   .focus-line span { white-space: nowrap; }
+  .nf-hidden { margin: 0 4px; text-align: center; font-size: .8em; line-height: 1.6; color: var(--hfc-muted); }
+  .nf-hidden-btn { font: inherit; color: var(--primary-color, #03a9f4); background: none; border: 0; padding: 2px 4px; cursor: pointer; }
+  .nf-hidden-list { list-style: none; margin: 2px 0 4px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
+  .nf-hidden-item { font: inherit; color: var(--primary-text-color); background: none; border: 0; padding: 2px 4px; cursor: pointer; }
+  .nf-hidden-name { color: var(--hfc-muted); }
   .focus-line .fl-circuit { white-space: normal; }
   @container (max-width: 500px) {
     .narrow-focus #t-hp-status, .narrow-focus #t-hp-power, .narrow-focus .src text, .narrow-focus .nf-moved, .narrow-focus #t-outdoor, .narrow-focus #t-outdoor-hp,
@@ -13239,6 +13312,13 @@ HeatpumpFlowCard.styles = `
     .narrow-focus #house-row3.nf-two, .narrow-focus .nf-two.nf-r3 { transform: translateY(54px); }
     .narrow-focus .focus-line:not(:empty) { display: block; }
     .narrow-focus .vol-label[data-prio="room"].room { font-size: 22px; font-weight: 600; fill: var(--primary-text-color); }
+    /* With a parallel boiler or a separator the return label stands right of the circuit return, where the large type of the focus
+       view reaches the buffer: it keeps the size of a narrow card (and is left out below the smallest size, #694). */
+    .narrow-focus #t-rl.hyb-rl { font-size: calc(15px * var(--kp, 1)); text-anchor: start; transform: none; }
+    /* Beside a series buffer its title, which is never left out, takes the room the large return label would need. */
+    .narrow-focus #t-rl.ser-rl { font-size: calc(15px * var(--kp, 1)); transform: none; }
+    /* Left out for size wins over the rules by id that show a label in the focus view (#t-hp-heat). */
+    .narrow-focus .nf-small { display: none !important; }
   }
   @container (max-width: 500px) {
     .src-val { transform: translateY(7px); }

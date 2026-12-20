@@ -100,11 +100,12 @@ test('upstream watch counts from the time of the review', async ({}, testInfo) =
 });
 
 test('browser self-test passes', async ({ page }, testInfo) => {
-  test.setTimeout(150_000);
+  // Firefox on the CI runner needs close to two minutes for the whole page (#694 added the phone view of every demo).
+  test.setTimeout(210_000);
   await page.goto('/test/selftest.html');
 
   const result = page.locator('#result');
-  await expect(result).toHaveText(/^(PASS|FAIL)$/, { timeout: 120_000 });
+  await expect(result).toHaveText(/^(PASS|FAIL)$/, { timeout: 180_000 });
 
   const status = (await result.textContent())?.trim();
   const log = (await page.locator('#log').textContent())?.trim() || '(no self-test log)';

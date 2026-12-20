@@ -2515,6 +2515,8 @@ const HFC_I18N = {
     why_run_signal: 'the run signal ({id}) says the heat pump stands', why_run_none: 'neither mode, compressor, power nor status is mapped',
     why_heat: 'Heat output: needs a heat sensor, or the flow rate with flow and return. Missing: {list}.',
     why_cop: 'COP: needs the electrical power and the heat output. Missing: {list}.',
+    why_branch: 'This pipe stands: the water goes to {to} now{valve}.', why_to_dhw: 'the hot-water tank', why_to_heat: 'the heating',
+    why_valve: ' (the valve {id} reports "{state}")',
     programs: { eco: 'Eco', night: 'Night', party: 'Party', holiday: 'Holiday' },
     sg_ready: { normal: 'SG normal', blocked: 'Utility lock', boost: 'SG boost', forced: 'SG forced on' },
     valve_heating: 'Heating', valve_cooling: 'Cooling', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV surplus', battery: 'Battery', grid: 'Grid',
@@ -2576,6 +2578,8 @@ const HFC_I18N = {
     why_run_signal: 'das Laufsignal ({id}) sagt, die Wärmepumpe steht', why_run_none: 'weder Betriebsart, Verdichter, Leistung noch Status zugeordnet',
     why_heat: 'Wärmeleistung: braucht einen Wärmesensor oder den Durchfluss mit Vor- und Rücklauf. Es fehlt: {list}.',
     why_cop: 'COP: braucht die elektrische Leistung und die Wärmeleistung. Es fehlt: {list}.',
+    why_branch: 'Dieses Rohr steht: das Wasser fließt gerade {to}{valve}.', why_to_dhw: 'in den Warmwasserspeicher', why_to_heat: 'in die Heizung',
+    why_valve: ' (das Ventil {id} meldet „{state}“)',
     programs: { eco: 'Eco', night: 'Nacht', party: 'Party', holiday: 'Urlaub' },
     sg_ready: { normal: 'SG normal', blocked: 'EVU-Sperre', boost: 'SG-Anhebung', forced: 'SG-Zwangsbetrieb' },
     valve_heating: 'Heizen', valve_cooling: 'Kühlen', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV-Überschuss', battery: 'Akku', grid: 'Netz',
@@ -9840,6 +9844,7 @@ class HeatpumpFlowCard extends HTMLElement {
       return fill(I.why_still, { reason: why });
     }
     if (r.code === 'heat' || r.code === 'cop') return fill(I[`why_${r.code}`], { list: r.missing.map(label).join(', ') });
+    if (r.code === 'branch') return fill(I.why_branch, { to: I[`why_to_${r.to}`], valve: r.valve ? fill(I.why_valve, r.valve) : '' });
     return fill(I[`why_${r.code}`], { label: label(r.key), id: r.id || '', state: r.state ?? '', where: where(r.key) });
   }
 
@@ -12250,7 +12255,8 @@ class HeatpumpFlowCard extends HTMLElement {
     const badge = path.find((n) => n.dataset && n.dataset.badge !== undefined);
     if (badge) { const b = this._badges[+badge.dataset.badge]; return b ? { entity: b.entity, ...pick(b) } : null; }
     const el = path.find((n) => n.dataset && n.dataset.entity);
-    if (!el) return null;
+    // A still pipe of the heat pump circuit says why its water stands (#681).
+    if (!el) { const pipe = this._stillPipeAt(ev); return pipe ? { why: pipe } : null; }
     const id = el.dataset.entity;
     const own = Object.entries(this._config.actions || {}).find(([k]) => this._actionEntity(k) === id);
     return { entity: id, ...pick(own && own[1]) };
@@ -12271,7 +12277,42 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   // "Why is something missing?" (#681): the list of _whyEmpty(), under the header; it follows each update while it is open.
+  // The still pipe of the heat pump circuit under a pointer (#681), or null. The hit is measured on the screen, a finger wide around
+  // the drawn pipe, so a narrow card needs no larger pipes; the drawing stays as it is. A key press has no position: the button in
+  // the header opens the same list.
+  _stillPipeAt(ev) {
+    if (!Number.isFinite(ev.clientX) || (!ev.clientX && !ev.clientY) || !this._hass) return null;
+    const F = this._flowModel(); const reach = 22;
+    let best = null;
+    // While water moves, only the branch it does not take (hot water or heating) stands for a reason the list can name; a boiler's
+    // pipes stand for the boiler's own reason.
+    // The circuits, the solar loop and the circulation stand for reasons of their own: only the pipes of the heat pump circuit count.
+    const branch = ['vl-dhw', 'rl-dhw', 'vl-buf', 'rl-buf', 'byp-vl', 'byp-rl'];
+    const circuit = [...branch, 'vl', 'rl', 'vl-hp', 'rl-sec', 'vl-com', 'rl-com', 'sb-vl', 'sb-a', 'sb-b'];
+    const moving = F.loop || F.flowLoop || F.passiveFlow;
+    Object.entries(F.pipes || {}).filter(([id, on]) => !on && (moving ? branch : circuit).includes(id)).forEach(([id]) => {
+      const el = this._$(`p-${id}`); const m = el?.getScreenCTM?.();
+      if (!m || !el.getClientRects().length) return;
+      const len = el.getTotalLength();
+      for (let t = 0; t <= len; t += 4) {
+        const q = el.getPointAtLength(t);
+        const d = Math.hypot(m.a * q.x + m.c * q.y + m.e - ev.clientX, m.b * q.x + m.d * q.y + m.f - ev.clientY);
+        if (d <= reach && (!best || d < best.d)) best = { id, d };
+      }
+    });
+    return best?.id || null;
+  }
+
+  // A tap on a still pipe: the list opens with the reason of that pipe marked.
+  _whyAt(pipe) {
+    this._whyPipe = pipe;
+    this._toggleWhy(true);
+    const hit = this._$('why-list')?.querySelector('.why-hit');
+    if (hit) { hit.focus({ preventScroll: true }); hit.scrollIntoView?.({ block: 'nearest' }); }
+  }
+
   _toggleWhy(open) {
+    if (!open) this._whyPipe = null;
     this._whyOpen = open;
     const panel = this._$('why-panel'); if (!panel) return;
     panel.hidden = !open;
@@ -12283,12 +12324,23 @@ class HeatpumpFlowCard extends HTMLElement {
     const list = this._$('why-list');
     if (!list || !this._whyOpen) return;
     const I = this._i; const E = hfcBuiltin(HFC_EDITOR, this._lang);
-    const lines = this._whyEmpty().map((r) => HeatpumpFlowCard._whyText(r, I, E));
+    const rows = this._whyEmpty();
+    // The pipe tapped (#681): the still water of the whole circuit, or the branch the water does not take now.
+    let hit = -1;
+    if (this._whyPipe) {
+      const F = this._flowModel();
+      hit = rows.findIndex((r) => r.code === 'still');
+      if (hit < 0 && F.pipes?.[this._whyPipe] === false) {
+        const valve = this._has('valve') ? { id: this._e.valve, state: this._s('valve') } : null;
+        rows.unshift({ code: 'branch', to: F.flowDhw ? 'dhw' : 'heat', valve }); hit = 0;
+      }
+    }
+    const lines = rows.map((r) => HeatpumpFlowCard._whyText(r, I, E));
     // The key lives on the list element: a new card markup (full screen) has an empty list that must be filled again (Codex on #724).
-    const key = lines.join('\n');
+    const key = `${hit}|${lines.join('\n')}`;
     if (list._whyKey === key) return;
     list._whyKey = key;
-    list.innerHTML = (lines.length ? lines : [I.why_none]).map((t) => `<li>${this._esc(t)}</li>`).join('');
+    list.innerHTML = (lines.length ? lines : [I.why_none]).map((t, n) => `<li${n === hit ? ' class="why-hit" tabindex="-1"' : ''}>${this._esc(t)}</li>`).join('');
   }
 
   async _writeClipboard(text) {
@@ -12415,6 +12467,7 @@ class HeatpumpFlowCard extends HTMLElement {
 
   // Configured actions go to Home Assistant's action handler (hass-action), so all standard actions and confirmations work.
   _tileAction(a, action) {
+    if (a.why) { if (action === 'tap') this._whyAt(a.why); return; }
     const cfg = a[`${action}_action`];
     if (!cfg) { if (action === 'tap' && !(a.run && this._selectRun(a.run)) && a.entity) this._moreInfo(a.entity); return; }
     if (cfg.action === 'none') return;
@@ -13269,6 +13322,8 @@ HeatpumpFlowCard.styles = `
   .why-close { min-height: 32px; padding: 0 10px; border: 0; border-radius: 16px; background: transparent; color: var(--primary-color); font: inherit; cursor: pointer; }
   .why-list { margin: 4px 0 0; padding-left: 18px; }
   .why-list li { margin: 3px 0; overflow-wrap: anywhere; }
+  .why-list li.why-hit { font-weight: 600; outline: none; }
+  .why-list li.why-hit::marker { color: var(--primary-color); }
   .icon-button { width: 30px; height: 30px; padding: 5px; border: 1px solid transparent; border-radius: 7px; color: var(--hfc-muted); background: transparent; cursor: pointer; }
   .icon-button:hover { border-color: var(--divider-color, rgba(127,127,127,.35)); background: var(--secondary-background-color, rgba(127,127,127,.12)); }
   .icon-button.done { color: ${hfcVar('good')}; }

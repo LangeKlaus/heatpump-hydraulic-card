@@ -1,0 +1,1 @@
+- Solarfocus: draw the outdoor unit as a VampAir monoblock by default (`unit_style: vampair`), instead of the generic fan.

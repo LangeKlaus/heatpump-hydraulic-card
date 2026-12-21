@@ -8309,11 +8309,11 @@ class HeatpumpFlowCard extends HTMLElement {
     // The return from the hot-water tank goes down beside the tank and joins the return under the valve: it crosses only the
     // heating flow (vl-buf at y 360), not the flow and the hot-water flow. The return pipes lie under the flow pipes.
     pipePair('rl-dhw', `M520 ${rlDhw} H512 Q490 ${rlDhw} 490 ${rlDhw + 22} V358 Q490 380 468 380 H380`, P.dhw && !P.station)}
-          ${pipePair('rl-buf', 'M520 495 H400 Q380 495 380 475 V380')}
+          ${pipePair('rl-buf', !(P.dhw && !P.station) && !P.boilerParallel && !P.separator ? 'M520 495 H400 Q380 495 380 475 V400' : 'M520 495 H400 Q380 495 380 475 V380')}
           ${/* The unit at the buffer (#173) under the heat pump: its return leaves the buffer bottom at x 560, its flow enters at
             x 600, both below every other pipe of the generator column. */ ''}
           ${P.unitBuf ? `${pipePair('ub-rl', 'M560 520 V552 Q560 572 540 572 H290')}${pipePair('ub-vl', 'M290 602 H580 Q600 602 600 582 V520')}` : ''}
-          ${pipePair('rl', P.boilerParallel ? 'M302 380 H290' : P.separator ? `M${HG.sep} 380 H290` : 'M380 380 H290')}
+          ${pipePair('rl', P.boilerParallel ? 'M302 380 H290' : P.separator ? `M${HG.sep} 380 H290` : !(P.dhw && !P.station) ? 'M380 400 Q380 380 360 380 H290' : 'M380 380 H290')}
           ${HG ? this._hybridSvg(pipePair, HG) : ''}
           ${pipePair('vl', `M${P.separator ? HG.sepR : P.boilerParallel ? HG.tee : 290} 250 ${P.dhw && !P.station ? 'H402' : 'H400 Q420 250 420 270 V338 Q420 360 442 360 H520'}`)}
           ${pipePair('vl-dhw', 'M420 232 V102 Q420 80 442 80 H520', P.dhw && !P.station)}

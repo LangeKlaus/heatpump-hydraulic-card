@@ -735,12 +735,6 @@ const setups = [
     },
   },
   {
-    name: 'Solarfocus VampAir', sub: 'home-assistant-solarfocus integration, buffer, boiler and one heating circuit, entities by translation key',
-    states: solarfocusStates,
-    registry: Object.fromEntries(Object.entries(solarfocusReg).map(([id, tk]) => [id, { platform: 'solarfocus', translation_key: tk }])),
-    config: { preset: 'solarfocus', title: 'VampAir', hc_type: 'radiator' },
-  },
-  {
     name: 'Kronoterm ADAPT', sub: 'Kronoterm integration (Cloud API), hot water tank from the DHW thermostat, two circuits',
     states: kronotermStates,
     registry: Object.fromEntries(Object.entries(kronotermReg).map(([id, tk]) => [id, { platform: 'kronoterm', translation_key: tk }])),
@@ -1414,6 +1408,12 @@ setups.push({
     ],
     mode_map: { Heating: 'heating', 'Hot water': 'dhw', Defrost: 'defrost', Standby: 'idle' },
   },
+});
+setups.push({
+  name: 'Solarfocus VampAir', sub: 'home-assistant-solarfocus integration, buffer, boiler and one heating circuit, entities by translation key',
+  states: solarfocusStates,
+  registry: Object.fromEntries(Object.entries(solarfocusReg).map(([id, tk]) => [id, { platform: 'solarfocus', translation_key: tk }])),
+  config: { preset: 'solarfocus', title: 'VampAir', hc_type: 'radiator' },
 });
 
 const scenarios = [['heat', 'Heating'], ['dhw', 'Hot water'], ['defrost', 'Defrost'], ['idle', 'Standby + error']];

@@ -159,6 +159,8 @@ Prevalence is a qualitative estimate for single-family houses in Central Europe.
 | Tank-in-tank | supported (0.14, `dhw_type`) | rare with heat pumps | |
 | Condenser in the combined storage, exhaust air as the source | planned for 0.21 (`condenser: tank`, `source_type: exhaust`) | regional: exhaust air units, mainly in the Nordic countries | #253 (NIBE F470); refrigerant lines at the ports of the block replace the water loop, the valve and the primary pump |
 | Stratification valve instead of diverter valve | later | rare | |
+| Diverter valve in the return of a combined storage | drawn as the valve in the flow: both give the same paths | uncommon; for example Buderus Logalux PRZ with a stratification plate | #709; the stratification plate and the return switching of the fresh-water station (VS1) are not drawn |
+| System separation by a plate heat exchanger with a second pump | catalogue, not before 1.1.0 | uncommon; diffusion-open underfloor heating, frost protection with glycol in an outdoor loop | #718 (Buderus WLW with EMS-ESP); until then the closest drawing is one circuit with its pump |
 | Wood stove with water jacket into the storage | phase 2 | rare; needs a large buffer (typically 800–1,000 l) and is connected as secondary generator | #36 |
 | Boiler in series after the heat pump (hybrid) | supported (0.17, manual entities) | regional: common in retrofit hybrids (for example the Netherlands), less in Germany | #51 (Intergas Xtend) |
 | Boiler in parallel into a buffer (bivalent) | phase 3, later | medium in existing buildings | |

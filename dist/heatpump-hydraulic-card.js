@@ -893,10 +893,12 @@ const HFC_PRESETS = {
         dhw_target: s('boiler_dhw_settemp', 'boiler_wwsettemp', 'boiler_dhw_seltemp', 'boiler_wwseltemp').concat(`number.${x}boiler_dhw_seltemp`,
           `number.${x}boiler_wwseltemp`, `number.${x}boiler_dhw_selected_temperature`),
         circulation: circPump !== undefined && circPump !== 'on' ? undefined : b('dhw_circ', 'wwcirc').concat(sw('dhw_circ', 'wwcirc', 'dhw_circulation_active')),
-        // The indoor unit's own circuit pump PC1 drives the first circuit (WLW, #224): on/off where reported, else its rate in %.
+        // The indoor unit's own circuit pump PC1 drives the first circuit (WLW, #224): on/off where reported, else its rate in %. On
+        // such a unit the boiler's "heating pump" is PC0, the pump of the heat pump (boiler.cpp: heatingPump_ from the UBA monitor
+        // telegram), so PC1 comes first there (#718); without TC1 the heating pump stays the circuit pump.
         hc_pump: [`binary_sensor.${x}mixer_${hc}_pumpstatus`, `sensor.${x}mixer_${hc}_pumpstatus`, `switch.${x}mixer_${hc}_pumpstatus`,
-          ...(i.hc === 1 ? [`binary_sensor.${x}boiler_heating_pump`, `binary_sensor.${x}boiler_heatingpump`] : []),
-          ...(tc1 && i.hc === 1 ? b('pc1on', 'pc1').concat(s('boiler_pc1rate', 'boiler_pc1_rate')) : [])],
+          ...(tc1 && i.hc === 1 ? b('pc1on', 'pc1').concat(s('boiler_pc1rate', 'boiler_pc1_rate')) : []),
+          ...(i.hc === 1 ? [`binary_sensor.${x}boiler_heating_pump`, `binary_sensor.${x}boiler_heatingpump`] : [])],
         // Only a reported PC1 flow: a candidate id without an entity would draw an empty flow-rate label at the circuit.
         hc_volume: tc1 && i.hc === 1 ? s('boiler_pc1flow', 'boiler_flow_pc1').find((id) => ctx?.state(id) !== undefined) : undefined,
         hc_flow: s(`mixer_${hc}_flowtemphc`).concat(tc1 && i.hc === 1 ? s('boiler_curflowtemp', 'boiler_current_flow_temperature') : []),
@@ -2995,6 +2997,7 @@ const HFC_I18N = {
       source_spread: 'Forrás szerinti eloszlás', outdoor: 'Kültéri', dhw_top: 'DHW tartály', room: 'Szoba', brine_pressure: 'Sóoldat-nyomás', hc_pressure: 'Fűtési nyomás', hc_spread: 'Hőemelés', pv_share: 'PV mai részesedése',
       pv_boost_share: 'PV többlet aránya a fűtésben', pv_production: 'PV hozam', solar_thermal: 'Naptermikus', cost: 'Ár', dhw_loss: 'DHW készenléti veszteség', last_heating_run: 'Utolsó fűtési ciklus',
       brine_min: 'Legalacsonyabb sóoldat-hőmérséklet ebben a szezonban',
+      building_loss: 'Hőveszteség-tényező', building_limit: 'Fűtési határérték', building_load: 'Fűtési hőigény',
     },
     periods: { now: 'most', today: 'ma', yesterday: 'tegnap', week: 'hét', month: 'hónap', last_month: 'múlt hónap', year: 'év', total: 'összes' },
     modes: {
@@ -3006,6 +3009,24 @@ const HFC_I18N = {
     run_compare_aria: 'Összehasonlítás a korábbi fűtési ciklusokkal', run_duration: 'Időtartam', run_pause_before: 'Szünet előtte',
     run_cmp_none: 'Az idővonalon nincs korábbi teljes fűtési ciklus', run_cmp_after: '{kind} után',
     run_cmp_cascade: 'A teljes kaszkád működése, nem pedig az egyes kompresszoroké',
+    sec_building: 'Épület', sig_button: 'Energia-karakterisztika', sig_aria: 'Jelenítse meg az épület energia-aláírását',
+    sig_loading: 'Az elmúlt év napi statisztikáinak betöltése…',
+    sig_none: 'Még nincsenek napi statisztikák a melegről és a kültéri hőmérsékletről', sig_wait: 'Még nincs elég adat: {why}',
+    sig_x: 'kültéri, napi átlag', sig_y: 'fűtési teljesítmény, napi átlag', sig_day: 'fűtési nap', sig_mild: 'nincs beszámítva',
+    sig_fit: 'fűtés', sig_loss: 'ház hővesztesége', sig_gains: 'hőnyereség', sig_design: 'tervezés {t}', sig_pv: 'PV-hozam',
+    sig_pv_low: 'gyenge', sig_pv_mid: 'vegyes', sig_pv_high: 'napos',
+    sig_foot: '{n} fűtési nap {from} és {to} között; külső hőmérséklet: {lo} – {hi}, helyiséghőmérséklet: {room}. A két leghidegebb egymást követő nap: {c2}.',
+    sig_summary: 'Energia-karakterisztika {n} fűtési nap alapján: hőveszteség {h}, R² {r2}; fűtési határhőmérséklet {limit}; fűtési teljesítményigény {t} hőmérsékletnél: {p}, épület hővesztesége {q}.',
+    sig_line: 'A fűtési napok még nem illeszkednek egyetlen egyenesre (R² {r2}, {need} szükséges), ezért nincs érték. Ha ebben az időszakban a hőszivattyú vagy annak beállításai megváltoztak, akkor a változást követő első napot adja meg az energia-karakterisztika kezdeteként (building_start).',
+    sig_far: 'A fűtési határérték {k}-kal a legmelegebb fűtési nap ({t}) felett van: a vonal odáig meghosszabbodik, tehát irányérték.',
+    sig_start: '{d} nap van hátra a kezdésig (building_start).',
+    sig_dhw: 'A hőmennyiségmérő a meleg vizet is tartalmazza: a hasznosítható hőmennyiség túl alacsony.',
+    sig_boiler: 'A kazánhoz nem tartozik teljesítményadat: azokat a napokat, amelyeken üzemelt, nem lehet kihagyni.',
+    building_rough: 'irányérték', building_days: '{n} fűtési nap a {need} fűtési napból', building_spread: 'a {need} {s}-e terjed',
+    building_fit: 'nincs összefüggés', building_line: 'napok szétszóródnak(R² {r2})', building_set: 'halmaz {t}',
+    building_at: 'a(z) {t} időpontban', building_coldest: 'leghidegebb nap {t}', building_house: 'ház hővesztesége {p}',
+    version_stale: 'Ez a böngésző még a kártya {running} verzióját futtatja; a Home Assistantban a {installed} verzió van telepítve. Frissítsd az oldalt. A kísérőalkalmazásban (companion app): Beállítások → Kísérőalkalmazás → Hibaelhárítás (Android) vagy Hibakeresés (iOS) → Frontend-gyorsítótár alaphelyzetbe állítása.',
+    hidden_value: '1 érték elrejtve', hidden_values: '{n} érték elrejtve', hidden_show: 'Mutat', hidden_hide: 'Elrejt',
   },
 
   // Japanese
@@ -4509,14 +4530,14 @@ const HFC_EDITOR = {
     layout: 'Elrendezés', layout_default: 'Alapértelmezett', layout_compact: 'Kompakt (keskeny oszlopok)', layout_wide: 'Széles (csempék a vázlat mellett)', layout_wall: 'Fali kijelző (nagy méretű, a kezelőszervek elhalványulnak)',
     animations: 'Animációk', animations_auto: 'Automatikus (csökkentett mozgás)', animations_always: 'Mindig', animations_off: 'Ki',
     flow_speed: 'Animáció sebessége', source_spread: 'Forráskülönbség megjelenítése',
-    theme: 'Kártya téma', theme_auto: 'Automatikus (irányítópult)', theme_night: 'Éjszaka', theme_contrast: 'Kontrasztos', fullscreen: 'Teljes képernyő', diagnostic: 'Diagnosztikai jelentés gomb',
+    theme: 'Kártya téma', theme_auto: 'Automatikus (követi a műszerfalat)', theme_night: 'Éjszaka (saját sötétkék)', theme_contrast: 'Kontrasztos', fullscreen: 'Teljes képernyő', diagnostic: 'Diagnosztikai jelentés gomb',
     wall_timeout: 'Vezérlők elrejtése ennyi idő után (másodperc, 0 = soha)',
-    hc_flow_label: 'Előremenő hőmérséklet megjelenítése', hc_return_label: 'Visszatérő kör hőmérséklet megjelenítése', dew_point_margin: 'Minimális harmatpont-különbség (K)', narrow_values: 'A tartály részértékeit, a használati meleg víz célértékét és a kör visszatérő hőmérsékletét keskeny kártyákon jelenítse meg.', narrow_focus: 'Telefonra optimalizált nézet: nagyobb értékek keskeny kártyákon, a másodlagos értékek pedig egy sorban, alattuk elhelyezve', flow_rate_unit: 'Átfolyási sebesség mértékegysége', spread_unit: 'Egység a hőmérséklet-különbségekre', buffer_values: 'Pufferhőm. hangsúlyozása', buffer_values_default: 'Legjobb érték kiemelt (alapértelmezett)', buffer_values_equal: 'Minden beállított érték egyenlő', storage: 'HMV tároló', storage_separate: 'Külön HMV és puffertartály', storage_combined: 'Kombinált tároló (egy tartály, felül melegvíz-zónával)', buffer: 'Párhuzamos puffer (érzékelők nélkül is)', dhw_type: 'Melegvíz-készítés', dhw_type_coil: 'Hőcserélő csőkígyóval ellátott tartály', dhw_type_fresh_water: 'Frissvíz-modul (a puffer- vagy a kombinált tárolón)', dhw_type_fresh_water_tank: 'Frissvíz-modul a HMV-tárolón', dhw_type_tank_in_tank: 'Tartály a tartályban (kombinált tároló)', series_buffer: 'Soros puffer a visszatérő ágban', series_bypass: 'Soros puffer tároló megkerülő szeleppel (kikapcsolt állapot: a körök leolvasztási üzemmódban működnek)', primary_pump: 'Elsődleges szivattyú', hc_name: '1. kör neve', hc2_name: '2. kör neve', hc3_name: '3. kör neve', hc4_name: '4. kör neve', hc5_name: '5. kör neve', hc6_name: '6. kör neve',
+    hc_flow_label: 'Előremenő hőmérséklet megjelenítése', hc_return_label: 'Visszatérő kör hőmérséklet megjelenítése', dew_point_margin: 'Minimális harmatpont-különbség (K)', narrow_values: 'A tartály részértékeit, a használati meleg víz célértékét és a kör visszatérő hőmérsékletét keskeny kártyákon jelenítse meg.', narrow_focus: 'Telefonra optimalizált nézet: nagyobb értékek keskeny kártyákon, a másodlagos értékek pedig egy sorban, alattuk elhelyezve', flow_rate_unit: 'Átfolyási sebesség mértékegysége', spread_unit: 'Egység a hőmérséklet-különbségekre', buffer_values: 'Pufferhőm. hangsúlyozása', buffer_values_default: 'Legjobb érték kiemelt (alapértelmezett)', buffer_values_equal: 'Minden beállított érték egyenlő', storage: 'HMV tároló és hidraulikai szétválasztás', storage_separate: 'Külön HMV és puffertartály', storage_combined: 'Kombinált tároló (egy tartály, felül melegvíz-zónával)', buffer: 'Párhuzamos puffer (érzékelők nélkül is)', dhw_type: 'Melegvíz-készítés', dhw_type_coil: 'Hőcserélő csőkígyóval ellátott tartály', dhw_type_fresh_water: 'Frissvíz-modul (a puffer- vagy a kombinált tárolón)', dhw_type_fresh_water_tank: 'Frissvíz-modul a HMV-tárolón', dhw_type_tank_in_tank: 'Tartály a tartályban (kombinált tároló)', series_buffer: 'Soros puffer a visszatérő ágban', series_bypass: 'Soros puffer tároló megkerülő szeleppel (kikapcsolt állapot: a körök leolvasztási üzemmódban működnek)', primary_pump: 'Elsődleges szivattyú', hc_name: '1. kör neve', hc2_name: '2. kör neve', hc3_name: '3. kör neve', hc4_name: '4. kör neve', hc5_name: '5. kör neve', hc6_name: '6. kör neve',
     sec_hc2: 'Fűtőkör 2', sec_hc3: 'Fűtőkör 3', sec_hc4: 'Fűtőkör 4', sec_hc5: 'Fűtőkör 5', sec_hc6: 'Fűtőkör 6', sec_details: 'Részletek: működés', sec_refrigerant: 'Részletek: hűtőközeg-kör', sec_cutouts: 'Részletek: lekapcsolási számlálók',
     controls: 'Gyorsvezérlők (kapcsoló, gomb, választó, szám…)', details_open: 'A részletek alapértelmezés szerint nyitva vannak',
     from_preset: 'Az előbeállítás által megtalálva', more_fields: 'További mezők',
     sum_help: 'Ezen entitások összege',
-    sec_advanced: 'Haladó',
+    sec_advanced: 'Szakértői beállítások',
     tiles_custom: 'Egyéni csempeválasztás', tiles: 'Csempék (húzd a sorrend módosításához)',
     tiles_custom_help: 'Ki: alapértelmezett csempék. Be: válasszon ki csempéket és időszakokat a telepítés által kínált lehetőségekből; üres lista esetén a sor elrejtődik.',
     tiles_yaml: 'Egyes lapkák saját névvel, entitással, árral vagy művelettel rendelkeznek: ezeket YAML-ben szerkesztheted.',
@@ -4617,6 +4638,65 @@ const HFC_EDITOR = {
     fan_speed_2: 'A második ventilátor sebessége (ford/perc, vagy be/ki; két ventilátorral ellátott egységek esetén)',
     tray_heater: 'A kültéri egység kondenzvíz-tálca fűtése (be/ki, vagy 0-nál nagyobb teljesítmény)', tray_temp: 'Kondenzvíz-tálca hőmérséklete (°C)',
     dhw_pump_state: 'Töltőszivattyú működik (be/ki; alapértelmezett: a tartály töltése közben)',
+    series_buffer_top: 'Soros puffer felső (°C)', series_buffer_middle: 'Soros puffer középső (°C)',
+    series_buffer_bottom: 'Soros puffer alsó (°C)', heating_limit: 'A vezérlőben beállított fűtési határérték (külső hőmérséklet, °C)',
+    design_outdoor_temperature: 'Tervezési külső hőmérséklet (°C)',
+    building_start: 'Energia-karakterisztika (a változást követő első naptól)', storage_auto: 'Automatikus',
+    storage_direct: 'Nincs puffertartály: a körök a hőszivattyúra csatlakoznak', storage_buffer: 'Párhuzamos puffertartály',
+    storage_series_buffer: 'Soros puffertartály a visszatérő ágban, megkerülő szeleppel',
+    storage_series_buffer_direct: 'Soros puffertartály a visszatérő ágban, megkerülőszelep nélkül', storage_separator: 'Hidraulikus váltó',
+    storage_found: 'Az érzékelőkből és az előbeállításból. Megtalálva: {found}.',
+    storage_direct_help: 'Egy olyan puffert is rejt, amelynek érzékelői a beállításokat képezik le.',
+    narrow: 'Keskeny kártyák (500 px alatt)', narrow_choice_auto: 'Automatikus (telefonra optimalizált, 10 px-nél kisebb érték nincs)',
+    narrow_choice_all: 'Minden érték', narrow_choice_minimal: 'Csak a kulcsértékek',
+    narrow_choice_focus: 'Telefonra optimalizált nézet: a fő értékek nagyobbak, a másodlagos értékek egy sorban, alattuk',
+    warn_alias: 'Az {new} érvényesül; a {old} figyelmen kívül marad. A szerkesztőben történő mentéskor a {old} kimarad.',
+    sec_system: 'Telepítés és rajz', sec_circuits: 'Fűtőkörök', sec_tiles: 'Csempék és gyorsgombok', sec_analysis: 'Épület és költségek',
+    sec_timeline: 'Idővonal és részletek', sec_display: 'Megjelenítés', bc_title: 'Energia-karakterisztika', bc_ready: 'kész',
+    bc_not_ready: 'még nem áll készen, lásd alább', bc_checking: 'a statisztikák ellenőrzése', bc_heat: 'Fűtési célú hő',
+    bc_outdoor: 'Külső hőmérséklet', bc_room: 'Szobahőmérséklet', bc_boiler: 'Kazán', bc_days: 'Fűtési napok',
+    bc_spread: 'Kültéri tartomány', bc_line: 'Egy vonal a napokon át', bc_ok: '{id} · rendben', bc_not_found: '{id} nem található',
+    bc_attr: 'Az {id} egy attribútumban tárolja a hőmérsékletet, statisztikák nélkül: hőmérséklet-érzékelő hozzárendelése',
+    bc_no_stats: 'A {id} nem tárol statisztikákat: state_class measurement beállítás szükséges hozzá',
+    bc_heat_total_dhw: '{id} a melegvíz-mérő levonásával · rendben',
+    bc_heat_total: '{id} · a meleg vizet is tartalmazza; a fűtési hőmennyiségmérő pontos elszámolást tesz lehetővé',
+    bc_heat_no_counter: 'A(z) {id} nem vezet statisztikát a végösszegről: ehhez a state_class total_increasing beállítás szükséges.',
+    bc_heat_missing: 'nem statisztikával ellátott hőalapú mérő: adj meg egyet YAML formátumban (tile_sources: heat_heating)',
+    bc_outdoor_missing: 'nincs hozzárendelve: rendelje hozzá a külső hőmérsékletet a hőszivattyú részlegben',
+    bc_room_missing: 'nincs leképezve: a vonal 20 °C-os szobahőmérsékletet vesz alapul.',
+    bc_room_attr: 'A {id} egy attribútumban tárolja a hőmérsékletet, statisztikák nélkül: az adott sor 20 °C-os szobahőmérsékletet vesz alapul.',
+    bc_room_no_stats: '{id} nem vezet statisztikát: a sor a helyiség hőmérsékletét 20 °C-nak tekinti',
+    bc_room_not_found: '{id} nem található: a sor 20 °C-ot vesz alapul a helyiségre vonatkozóan',
+    bc_boiler_unknown: '{id} teljesítmény nélkül: azokat a napokat, amikor működött, nem lehet kihagyni, így az értékek tájékoztató jellegűek',
+    bc_days_loading: 'a napi statisztikák betöltése…', bc_days_no_data: 'még nincsenek napi statisztikák', bc_days_ok: '{n} · rendben',
+    bc_days_few: '{n} a {need}-ből: várj még néhány napot 14 °C alatti fűtés mellett',
+    bc_spread_small: '{n} K a {need} K-ból: várj a hidegebb vagy enyhébb napokra', bc_line_ok: 'R² {r2} · rendben',
+    bc_line_rough: 'R² {r2} · irányadó érték; a kazán nem rendelkezik teljesítményadattal',
+    bc_line_fit: 'A fűtés és a külső hőmérséklet között nincs összefüggés.',
+    bc_line_scatter: 'R² {r2}, {need} szükséges: Ha a hőszivattyú vagy annak beállításai megváltoztak, állítsa az „Energia-karakterisztika kezdete”  értéket az azt követő első napra.',
+    bc_line_scatter_start: 'R² {r2}, {need} szükséges. A {date} dátumtól kezdődően a napok egymást követik: állítsa a „Energia-karakterisztika kezdete” beállítást a {date} dátumra.',
+    design_help: 'Az adott helyszínre vonatkozó nemzeti táblázatokból (DIN/TS 12831-1, ÖNORM B 8110-5, SIA 2028). Ez határozza meg, hogy a „Fűtési hőigény” mező milyen értéket mutasson; ennek hiányában a leghidegebb napra vonatkozó adatot veszi alapul.',
+    building_start_help: 'Új hőszivattyú üzembe helyezése vagy új fűtési görbe utáni első nap; Az azt megelőző napok kimaradnak az energia-karakterisztikából. Üres: az elmúlt 365 nap.',
+    controls_order_help: 'Húzzon át egy elemet a sorrend módosításához; a kereszt segítségével eltávolíthatja azt.',
+    control_add: 'Gyorsvezérlő hozzáadása', control_add_help: 'A lista végére kerül. Alább elnevezheted.',
+    control_names: 'A gyorsvezérlők elnevezései', control_name: 'Név: {control}',
+    control_name_help: 'Üres: a kártya a következőt mutatja: „{name}”.', expert_view: 'Szakértői nézet: minden lehetőség',
+    expert_view_help: 'Kikapcsolva: azok a beállítások, amelyekre a legtöbb kártyának szüksége van, és minden olyan beállítás, amelyet ez a kártya már eleve így határoz meg. A böngésző megjegyzi a választást; a kártya nem változik.',
+    sec_install: 'Telepítés és körök', sec_sensors: 'Érzékelők ({n} leképezve)', sensor_add: 'Érzékelő hozzáadása',
+    sensor_add_help: 'Megmutatja az érzékelő azon tartományát, amelyet az előbeállítás nem fed le – például egy kazán-, szolár- vagy nyomásérzékelő esetében.',
+    derived_valve_mode: 'Üres: a kártya az üzemmódból veszi át a szelephelyzetet.',
+    derived_valve_flow: 'Üres: a kártya HMV-t feltételez, amikor az áramlás meghaladja a melegvíz-hőmérsékletet.',
+    derived_mode: 'Üres: a kártya a kompresszor, a leolvasztás és a szelep állapota alapján határozza meg a rendszert.',
+    derived_superheat: 'Üres: a kártya a szívónyomás és a párolgási hőmérséklet alapján határozza meg.',
+    derived_subcooling: 'Üres: a kártya ezt a kondenzáció és a folyadékhőmérséklet alapján határozza meg.', sec_maps: 'Állapot térkép',
+    smap_mode_map: 'Üzemmód', smap_dhw_mode_map: 'HMV üzemmód', smap_buffer_mode_map: 'Pufferüzemmód',
+    smap_hc_mode_map: 'Keringető üzemmód', smap_raw: 'Jelentett', smap_now: 'Az entitás most ezt az állapotot jelenti.',
+    warn_map_reversed: 'A {map} fordítottnak tűnik: bal oldalon az entitás által jelentett állapotok, jobb oldalon pedig az látható, amit a kártya mutat (fűtés, HMV, készenlét…). A szerkesztőfelületen, a szakértői beállításoknál állapotonként egy-egy választási lehetőség érhető el.',
+    pumps_absent: 'Szivattyúk, amelyek nem léteznek',
+    pumps_absent_help: 'A kártya entitást keres ezekhez a szivattyúkhoz. A bejelölt szivattyú nem kerül kirajzolásra – pl. olyan esetekben, amikor az adott telepítés nem rendelkezik vele.',
+    pump_primary: 'Elsődleges szivattyú', pump_hc: 'Keringetőszivattyú', pump_hcn: 'Keringetőszivattyú, {n}. kör',
+    pump_dhw: 'Melegvíz-töltőszivattyú', pump_circulation: 'Keringetőszivattyú', new_keys: 'Használd az új kulcsokat',
+    new_keys_help: 'Írja ezt a kártyát a csoportosított gombokkal (áramkörök, szivattyúk, tároló, idővonal…). A kártya ugyanaz marad. A 0.23-as és régebbi verziók nem tudják elolvasni őket.',
   },
 
   // Japanese
@@ -8148,8 +8228,10 @@ class HeatpumpFlowCard extends HTMLElement {
     // Heights in the hot-water zone, which a combined storage can make smaller (storage_dhw_share, #316); the zone line at CZ.z.
     const CZ = P.combined ? this._csZone() : { z: 280, y: (v) => v };
     const coilEnd = CZ.y(200); const coilStep = (coilEnd - 80) / 6;
-    const coilPath = `M520 80 H600${[1, 2, 3, 4, 5, 6].map((k) => ` L540 ${+(80 + k * coilStep).toFixed(1)} H${k === 6 ? 520 : 600}`).join('')}`;
     const rlDhw = CZ.y(215);
+    // The coil starts at the flow port (y 80) and its last turn leads down to the return port, so it meets the return pipe (#685);
+    // the turns themselves end above the bottom value of the tank.
+    const coilPath = `M520 80 H600${[1, 2, 3, 4, 5, 6].map((k) => ` L540 ${+(80 + k * coilStep).toFixed(1)} H${k === 6 ? `528 V${rlDhw} H520` : 600}`).join('')}`;
 
     this._setRootHtml(`
       <style>${HeatpumpFlowCard.styles}</style>
@@ -8280,6 +8362,8 @@ class HeatpumpFlowCard extends HTMLElement {
               <path class="valve-arrow" id="valve-arrow" d="M420 262 V240 M412 248 L420 240 L428 248"/>
               <text class="small" id="t-valve" x="432" y="198" data-prio="room" data-rank="6"${rlDhw + 22 < 210 ? ' data-avoid="p-rl-dhw" data-alt="412 end"' : ''}></text>
             </g>`}
+            ${/* The pipes to a station beside the storage go under the tank and the station, which cover their round ends. */ ''}
+            ${P.dhwType === 'fresh_water' && P.combined ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H654`)}${pipePair('fws-b', `M640 ${HFC_STATION_PORTS.return} H654`)}` : ''}
             <g class="tap" ${de(['dhw_top', 'dhw_middle', 'dhw_bottom'].find((k) => e[k]) || 'dhw_top')}>
               ${P.combined ? `<text class="tank-title" x="580" y="30" text-anchor="middle" data-fit="270">${this._esc(i.combined_tank)}</text>
               <rect class="tank" id="cs-tank" x="520" y="40" width="120" height="480" rx="26" fill="url(#g-cs)"/>
@@ -8289,7 +8373,7 @@ class HeatpumpFlowCard extends HTMLElement {
               <rect class="tank" x="520" y="40" width="120" height="200" rx="26" fill="url(#g-dhw)"/>`}
               ${P.dhwType === 'coil' ? `<path class="coil" id="coil" d="${coilPath}"/>` : ''}
               ${P.dhwType === 'tank_in_tank' ? `<rect class="inner-tank" id="inner-tank" x="540" y="72" width="80" height="${CZ.y(260) - 72}" rx="18"/>` : ''}
-              ${P.dhwType === 'fresh_water' ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H654`)}${pipePair('fws-b', `M640 ${HFC_STATION_PORTS.return} H654`)}${this._stationArt(652, HFC_STATION_PORTS.flow - 10, 56, HFC_STATION_PORTS.return - HFC_STATION_PORTS.flow + 20)}` : ''}
+              ${P.dhwType === 'fresh_water' ? `${this._stationArt(652, HFC_STATION_PORTS.flow - 10, 56, HFC_STATION_PORTS.return - HFC_STATION_PORTS.flow + 20)}` : ''}
               ${P.dhwType === 'fresh_water_tank' ? this._tankStationSvg(pipePair) : ''}
               ${P.condenser ? '<path class="coil" id="coil-cond" d="M520 336 H546 L528 354 H546 L528 372 H546 L528 390 H546 L528 408 H546 L528 426 H546 L528 444 H546 L528 462 H546 L528 480 H520"/>' : ''}
               <text class="tank-temp${equalDhw}" id="t-dhw-top" x="580" y="${CZ.y(112)}" text-anchor="middle"></text>
@@ -13312,7 +13396,11 @@ class HeatpumpFlowCard extends HTMLElement {
 
 HeatpumpFlowCard.styles = `
   :host { display: block; --hfc-muted: var(--secondary-text-color, #888); }
-  ha-card { padding: 12px 12px 8px; overflow: hidden; background: var(--card-background-color, #fff); }
+  /* With theme: auto the card surface is Home Assistant's own: ha-card takes --ha-card-background, the backdrop filter, border and
+     shadow of the theme, and card-mod styles reach it (#720). Night and contrast bring their own background; fullscreen stays opaque
+     over its dark backdrop. Outside Home Assistant (demo, tests) ha-card is not defined, and the card paints its background itself. */
+  ha-card { padding: 12px 12px 8px; overflow: hidden; }
+  ha-card:not(:defined), ha-card.theme-night, ha-card.theme-contrast, ha-card.fullscreen { background: var(--card-background-color, #fff); }
   .fullscreen-backdrop { position: fixed; inset: 0; z-index: 2147483645; background: rgba(0,0,0,.62); }
   /* The top-layer container covers the viewport without a look of its own; the user-agent popover styles are reset. */
   .fullscreen-layer { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0;

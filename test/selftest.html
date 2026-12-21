@@ -12233,6 +12233,50 @@
     }
   }
 
+  // 81. Solarfocus VampAir (home-assistant-solarfocus, translation keys), review of #653: detection, the two state-code ranges
+  // of the buffer and boiler (eco manager-touch reports 0-based, Therminator/Pellet Elegance/Ecotop +200), and the diverter
+  // valve from hp_boiler_charge rather than from the mode alone.
+  {
+    const s = setups.find((x) => x.config.preset === 'solarfocus');
+    const hass = (scen, extra = {}) => hassOf(toStates({ ...s.states(scen), ...extra }), s.registry);
+    const r = C._resolve(s.config, hass('heat')); const e = r.entities;
+    check(HFC_PRESETS.solarfocus.tested === true && r.ready && r.prefix === '', 'Solarfocus is detected through translation keys and marked tested');
+    check(e.mode === 'sensor.solarfocus_hp_vampair_state' && e.status === 'sensor.solarfocus_hp_vampair_state'
+      && e.valve === 'binary_sensor.solarfocus_hp_boiler_charge', 'Solarfocus mode and status share vampair_state, valve is hp_boiler_charge');
+    check(e.dhw_mode === 'sensor.solarfocus_bo_state' && e.buffer_mode === 'sensor.solarfocus_bu_state'
+      && e.dhw_top === 'water_heater.solarfocus_bo_domestic_hot_water' && e.dhw_target === 'water_heater.solarfocus_bo_domestic_hot_water',
+      'Solarfocus boiler and buffer state, DHW top and target share the water_heater entity');
+    check(e.hc_mode === 'select.solarfocus_hc_heating_mode' && e.room_target === 'number.solarfocus_hc_target_room_temperature',
+      'Solarfocus heating-circuit mode and room target');
+    check(e.solar_collector === undefined, 'Solarfocus: no solar collector without the entity (the verification installation has none)');
+
+    // #653 point 2: hp_vampair_state 2 gives hot water, 1 heating, 5 blocked.
+    const mode = HFC_PRESETS.solarfocus.mode_map;
+    check(mode[2] === 'dhw' && mode[1] === 'heating' && mode[5] === 'blocked',
+      `Solarfocus vampair_state 2/1/5 = hot water/heating/blocked (${mode[2]}/${mode[1]}/${mode[5]})`);
+
+    // #653 point 1: a VampAir on an eco manager-touch reports 0-7/0-13 (confirmed live); the integration's enum also declares
+    // 200-208/200-212 for the Therminator/Pellet Elegance/Ecotop controllers, at the same position with the same meaning.
+    const buf = HFC_PRESETS.solarfocus.buffer_mode_map; const dhw = HFC_PRESETS.solarfocus.dhw_mode_map;
+    check(buf[2] === 'heating' && buf[202] === 'heating' && buf[1] === 'idle' && buf[201] === 'idle',
+      `Solarfocus buffer_mode_map: the 0-based and +200 codes agree (2=${buf[2]}/202=${buf[202]}, 1=${buf[1]}/201=${buf[201]})`);
+    check(dhw[5] === 'legionella' && dhw[205] === 'legionella' && dhw[9] === 'dhw' && dhw[209] === 'dhw',
+      `Solarfocus dhw_mode_map: the 0-based and +200 codes agree (5=${dhw[5]}/205=${dhw[205]}, 9=${dhw[9]}/209=${dhw[209]})`);
+
+    // #653 point 2: the boiler charge switches the valve, read end to end through a mounted card.
+    const flow = async (scen) => {
+      const card = mount(s.config, hass(scen)); await wait(20);
+      const out = { mode: card.shadowRoot.getElementById('chip-mode').className, valve: card.shadowRoot.getElementById('t-valve')?.textContent };
+      card.remove(); return out;
+    };
+    let o = await flow('dhw');
+    check(/mode-dhw/.test(o.mode) && o.valve === 'DHW', `Solarfocus vampair_state 2 with hp_boiler_charge on: hot water, valve to DHW (${JSON.stringify(o)})`);
+    o = await flow('heat');
+    check(/mode-heat/.test(o.mode) && o.valve === 'Heating', `Solarfocus vampair_state 1 with hp_boiler_charge off: heating, valve to heating (${JSON.stringify(o)})`);
+    o = await flow('defrost');
+    check(/mode-blocked/.test(o.mode), `Solarfocus vampair_state 5 is blocked (${o.mode})`);
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

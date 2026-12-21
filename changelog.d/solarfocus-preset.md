@@ -1,1 +1,2 @@
 - Add a `solarfocus` preset for the home-assistant-solarfocus integration (VampAir, Therminator, Pellet Elegance, Ecotop).
+- Solarfocus: map the buffer and boiler state codes of the Therminator/Pellet Elegance/Ecotop controllers (200+), not only the VampAir's own 0-based codes.

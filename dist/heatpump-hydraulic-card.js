@@ -752,11 +752,21 @@ const HFC_PRESETS = {
       8: 'heating', 9: 'off', 10: 'cooling', 11: 'heating', 12: 'off',
     },
     // bu_state (the integration's translations/en.json): the buffer's operating state. Chimney-sweeper, heat-dissipation
-    // and pump-test-run states are left unmapped (rare/maintenance, no clear card equivalent).
-    buffer_mode_map: { 1: 'idle', 2: 'heating', 3: 'frost', 7: 'dhw' },
+    // and pump-test-run states are left unmapped (rare/maintenance, no clear card equivalent). A VampAir on the
+    // eco manager-touch reports 0-7 (confirmed live: 2 while the buffer charges); the integration's enum also
+    // declares 200-208 for other controller generations (Therminator, Pellet Elegance, Ecotop), offset by +200
+    // with the same meaning at each position - both are mapped so the preset works across the whole product line.
+    buffer_mode_map: {
+      1: 'idle', 2: 'heating', 3: 'frost', 7: 'dhw',
+      201: 'idle', 202: 'heating', 203: 'frost', 207: 'dhw',
+    },
     // bo_state; sensor-fault codes and rare maintenance states (chimney sweeper, block protection, disconnection) are left
-    // unmapped.
-    dhw_mode_map: { 1: 'idle', 2: 'dhw', 3: 'frost', 5: 'legionella', 9: 'dhw' },
+    // unmapped. Same +200 split as buffer_mode_map above, for the same reason (confirmed live on an eco manager-touch:
+    // state 1 "Bereitschaft" while idle).
+    dhw_mode_map: {
+      1: 'idle', 2: 'dhw', 3: 'frost', 5: 'legionella', 9: 'dhw',
+      201: 'idle', 202: 'dhw', 203: 'frost', 205: 'legionella', 209: 'dhw',
+    },
     // hc_heating_mode is a configured scope (which modes the circuit may run), not a live status; "Heating + Cooling" has
     // no single target state and is mapped to heating, the common case.
     hc_mode_map: { 0: 'heating', 1: 'cooling', 2: 'heating' },

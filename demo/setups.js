@@ -373,6 +373,52 @@ const ebusdStates = (s) => ({
   'sensor.ebusd_hmu_rundataoverheatingactualvalue': ['0.2', 'K'],
   'sensor.ebusd_hmu_currenterror_error': s === 'idle' ? '1100' : 'unknown',
 });
+// Solarfocus VampAir through the home-assistant-solarfocus integration (LavermanJJ/home-assistant-solarfocus), resolved via translation_key.
+// Built from the integration source and a real VampAir installation (see docs/presets/solarfocus.md): one buffer, one boiler, one
+// heating circuit, no solar collector (the verification installation has none, so it is left out here too).
+const solarfocusReg = {
+  'sensor.solarfocus_hp_vampair_state': 'hp_vampair_state', 'sensor.solarfocus_hp_electrical_power': 'hp_electrical_power',
+  'sensor.solarfocus_hp_thermal_power_heating': 'hp_thermal_power_heating', 'sensor.solarfocus_hp_supply_temperature': 'hp_supply_temperature',
+  'sensor.solarfocus_hp_return_temperature': 'hp_return_temperature', 'sensor.solarfocus_hp_flow_rate': 'hp_flow_rate',
+  'sensor.solarfocus_hp_outdoor_temperature': 'hp_outdoor_temperature', 'sensor.solarfocus_hp_compressor_speed': 'hp_compressor_speed',
+  'sensor.solarfocus_hp_electrical_energy_total': 'hp_electrical_energy_total', 'sensor.solarfocus_hp_thermal_energy_total': 'hp_thermal_energy_total',
+  'binary_sensor.solarfocus_hp_defrost_active': 'hp_defrost_active', 'binary_sensor.solarfocus_hp_boiler_charge': 'hp_boiler_charge',
+  'sensor.solarfocus_bo_state': 'bo_state', 'sensor.solarfocus_bo_circulation': 'bo_circulation',
+  'water_heater.solarfocus_bo_domestic_hot_water': 'bo_domestic_hot_water',
+  'sensor.solarfocus_bu_top_temperature': 'bu_top_temperature', 'sensor.solarfocus_bu_bottom_temperature': 'bu_bottom_temperature',
+  'sensor.solarfocus_bu_state': 'bu_state',
+  'select.solarfocus_hc_heating_mode': 'hc_heating_mode', 'binary_sensor.solarfocus_hc_circulator_pump': 'hc_circulator_pump',
+  'sensor.solarfocus_hc_mixer_valve': 'hc_mixer_valve', 'sensor.solarfocus_hc_room_temperature': 'hc_room_temperature',
+  'number.solarfocus_hc_target_room_temperature': 'hc_target_room_temperature',
+};
+const solarfocusStates = (s) => ({
+  // hp_vampair_state: 1 heating, 2 heating mode / drinking water buffer (hot water), 5 EVU lock active (blocked), 0 standby (idle).
+  'sensor.solarfocus_hp_vampair_state': { heat: '1', dhw: '2', defrost: '5', idle: '0' }[s],
+  'binary_sensor.solarfocus_hp_boiler_charge': s === 'dhw' ? 'on' : 'off',
+  'sensor.solarfocus_hp_electrical_power': [{ heat: '1.45', dhw: '1.80', defrost: '0.00', idle: '0.00' }[s], 'kW'],
+  'sensor.solarfocus_hp_thermal_power_heating': [{ heat: '5.60', dhw: '0.00', defrost: '0.00', idle: '0.00' }[s], 'kW'],
+  'sensor.solarfocus_hp_supply_temperature': [{ heat: '45.6', dhw: '48.9', defrost: '30.0', idle: '28.0' }[s], '°C'],
+  'sensor.solarfocus_hp_return_temperature': [{ heat: '40.0', dhw: '43.5', defrost: '29.0', idle: '27.5' }[s], '°C'],
+  'sensor.solarfocus_hp_flow_rate': [{ heat: '18.0', dhw: '18.0', defrost: '18.0', idle: '0.0' }[s], 'l/min'],
+  'sensor.solarfocus_hp_outdoor_temperature': { state: '6.0', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } },
+  'sensor.solarfocus_hp_compressor_speed': [{ heat: '3400', dhw: '4200', defrost: '0', idle: '0' }[s], 'rpm'],
+  'sensor.solarfocus_hp_electrical_energy_total': { state: '18420', attributes: { unit_of_measurement: 'kWh', state_class: 'total_increasing' } },
+  'sensor.solarfocus_hp_thermal_energy_total': { state: '68900', attributes: { unit_of_measurement: 'kWh', state_class: 'total_increasing' } },
+  'binary_sensor.solarfocus_hp_defrost_active': s === 'defrost' ? 'on' : 'off',
+  // bo_state: 1 Bereitschaft (idle), 2 Laden (dhw).
+  'sensor.solarfocus_bo_state': s === 'dhw' ? '2' : '1', 'sensor.solarfocus_bo_circulation': s === 'dhw' ? '1' : '0',
+  'water_heater.solarfocus_bo_domestic_hot_water': { state: 'eco',
+    attributes: { current_temperature: { heat: 46.0, dhw: 48.9, defrost: 45.5, idle: 45.0 }[s], temperature: 50.0, unit_of_measurement: '°C' } },
+  'sensor.solarfocus_bu_top_temperature': [{ heat: '44.0', dhw: '46.0', defrost: '40.0', idle: '38.0' }[s], '°C'],
+  'sensor.solarfocus_bu_bottom_temperature': [{ heat: '40.0', dhw: '42.0', defrost: '38.0', idle: '36.0' }[s], '°C'],
+  // bu_state: 2 Puffer wird beladen (heating), 1 Bereitschaft (idle) otherwise.
+  'sensor.solarfocus_bu_state': s === 'heat' ? '2' : '1',
+  'select.solarfocus_hc_heating_mode': 'Heating',
+  'binary_sensor.solarfocus_hc_circulator_pump': s === 'heat' ? 'on' : 'off',
+  'sensor.solarfocus_hc_mixer_valve': [{ heat: '55', dhw: '20', defrost: '55', idle: '0' }[s], '%'],
+  'sensor.solarfocus_hc_room_temperature': { state: '21.5', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } },
+  'number.solarfocus_hc_target_room_temperature': ['21.5', '°C'],
+});
 // Luxtronik controller (Alpha Innotec, Novelan, Roth …) through the Luxtronik integration (BenPru/luxtronik), resolved via translation_key.
 // Built from the integration source, not from a real installation: a water/water heat pump with one mixing circuit; mixing circuit 2
 // is not installed and reports a flow but a target of 0.
@@ -687,6 +733,12 @@ const setups = [
       entities: { buffer_top: 'sensor.zuhause_header_temperature' },
       tiles: ['heat_heating', 'heat_dhw', 'heat:yesterday', 'heat:month', 'hours:total', 'spread', 'hc_pressure'],
     },
+  },
+  {
+    name: 'Solarfocus VampAir', sub: 'home-assistant-solarfocus integration, buffer, boiler and one heating circuit, entities by translation key',
+    states: solarfocusStates,
+    registry: Object.fromEntries(Object.entries(solarfocusReg).map(([id, tk]) => [id, { platform: 'solarfocus', translation_key: tk }])),
+    config: { preset: 'solarfocus', title: 'VampAir', hc_type: 'radiator' },
   },
   {
     name: 'Kronoterm ADAPT', sub: 'Kronoterm integration (Cloud API), hot water tank from the DHW thermostat, two circuits',

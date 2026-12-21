@@ -340,6 +340,11 @@
   // without humidity, so the house fills up to its six rows.
   for (let rooms = 1; rooms <= 5; rooms++) combos.push({ storage: 'parallel', dhw: 'tank', primary: false, hcs: 1, rooms, humid: rooms % 2 === 0 });
   for (const humid of [false, true]) combos.push({ storage: 'direct', dhw: 'tank', primary: true, hcs: 2, rooms: 4, humid });
+  // A fresh-water station on the separate hot-water tank (#414, "fwt"), with and without the solar loop on the same wall, appended as
+  // well; the house with its longest room list stands next to it.
+  for (const storage of ['direct', 'parallel', 'series']) for (const dhw of ['fwt', 'fwt-solar']) for (const primary of [false, true])
+    for (const hcs of [1, 3, 6]) combos.push({ storage, dhw, primary, hcs });
+  combos.push({ storage: 'parallel', dhw: 'fwt', primary: false, hcs: 1, rooms: 5, humid: true });
   const comboName = (c) => `combo ${c.storage} ${c.dhw} ${c.primary ? 'pp' : 'nopp'} hc${c.hcs}${c.boiler ? ' boiler' : ''}${c.hybrid ? ` ${c.hybrid}` : ''}${c.rooms ? ` rooms${c.rooms}${c.humid ? ' rh' : ''}` : ''}`;
   const ROOM_NAMES = ['Ground floor', 'First floor', 'Attic', 'Cellar', 'Office'];
   const roomsOf = (count, humid) => Array.from({ length: count }, (_, x) => ({ name: ROOM_NAMES[x], temperature: `sensor.t_xroom${x + 1}`,
@@ -356,7 +361,7 @@
     const config = { entities: ent, source_type: SOURCES[idx % 3], hc_count: c.hcs, layout: HFC_LAYOUTS[idx % HFC_LAYOUTS.length] };
     if (c.dhw !== 'none') Object.assign(ent, { valve: 'binary_sensor.t_valve', dhw_top: 'sensor.t_dhw_top', dhw_bottom: 'sensor.t_dhw_bottom' });
     if (c.dhw !== 'none' && idx % 2) ent.dhw_middle = 'sensor.t_dhw_middle';
-    if (c.dhw === 'solar') Object.assign(ent, { solar_collector: 'sensor.t_collector', solar_pump: 'binary_sensor.t_solar_pump' });
+    if (c.dhw === 'solar' || c.dhw === 'fwt-solar') Object.assign(ent, { solar_collector: 'sensor.t_collector', solar_pump: 'binary_sensor.t_solar_pump' });
     if (['parallel', 'combined', 'condenser'].includes(c.storage)) Object.assign(ent, { buffer_top: 'sensor.t_buffer_top', buffer_bottom: 'sensor.t_buffer_bottom' });
     if (c.storage === 'parallel-empty') config.buffer = true;
     if (c.storage === 'combined') config.storage = 'combined';
@@ -367,6 +372,7 @@
     }
     if (c.dhw === 'fws') config.dhw_type = 'fresh_water';
     if (c.dhw === 'tit') config.dhw_type = 'tank_in_tank';
+    if (c.dhw.startsWith('fwt')) config.dhw_type = 'fresh_water_tank';
     if (c.storage.startsWith('series')) config.series_buffer = true;
     if (c.storage === 'series-fixed') config.series_bypass = false;
     // The series buffer with a bypass valve has sensors of its own (#630): three, two or one, so each placement of the values is drawn.
@@ -550,7 +556,7 @@
   // of solar and hot-water preparation that can occupy the same wall.
   if (!dump && !sweep && installationsPart) {
     // A combined storage also with the smallest hot-water share (#316), where the rods have the least room.
-    for (const [storage, dhw, share] of [['parallel', 'tank'], ['parallel', 'fws'], ['combined', 'tank'], ['combined', 'fws'], ['combined', 'tit'], ['combined', 'tank', 30], ['combined', 'tit', 30]]) {
+    for (const [storage, dhw, share] of [['parallel', 'tank'], ['parallel', 'fws'], ['parallel', 'fwt'], ['combined', 'tank'], ['combined', 'fws'], ['combined', 'tit'], ['combined', 'tank', 30], ['combined', 'tit', 30]]) {
       const station = storage === 'parallel' && dhw === 'fws';
       for (const solar of station ? [false] : [false, true]) for (let mask = 0; mask < 16; mask++) {
         const c = { storage, dhw, hcs: mask % 2 ? 6 : 1, primary: true, boiler: true };
@@ -578,6 +584,8 @@
             'sensor.t_mix': ['85', '%'], 'sensor.t_set': ['35', '°C'], 'sensor.t_pressure': ['1.8', 'bar'], 'sensor.t_humidity': ['72', '%'] }));
           if (!card) card = mount(config, hass, mask % 3 === 0); else card.hass = hass;
           check(card.shadowRoot.querySelectorAll('.heater-flange').length === present.length * (station ? 1 : 2), `${name}: configured rods drawn`);
+          const tanks = [...card.shadowRoot.querySelectorAll('rect.tank')].map((x) => x.getBBox());
+          check([...card.shadowRoot.querySelectorAll('.heater-flange')].every((x) => { const b = x.getBBox(); return tanks.some((k) => b.y >= k.y && b.y + b.height <= k.y + k.height); }), `${name}: every rod sits in the wall of a tank`);
           checkDrawing(card, `${name} ${mode}`);
         }
         if (card) done(card);
@@ -721,7 +729,8 @@
         idx++;
       }
     // Heat source: source type × unit drawing (air only; brine and water draw the loop) × brine pressure × spread (off, K, °C) × source flow
-    // × a second unit of a cascade at the buffer (#173, units[].target: buffer), whose slot stands under the heat pump
+    // × a second unit of a cascade at the buffer (#173, units[].target: buffer), whose slot stands under the heat pump, with its own
+    //   keys: the status under its name, the air inlet under its box and the temperatures of its pipes (0.24)
     // × the condensate tray heater of an air unit (#423), a line on the bottom edge of the box under the COP. An air unit draws no
     // brine pressure and no source flow, so the tray runs only without them: the doubled air cases had pushed the run to its time limit.
     const UNITS = [...HFC_UNIT_STYLES.filter((u) => u !== 'auto').flatMap((u) => (u === 'vaillant' ? HFC_UNIT_SIZES.map((size) => [u, size])
@@ -739,10 +748,13 @@
         if (volume) config.entities.source_volume = 'sensor.t_src_volume';
         if (tray) Object.assign(config.entities, { tray_heater: 'binary_sensor.t_tray', tray_temp: 'sensor.t_tray_temp' });
         if (atBuffer) config.units = [{ power: 'sensor.t_unit1', heat: 'sensor.t_unit1_heat', heat_max_age: 0 },
-          { name: 'Unit 2', power: 'sensor.t_unit2', heat: 'sensor.t_unit2_heat', heat_max_age: 0, target: 'buffer' }];
+          { name: 'Unit 2', power: 'sensor.t_unit2', heat: 'sensor.t_unit2_heat', heat_max_age: 0, target: 'buffer', mode: 'sensor.t_unit2_mode',
+            defrost: 'sensor.t_unit2_mode', fan_speed: 'sensor.t_unit2_fan', source_in: 'sensor.t_unit2_air', flow: 'sensor.t_unit2_flow', return: 'sensor.t_unit2_return' }];
         const extra = { 'sensor.t_src_in': ['4.2', '°C'], 'sensor.t_src_out': ['1.1', '°C'], 'sensor.t_brine_pressure': ['1.6', 'bar'], 'sensor.t_src_volume': ['1650', 'L/h'],
           'binary_sensor.t_tray': 'on', 'sensor.t_tray_temp': ['1.8', '°C'],
-          ...(atBuffer ? { 'sensor.t_unit1': ['2150', 'W'], 'sensor.t_unit1_heat': ['7.4', 'kW'], 'sensor.t_unit2': ['3250', 'W'], 'sensor.t_unit2_heat': ['11.8', 'kW'] } : {}) };
+          ...(atBuffer ? { 'sensor.t_unit1': ['2150', 'W'], 'sensor.t_unit1_heat': ['7.4', 'kW'], 'sensor.t_unit2': ['3250', 'W'], 'sensor.t_unit2_heat': ['11.8', 'kW'],
+            'sensor.t_unit2_mode': idx % 2 ? 'defrost' : 'heating', 'sensor.t_unit2_fan': ['560', 'rpm'], 'sensor.t_unit2_air': ['-12.4', '°C'],
+            'sensor.t_unit2_flow': ['48.5', '°C'], 'sensor.t_unit2_return': ['43.0', '°C'] } : {}) };
         const name = `zone source ${source} ${unit}${size ? `-${size}` : ''}${pressure ? ' pressure' : ''}${spread ? '' : ' nospread'}${volume ? ' volume' : ''}${atBuffer ? ' unitbuf' : ''}${tray ? ' tray' : ''} ${narrow ? 'narrow' : config.layout}`;
         if (!sweep) await probe(name, config, { ...statesOf(c, 'heat'), ...extra }, { narrow, english: true });
         await probe(`${LONG}: ${name}`, named(config), widen({ ...statesOf(c, idx % 2 ? 'defrost' : 'heat'), ...extra }), { narrow });
@@ -812,7 +824,7 @@
       delete config.layout; Object.assign(config.entities, extra);
       return { name: `${storage} ${dhw} hc${hcs}${Object.keys(extra).length ? ` ${Object.keys(extra).join(' ')}` : ''}`, config, states: (scen) => ({ ...statesOf(c, scen), ...states }), scens: dhw === 'none' ? ['heat'] : ['heat', 'dhw'] };
     };
-    own.push(part6('series', 'tank', 1, 0), part6('series-fixed', 'none', 1, 0), part6('parallel', 'fws', 2, 0), part6('combined', 'tit', 2, 0), part6('parallel-empty', 'tank', 2, 0),
+    own.push(part6('series', 'tank', 1, 0), part6('series-fixed', 'none', 1, 0), part6('parallel', 'fws', 2, 0), part6('combined', 'tit', 2, 0), part6('parallel-empty', 'tank', 2, 0), part6('parallel', 'fwt', 2, 0),
       part6('parallel', 'tank', 2, 0, { source_in: 'sensor.t_in', source_volume: 'sensor.t_vol', hc_curve_offset: 'sensor.t_curve' },
         { 'sensor.t_in': ['4.2', '°C'], 'sensor.t_vol': ['1650', 'l/h'], 'sensor.t_curve': ['-2.5', 'K'] }),
       part6('parallel', 'tank', 3, 0, { hc_setpoint: 'sensor.t_set', hc_curve_offset: 'sensor.t_curve', hc2_setpoint: 'sensor.t_set', hc2_curve_offset: 'sensor.t_curve' },

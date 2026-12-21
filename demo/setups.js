@@ -1267,6 +1267,9 @@ const cascadeStates = (s) => {
     'sensor.cc_dhw': [v('48.0', '45.5', '48.0', '48.5'), '°C'], 'sensor.cc_buf_top': [v('38.4', '37.9', '37.1', '33.0'), '°C'],
     'sensor.cc_buf_bottom': [v('31.0', '31.4', '30.8', '29.6'), '°C'], 'sensor.cc_hc_flow': [v('35.8', '35.4', '35.1', '30.2'), '°C'],
     'binary_sensor.cc_hc_pump': s === 'idle' ? 'off' : 'on', 'sensor.cc_outdoor': ['-2.4', '°C'], 'binary_sensor.cc_defrost': s === 'defrost' ? 'on' : 'off',
+    // Unit 2's own entities: its mode (also its defrost signal), fan, air inlet and the temperatures of its pipes.
+    'sensor.cc_unit2_mode': v('heating', 'heating', 'heating', 'off'), 'sensor.cc_unit2_fan': [v('540', '560', '550', '0'), 'rpm'],
+    'sensor.cc_unit2_air': ['-2.1', '°C'], 'sensor.cc_unit2_flow': [v('39.0', '39.4', '38.8', '30.0'), '°C'], 'sensor.cc_unit2_return': [v('33.1', '33.5', '33.0', '29.8'), '°C'],
   };
 };
 setups.push({
@@ -1277,11 +1280,13 @@ setups.push({
     entities: {
       mode: 'sensor.cc_mode', flow: 'sensor.cc_flow', return: 'sensor.cc_return', volume: 'sensor.cc_volume', valve: 'binary_sensor.cc_valve',
       dhw_top: 'sensor.cc_dhw', buffer_top: 'sensor.cc_buf_top', buffer_bottom: 'sensor.cc_buf_bottom', hc_flow: 'sensor.cc_hc_flow',
-      hc_pump: 'binary_sensor.cc_hc_pump', outdoor: 'sensor.cc_outdoor', defrost: 'binary_sensor.cc_defrost', power: ['sensor.cc_unit1_power', 'sensor.cc_unit2_power'],
+      hc_pump: 'binary_sensor.cc_hc_pump', outdoor: 'sensor.cc_outdoor', power: ['sensor.cc_unit1_power', 'sensor.cc_unit2_power'],
     },
+    // Each unit has its own defrost (#173): in the defrost scenario unit 1 defrosts while unit 2 keeps heating the buffer.
     units: [
-      { name: 'Unit 1', power: 'sensor.cc_unit1_power', heat: 'sensor.cc_unit1_heat', heat_max_age: 0 },
-      { name: 'Unit 2', power: 'sensor.cc_unit2_power', heat: 'sensor.cc_unit2_heat', heat_max_age: 0, target: 'buffer' },
+      { name: 'Unit 1', power: 'sensor.cc_unit1_power', heat: 'sensor.cc_unit1_heat', heat_max_age: 0, defrost: 'binary_sensor.cc_defrost' },
+      { name: 'Unit 2', power: 'sensor.cc_unit2_power', heat: 'sensor.cc_unit2_heat', heat_max_age: 0, target: 'buffer', defrost: 'sensor.cc_unit2_mode',
+        mode: 'sensor.cc_unit2_mode', fan_speed: 'sensor.cc_unit2_fan', source_in: 'sensor.cc_unit2_air', flow: 'sensor.cc_unit2_flow', return: 'sensor.cc_unit2_return' },
     ],
     mode_map: { Heating: 'heating', 'Hot water': 'dhw', Defrost: 'defrost', Standby: 'idle' },
   },
@@ -1356,6 +1361,23 @@ setups.push({
       'sensor.fl_attic',
     ],
     mode_map: { Heating: 'heating', 'Hot water': 'dhw', Defrost: 'defrost', Standby: 'idle' },
+  },
+});
+
+// Fresh-water station on the separate hot-water tank (#414): the tank holds heating water charged through the diverter valve, the station
+// beside it heats the tap water, and the circuits draw from a parallel buffer. ViCare reports the tank, not the station.
+const vicareStationStates = (s) => ({
+  ...vicareStates(s), 'sensor.vitocal_puffer': [{ heat: '43.0', dhw: '41.5', defrost: '38.0', idle: '40.5' }[s], '°C'],
+  'sensor.vitocal_ww_soll': ['55', '°C'], 'sensor.fws_living': ['20.7', '°C'], 'sensor.fws_kitchen': ['21.5', '°C'], 'sensor.fws_bath': ['23.0', '°C'],
+});
+setups.push({
+  name: 'Fresh-water station on the hot-water tank', sub: 'ViCare, parallel buffer, the tap water heated by a station on the hot-water tank (dhw_type: fresh_water_tank)',
+  states: vicareStationStates,
+  registry: Object.fromEntries(Object.entries(vicareReg).map(([id, tk]) => [id, { platform: 'vicare', translation_key: tk }])),
+  config: {
+    preset: 'vicare', title: 'Vitocal', hc_type: 'radiator', buffer: true, dhw_type: 'fresh_water_tank',
+    entities: { buffer_top: 'sensor.vitocal_puffer', dhw_target: 'sensor.vitocal_ww_soll', room: 'sensor.fws_living' },
+    rooms: [{ name: 'Kitchen', temperature: 'sensor.fws_kitchen' }, { name: 'Bathroom', temperature: 'sensor.fws_bath' }],
   },
 });
 

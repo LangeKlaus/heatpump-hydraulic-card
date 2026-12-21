@@ -155,9 +155,12 @@ Prevalence is a qualitative estimate for single-family houses in Central Europe.
 | Solar thermal into the DHW tank | supported | uncommon, declining with PV | |
 | Combined / layered storage | supported (0.14) | uncommon to medium; typical with solar thermal or a stove | #50, a HeishaMon installation |
 | Fresh-water station on buffer or combined storage | supported (0.14, `dhw_type`) | uncommon to medium | |
+| Fresh-water station on a separate hot-water tank, heating buffer beside it | supported (`dhw_type: fresh_water_tank`) | uncommon | #414 (LG Therma V with a dedicated hot-water buffer), a Vitocal with a Vitodens and a station on its hot-water tank |
 | Tank-in-tank | supported (0.14, `dhw_type`) | rare with heat pumps | |
 | Condenser in the combined storage, exhaust air as the source | planned for 0.21 (`condenser: tank`, `source_type: exhaust`) | regional: exhaust air units, mainly in the Nordic countries | #253 (NIBE F470); refrigerant lines at the ports of the block replace the water loop, the valve and the primary pump |
 | Stratification valve instead of diverter valve | later | rare | |
+| Diverter valve in the return of a combined storage | drawn as the valve in the flow: both give the same paths | uncommon; for example Buderus Logalux PRZ with a stratification plate | #709; the stratification plate and the return switching of the fresh-water station (VS1) are not drawn |
+| System separation by a plate heat exchanger with a second pump | catalogue, not before 1.1.0 | uncommon; diffusion-open underfloor heating, frost protection with glycol in an outdoor loop | #718 (Buderus WLW with EMS-ESP); until then the closest drawing is one circuit with its pump |
 | Wood stove with water jacket into the storage | phase 2 | rare; needs a large buffer (typically 800–1,000 l) and is connected as secondary generator | #36 |
 | Boiler in series after the heat pump (hybrid) | supported (0.17, manual entities) | regional: common in retrofit hybrids (for example the Netherlands), less in Germany | #51 (Intergas Xtend) |
 | Boiler in parallel into a buffer (bivalent) | phase 3, later | medium in existing buildings | |
@@ -182,6 +185,7 @@ Not every combination exists, and that is intended: a storage strategy is one ch
 | --- | :---: | :---: | :---: | :---: | --- |
 | Separate DHW tank | yes | yes | yes | – | combined replaces it |
 | Fresh-water station (`dhw_type`) | – | yes | – | yes | needs a heating-side store to draw from |
+| Fresh-water station on the hot-water tank (`dhw_type: fresh_water_tank`) | yes | yes | yes | – | the separate tank holds heating water; the station enters its right wall below the solar ports (y 192 and 212), where a tank with a station has no circulation loop |
 | Tank-in-tank (`dhw_type`) | – | – | – | yes | only inside a combined storage |
 | Condenser in the storage (`condenser: tank`) | – | – | – | yes | implies the combined storage; with a boiler the water loop stays |
 | Solar thermal | into DHW tank | into DHW tank | into DHW tank | into the lower zone | target follows the storage |
@@ -248,7 +252,7 @@ The wood stove appears in 36 of the 88 topologies, which together hold only abou
 
 **Sensors:** no new keys. The six existing keys map to heights in the one tank, top to bottom: `dhw_top`, `dhw_middle`, `dhw_bottom`, `buffer_top`, `buffer_middle`, `buffer_bottom`. That gives up to six sensors (the request asked for five), and presets that already report a DHW and a buffer temperature show both in the one tank. The gradient uses every available sensor at its height.
 
-**Hot-water part:** `dhw_type: coil | fresh_water | tank_in_tank` (default `coil`) only changes the small drawing inside or beside the upper zone. The tap side is not drawn.
+**Hot-water part:** `dhw_type: coil | fresh_water | tank_in_tank` (default `coil`; `fresh_water_tank` is for separate storages only) only changes the small drawing inside or beside the upper zone. The tap side is not drawn.
 
 **Charging variants:** the first version supports the diverter valve into two heights. A stratification valve is a later option `storage_charge: stratified` once an installation reports it.
 

@@ -9,13 +9,14 @@ The drawing follows how the installation is built: the heat source, the storage,
 | Field | When to change it |
 |---|---|
 | **Heat source** | Ground loop (`brine`), groundwater wells (`water`) or exhaust air instead of outside air. |
-| **Storage** | One combined (layered) storage instead of a separate hot-water tank; then **Hot-water share of the combined storage**, **Condenser** and **Hot-water preparation** (coil, fresh-water station, tank in tank). |
-| **Parallel buffer** | A buffer between the heat pump and the circuits, also without sensors. |
-| **Series buffer in the return** | A buffer in the return with a bypass valve for defrosting; switch off **Series buffer with bypass valve** where there is none. |
-| **Hydraulic separator** | A separator between the generators and the consumers. |
+| **Storage and hydraulic separation** | One choice for how the heat pump reaches the circuits: **Automatic** (from the sensors and the preset; the field says what it finds), **No buffer** (also hides a buffer whose sensors the preset maps), **Parallel buffer** (also without sensors), **Series buffer in the return** with or without bypass valve, **Hydraulic separator**, or **Combined storage** (one layered tank); with the combined storage also **Hot-water share of the combined storage** and **Condenser**. |
+| **Hot-water preparation** | Coil, fresh-water station, or tank in tank in the combined storage. With separate storages it also offers a fresh-water station on the hot-water tank. |
+| **Pumps that do not exist** | Lists every pump the card finds an entity for (circuit pumps up to the number of circuits, primary, hot-water charging and circulation pump). A ticked pump is not drawn (`pumps: { hide: [...] }`, or its entities `null` on a card in the flat form). Untick it to get it back. |
 | **Boiler beside the heat pump with its own flow and return** | The boiler with its own flow and return instead of in series on the flow; then the switch points (bivalence, alternative point). Shown once a boiler entity is mapped. |
 | **Primary pump**, **Charging pump on the hot-water flow** | Pumps the drawing should show, with optional names. |
 | **Unit drawing**, **Size of the unit drawing** | The look of the outdoor unit. |
+
+The older keys `buffer: true`, `series_buffer: true`, `series_bypass: false` and `hydraulic_separator: true` keep working and mean the same as `storage: buffer`, `series_buffer`, `series_buffer_direct` and `separator`. The editor writes the form your card uses. Version 0.23 and older do not know the new values of `storage`.
 
 Where the editor cannot tell how the installation is built (a buffer without sensors, the pump of a ViCare installation), it asks at the top of the editor; the answer sets the same options.
 
@@ -23,7 +24,7 @@ Where the editor cannot tell how the installation is built (a buffer without sen
 
 ```yaml
 source_type: brine
-storage: combined
+storage: combined          # or auto, direct, buffer, series_buffer, series_buffer_direct, separator
 storage_dhw_share: 40
 dhw_type: fresh_water
 boiler_parallel: true
@@ -34,8 +35,9 @@ primary_pump: true
 
 | What you see | Why | What to do |
 |---|---|---|
-| A buffer is drawn that does not exist | Buffer entities of the preset draw it. | Remove them in YAML with `entities: { buffer_top: null }` (and the other buffer keys the preset maps). |
-| Two options cannot be combined | A combined storage, a parallel buffer, a series buffer and a separator exclude each other. | Keep the one that matches; the reference names the combinations. |
+| A buffer is drawn that does not exist | Buffer entities of the preset draw it. | Choose **No buffer** (`storage: direct`). It leaves out the buffer sensors as well. |
+| A pump is drawn that does not exist | The preset maps an entity for it. | Tick it under **Pumps that do not exist**. |
+| "storage: ... applies; ... is ignored" in the editor | The configuration has `storage` and one of the older keys `buffer`, `series_buffer`, `series_bypass`, `hydraulic_separator`. | Nothing: `storage` wins, and saving in the editor leaves the older key out. |
 | The boiler option is missing | It is shown once a boiler entity (`boiler_state`, `boiler_power`, `boiler_flow`) is mapped. | Map the boiler under its section. |
 
 Every option with its details is in [Options: Installation and drawing](../CONFIGURATION.md#installation-and-drawing); how the drawing is laid out for each combination is in [TOPOLOGY](../TOPOLOGY.md).

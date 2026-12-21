@@ -3,6 +3,15 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 
+// The release asset (#695): with HFC_ASSET set (e.g. build/heatpump-hydraulic-card.js from scripts/build-release.mjs), every page
+// loads that minified file instead of the readable dist/heatpump-hydraulic-card.js, frames included.
+const asset = process.env.HFC_ASSET;
+if (asset) {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/dist/heatpump-hydraulic-card.js', (route) => route.fulfill({ path: asset, contentType: 'text/javascript; charset=utf-8' }));
+  });
+}
+
 // Field case from a diagnostic report (scripts/report-fixture.mjs, #395): the configuration's map wins over the preset's, as in the
 // card, and a thermostat that fills two keys keeps the attribute of each line.
 test('report fixture keeps configuration maps and thermostat attributes', async ({}, testInfo) => {
@@ -100,14 +109,17 @@ test('upstream watch counts from the time of the review', async ({}, testInfo) =
 });
 
 test('browser self-test passes', async ({ page }, testInfo) => {
-  test.setTimeout(150_000);
+  // Firefox on the CI runner needs close to two minutes for the whole page (#694 added the phone view of every demo).
+  test.setTimeout(210_000);
   await page.goto('/test/selftest.html');
 
   const result = page.locator('#result');
-  await expect(result).toHaveText(/^(PASS|FAIL)$/, { timeout: 120_000 });
+  await expect(result).toHaveText(/^(PASS|FAIL)$/, { timeout: 180_000 });
 
   const status = (await result.textContent())?.trim();
   const log = (await page.locator('#log').textContent())?.trim() || '(no self-test log)';
+  // With HFC_ASSET the page must really run the minified card: its methods carry no indented lines.
+  if (asset) expect(await page.evaluate(() => /\n {4}/.test(HeatpumpFlowCard.prototype._update.toString())), 'the minified asset is loaded').toBe(false);
   await testInfo.attach('selftest.log', {
     body: Buffer.from(log),
     contentType: 'text/plain',

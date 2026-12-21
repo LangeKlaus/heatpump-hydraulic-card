@@ -13,7 +13,7 @@ The card works out how the house loses heat from the daily statistics that Home 
 
 | | Needed | Where |
 |---|---|---|
-| Heat for heating | A heat counter for heating with long-term statistics (`state_class: total_increasing`). Without one: the heat total less the hot-water heat counter, or the heat total alone (then the hot water is in it). | Most presets map it. Otherwise `tile_sources: { heat_heating: sensor.… }` (YAML). |
+| Heat for heating | A heat counter for heating with long-term statistics (`state_class: total_increasing`). Without one: the heat total less the hot-water heat counter, or the heat total alone (then the hot water is in it). | Most presets map it. Otherwise `tile_sources: { heat_heating: sensor.… }` (YAML). In a cascade give the counters of all units as a [list](../CONFIGURATION.md#counters-of-several-units): `heat_heating: [sensor.…, sensor.…]`; one unit alone puts the heat loss too low. |
 | Outdoor temperature | `outdoor` with `state_class: measurement`, so that it keeps daily means. | Editor, section of the heat pump. |
 | Room temperature | Recommended: `room` (and `hc2_room` … for further circuits) with `state_class: measurement`. A climate entity keeps no statistics of its temperature; without a room sensor 20 °C stands for the room. | Editor, section of each circuit. |
 | Heating days | At least 21 days with heating, at least 8 K between the coldest and the mildest of them, and days that follow one line (R² 0.7 or more). | Comes with time. |

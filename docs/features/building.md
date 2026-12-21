@@ -40,6 +40,7 @@ The section **Building and costs** ends with a check of the energy signature: **
 | Room temperature | The room sensors of the circuits keep statistics; otherwise the line takes 20 °C (a warning, not a failure). |
 | Boiler | Shown with a boiler: its power keeps statistics, so its days can be left out. |
 | Heating days, outdoor range, one line | Once the prerequisites are met, the editor reads the same daily statistics as the card: at least 21 heating days, 8 K between the coldest and the mildest, R² 0.7. |
+| Days left out | Shown with too few heating days: how many days since the heat counter began were left out, and why. A day needs a daily change of the heat counter and a daily mean of the outdoor temperature. Days with cooling or boiler heat are left out, and so are days on which a cooling counter or the boiler power has no value. |
 
 When the days scatter because the heat pump or its settings changed, the check names the first day from which they follow one line: set **Energy signature from** to that day. The diagnostic report (document button on the card) has the same check, with the heating days of the card.
 

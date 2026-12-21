@@ -12284,6 +12284,25 @@
     check(card._tileEntity({ building: 'building_loss' }) === 'sensor.h1', '#427: the building tiles open the first counter');
     card.remove();
 
+    // Too few heating days: the check says how many days were left out and why (rmalbrecht: "0 of 21" with a counter that had statistics).
+    const leftText = async (rows, extra = {}) => {
+      const c = mount({ ...bcfg, ...extra }, hassWith(rows)); c._buildingDays(); await wait(10);
+      const list = C._buildingCheck(c._config, c._hass, { entities: c._e, sums: c._sums, tiles: c._tileMap }, c._building()); c.remove();
+      const line = (item) => { const x = list.find((y) => y.item === item); return x ? C._buildingCheckText(x, HFC_EDITOR.en) : ''; };
+      return { days: line('days'), left: line('left'), head: C._checkHead(list, HFC_EDITOR.en) };
+    };
+    const last10 = (id, map = (x) => x) => brows[id].slice(-10).map(map);
+    const ten = { 'sensor.h1': last10('sensor.h1'), 'sensor.h2': last10('sensor.h1'), 'sensor.out': last10('sensor.out'), 'sensor.c1': last10('sensor.c1').slice(0, 1), 'sensor.c2': last10('sensor.c1') };
+    let lt = await leftText(ten);
+    check(/^1 of 21/.test(lt.days) && lt.left === '9 × no daily value of sensor.c1, so cooling or the boiler cannot be ruled out' && lt.head === HFC_EDITOR.en.bc_not_ready,
+      `#427: a cooling counter without daily values is named as the reason (${JSON.stringify(lt)})`);
+    lt = await leftText({ ...ten, 'sensor.c1': ten['sensor.c2'], 'sensor.out': ten['sensor.out'].slice(0, 4), 'sensor.h2': ten['sensor.h2'].map((x, n) => (n === 2 ? { ...x, change: -5 } : x)) });
+    check(lt.left === '1 × no daily change of sensor.h2, or it went back; 6 × no daily mean of sensor.out', `#427: missing outdoor means and a counter that went back (${JSON.stringify(lt)})`);
+    lt = await leftText({ ...ten, 'sensor.c1': ten['sensor.c2'], 'sensor.out': ten['sensor.out'].map((x, n) => (n > 7 ? { ...x, mean: 16 } : x)) }, { building_start: new Date(day(6)).toISOString().slice(0, 10) });
+    check(/^4 of 21/.test(lt.days) && lt.left === '4 × before "Energy signature from"; 2 × hardly any heat, or 14 °C and more outside', `#427: days before building_start and mild days (${JSON.stringify(lt)})`);
+    lt = await leftText({ 'sensor.out': ten['sensor.out'], 'sensor.h1': ten['sensor.h1'] });
+    check(lt.left === 'sensor.h2 has no daily values yet', `#427: a counter without any daily value (${JSON.stringify(lt)})`);
+
     // The checks name what is wrong with a member; the report lists every member.
     const heatCheck = (src) => { const cfg = { entities: { outdoor: 'sensor.out' }, tile_sources: src }; const h = hassWith(); const c = C._buildingParts(cfg, h, C._resolve(cfg, h)).checks.find((x) => x.item === 'heat'); return `${c.level}:${c.code}:${c.id}`; };
     check(heatCheck(lists) === 'ok:ok:sensor.h1 + sensor.h2' && heatCheck({ heat_heating: ['sensor.h1', 'sensor.gone'] }) === 'fail:not_found:sensor.gone' && heatCheck({ heat_heating: ['sensor.h1', 'sensor.raw'] }) === 'fail:no_counter:sensor.raw',
@@ -12294,6 +12313,20 @@
     const report = C._diagnosticReport({ tile_sources: { ...lists, heat_dhw: ['sensor.w1', 'sensor.gone'] } }, hassWith());
     check(report.includes('- heat_heating total (1 of 2): sensor.h1 = 9000 kWh') && report.includes('- heat_heating total (2 of 2): sensor.h2 = 4000000 Wh') && report.includes('- heat_dhw: none (sensor.gone not found)'),
       '#427: the diagnostic report lists every member and names the missing one');
+  }
+
+  // #731: on a phone the unit at the buffer shows only its name, in the middle of its box and clear of the brine loop above it.
+  {
+    const s = setups.find((x) => (x.config?.units || []).some((u) => u.target === 'buffer')); const host = document.createElement('div'); document.body.appendChild(host);
+    for (const [width, bare] of [[340, true], [480, true], [600, false]]) for (const source_type of ['air', 'brine']) {
+      host.style.width = `${width}px`; const card = document.createElement('heatpump-flow-card'); card.setConfig({ ...s.config, source_type }); host.appendChild(card);
+      card.hass = hassOf(toStates(typeof s.states === 'function' ? s.states('heat') : s.states)); await wait(120);
+      const name = card.shadowRoot.getElementById('t-ub-name'); const nb = name.getBBox(); const box = card.shadowRoot.getElementById('ub-box').getBBox();
+      const middle = Math.abs(nb.y + nb.height / 2 - (box.y + box.height / 2)) < 8;
+      check(middle === bare && (!bare || (nb.y > box.y + 10 && nb.y + nb.height < box.y + box.height)), `#731: the name of the unit at the buffer at ${width} px, ${source_type} (${nb.y.toFixed(0)}..${(nb.y + nb.height).toFixed(0)} in ${box.y}..${box.y + box.height})`);
+      card.remove();
+    }
+    host.remove();
   }
 
   // 78. #720: with theme: auto the card surface is Home Assistant's own, so a theme's --ha-card-background (Liquid Glass, card-mod)

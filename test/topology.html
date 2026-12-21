@@ -570,6 +570,8 @@
             'sensor.t_mix': ['85', '%'], 'sensor.t_set': ['35', '°C'], 'sensor.t_pressure': ['1.8', 'bar'], 'sensor.t_humidity': ['72', '%'] }));
           if (!card) card = mount(config, hass, mask % 3 === 0); else card.hass = hass;
           check(card.shadowRoot.querySelectorAll('.heater-flange').length === present.length * (station ? 1 : 2), `${name}: configured rods drawn`);
+          const tanks = [...card.shadowRoot.querySelectorAll('rect.tank')].map((x) => x.getBBox());
+          check([...card.shadowRoot.querySelectorAll('.heater-flange')].every((x) => { const b = x.getBBox(); return tanks.some((k) => b.y >= k.y && b.y + b.height <= k.y + k.height); }), `${name}: every rod sits in the wall of a tank`);
           checkDrawing(card, `${name} ${mode}`);
         }
         if (card) done(card);

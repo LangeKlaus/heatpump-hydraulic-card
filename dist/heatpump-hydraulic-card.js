@@ -12224,7 +12224,10 @@ class HeatpumpFlowCard extends HTMLElement {
   _dhwRods(P, zone) {
     const cy = zone ? zone.y : (v) => v;
     const GAP = 34;
-    const y = { '': cy(186), top: cy(74), middle: P.solar ? HFC_SOLAR_PORTS.return + 18 : cy(162),
+    // Below the solar ports and a station on the tank there is room for one rod: with a bottom rod the middle one goes above the solar
+    // flow, and the top one up a little where the plain rod stands between them.
+    const tight = P.solar && P.dhwType === 'fresh_water_tank' && ['middle', 'bottom'].every((pos) => this._has(`dhw_heater_${pos}`));
+    const y = { '': cy(186), top: tight && this._has('dhw_heater') ? 60 : cy(74), middle: tight ? HFC_SOLAR_PORTS.flow - 22 : P.solar ? HFC_SOLAR_PORTS.return + 18 : cy(162),
       bottom: P.dhwType === 'fresh_water' ? HFC_STATION_PORTS.return + 18 : cy(218) };
     // A pipe entering the right wall keeps the 18 units of the flange free, as the middle rod below the solar return does. The station
     // on the separate tank sits below the solar ports, so both keep their room.

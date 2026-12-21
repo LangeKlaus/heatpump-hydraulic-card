@@ -13295,9 +13295,9 @@ HeatpumpFlowCard.styles = `
   :host { display: block; --hfc-muted: var(--secondary-text-color, #888); }
   /* With theme: auto the card surface is Home Assistant's own: ha-card takes --ha-card-background, the backdrop filter, border and
      shadow of the theme, and card-mod styles reach it (#720). Night and contrast bring their own background; fullscreen stays opaque
-     over its dark backdrop. */
+     over its dark backdrop. Outside Home Assistant (demo, tests) ha-card is not defined, and the card paints its background itself. */
   ha-card { padding: 12px 12px 8px; overflow: hidden; }
-  ha-card.theme-night, ha-card.theme-contrast, ha-card.fullscreen { background: var(--card-background-color, #fff); }
+  ha-card:not(:defined), ha-card.theme-night, ha-card.theme-contrast, ha-card.fullscreen { background: var(--card-background-color, #fff); }
   .fullscreen-backdrop { position: fixed; inset: 0; z-index: 2147483645; background: rgba(0,0,0,.62); }
   /* The top-layer container covers the viewport without a look of its own; the user-agent popover styles are reset. */
   .fullscreen-layer { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0;

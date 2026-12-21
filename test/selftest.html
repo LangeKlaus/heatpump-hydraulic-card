@@ -12179,19 +12179,22 @@
   // 78. #720: with theme: auto the card surface is Home Assistant's own, so a theme's --ha-card-background (Liquid Glass, card-mod)
   // reaches it; night and contrast keep their own background. A stand-in for ha-card takes the background as Home Assistant's does.
   {
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    const bg = async (theme) => {
+      const card = mount({ ...lam.config, theme }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam));
+      card.style.setProperty('--ha-card-background', 'rgba(10, 20, 30, 0.4)'); card.style.setProperty('--card-background-color', 'rgb(250, 250, 250)'); await wait(20);
+      const value = getComputedStyle(card.shadowRoot.querySelector('ha-card')).backgroundColor;
+      card.remove();
+      return value;
+    };
+    // Outside Home Assistant (the demo) there is no ha-card element, and the card paints its background itself.
+    const bare = customElements.get('ha-card') ? null : await bg('auto');
+    check(bare === null || bare === 'rgb(250, 250, 250)', `#720: without Home Assistant's ha-card the card keeps its own background (${bare})`);
     if (!customElements.get('ha-card')) {
       customElements.define('ha-card', class extends HTMLElement {
         constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<style>:host { display: block; background: var(--ha-card-background, var(--card-background-color, white)); }</style><slot></slot>'; }
       });
     }
-    const lam = setups.find((x) => x.config.preset === 'lambda');
-    const bg = async (theme) => {
-      const card = mount({ ...lam.config, theme }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam));
-      card.style.setProperty('--ha-card-background', 'rgba(10, 20, 30, 0.4)'); await wait(20);
-      const value = getComputedStyle(card.shadowRoot.querySelector('ha-card')).backgroundColor;
-      card.remove();
-      return value;
-    };
     const auto = await bg('auto'); const night = await bg('night'); const contrast = await bg('contrast');
     check(auto === 'rgba(10, 20, 30, 0.4)', `#720: theme auto takes the theme's card background (${auto})`);
     check(night === 'rgb(17, 24, 39)' && contrast === 'rgb(255, 255, 255)', `#720: night and contrast keep their own background (${night} / ${contrast})`);

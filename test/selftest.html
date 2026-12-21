@@ -211,7 +211,9 @@
     { texts: [] }, { texts: { NL: { title: 'x' } } }, { texts: { nl: { title: 7 } } }, { texts: { nl: { missing_key: 'x' } } },
     { brine_pressure_min: -0.1 }, { hc_pressure_crit: 1.2, hc_pressure_min: 1.0 }, { hc_pressure_min: 3, hc_pressure_max: 2 },
     { tile_sources: ['sensor.x'] }, { tile_sources: { nope: 'sensor.x' } }, { tile_sources: { cost: 'sensor.x' } }, { tile_sources: { spread: 'sensor.x' } },
-    { tile_sources: { energy_heating: { fortnight: 'sensor.x' } } }, { tile_sources: { energy_heating: { now: 'sensor.x' } } }, { tile_sources: { energy_heating: { total: 7 } } }]) {
+    { tile_sources: { energy_heating: { fortnight: 'sensor.x' } } }, { tile_sources: { energy_heating: { now: 'sensor.x' } } }, { tile_sources: { energy_heating: { total: 7 } } },
+    { tile_sources: { heat_heating: [] } }, { tile_sources: { heat_heating: ['sensor.x', ''] } }, { tile_sources: { heat_heating: ['sensor.x', 'none'] } }, { tile_sources: { heat_heating: { total: [7] } } },
+    { tile_sources: { cop_heating: ['sensor.x', 'sensor.y'] } }, { tile_sources: { hours_per_start: { total: ['sensor.x', 'sensor.y'] } } }]) {
     let threw = false; try { new C().setConfig(cfg); } catch (e) { threw = true; }
     check(threw, `invalid config rejected ${JSON.stringify(cfg)}`);
   }
@@ -1952,6 +1954,8 @@
     const heatMonth = yp._tileSource('heat_heating', 'month');
     check(JSON.stringify(heatMonth) === JSON.stringify({ sum: [{ stat: 'sensor.hmu_yield_heating' }, { stat: 'sensor.hmu_heating_electricity_total' }] })
       && !yp._tileSource('heat', 'month'), `#634: heat of a month from the statistics of both counters; one use alone is no heat total (${JSON.stringify(heatMonth)})`);
+    const yHeat = C._buildingParts({ preset: 'vaillant_ebus' }, hass(), C._resolve({ preset: 'vaillant_ebus' }, hass())).checks.find((x) => x.item === 'heat');
+    check(yHeat.level === 'ok' && yHeat.id === 'sensor.hmu_yield_heating + sensor.hmu_heating_electricity_total', `#427: the energy signature reads the heating heat the preset adds up (${JSON.stringify(yHeat)})`);
     add('sensor.hmu_yield_dhw', 'yield_dhw', '6100', 'kWh'); add('sensor.hmu_dhw_electricity_total', 'dhw_electricity_total', '2500000', 'Wh');
     ['sensor.hmu_yield_dhw', 'sensor.hmu_dhw_electricity_total'].forEach((id) => { states[id].attributes.state_class = 'total_increasing'; });
     const heatAll = tileProbe({ preset: 'vaillant_ebus' })._tileSource('heat', 'month');
@@ -12174,6 +12178,122 @@
     idle.remove();
     const missingDe = Object.keys(HFC_I18N.en).filter((k) => /^why_/.test(k) && !HFC_I18N.de[k]);
     check(!missingDe.length, `#681: every why text has a German version (${missingDe.join(', ')})`);
+  }
+
+  // #427: `tile_sources` takes a list, one counter per unit of a cascade, and adds the members up: tiles, rolling windows, cost, COP per
+  // month, energy signature and their checks. A day or month on which a member has no row is left out; a missing member is no part sum.
+  {
+    const near = (a, b, d = 1e-6) => Math.abs(a - b) < d;
+    const counter = (state, unit = 'kWh') => ({ state, attributes: { unit_of_measurement: unit, state_class: 'total_increasing' } });
+    const temp = { state: '3', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } };
+    const states = { 'sensor.h1': counter('9000'), 'sensor.h2': counter('4000000', 'Wh'), 'sensor.e1': counter('2000'), 'sensor.e2': counter('1000'),
+      'sensor.w1': counter('900'), 'sensor.w2': counter('500'), 'sensor.c1': counter('5'), 'sensor.c2': counter('5'), 'sensor.h1t': ['12', 'kWh'], 'sensor.h2t': ['8000', 'Wh'],
+      'sensor.st1': counter('100', ''), 'sensor.st2': counter('40', ''), 'sensor.raw': ['3', 'kWh'], 'sensor.out': temp,
+      'sensor.price': { state: '0.30', attributes: { unit_of_measurement: 'EUR/kWh', state_class: 'measurement' } } };
+    const lists = { heat_heating: ['sensor.h1', 'sensor.h2'], energy_heating: ['sensor.e1', 'sensor.e2'] };
+    const asked = [];
+    const hassWith = (rows = {}, change = {}) => ({ ...hassOf(toStates(states)), config: { time_zone: 'UTC', currency: 'EUR' }, callWS: (m) => {
+      asked.push(m);
+      if (m.type === 'recorder/statistic_during_period') return Promise.resolve({ change: change[m.statistic_id] ?? null });
+      return m.type === 'recorder/statistics_during_period' ? Promise.resolve(Object.fromEntries(m.statistic_ids.filter((id) => rows[id]).map((id) => [id, rows[id]]))) : Promise.reject(new Error('n/a'));
+    } });
+    const mount = (cfg, hass) => { const c = document.createElement('heatpump-flow-card'); c.setConfig({ power_sources: 'manual', ...cfg }); document.body.appendChild(c); c.hass = hass; return c; };
+    const value = async (card, key, period) => { card._srcValue(card._tileSource(key, period), 'energy', period); await wait(10); return card._srcValue(card._tileSource(key, period), 'energy', period); };
+
+    // Resolution: a list is one sum, one entity stays one, a repeated entity counts once, a missing member leaves the source out.
+    const res = (src, extra = {}) => C._resolve({ ...extra, tile_sources: src }, hassWith()).tiles;
+    check(JSON.stringify(res(lists).heat_heating) === '{"total":{"sum":["sensor.h1","sensor.h2"]}}' && res({ heat_heating: ['sensor.h1'] }).heat_heating.total === 'sensor.h1'
+      && res({ heat_heating: ['sensor.h1', 'sensor.h1'] }).heat_heating.total === 'sensor.h1' && !res({ heat_heating: ['sensor.h1', 'sensor.gone'] }).heat_heating,
+      `#427: a list of counters is one source, only with all of them (${JSON.stringify(res(lists))})`);
+    check(JSON.stringify(C._resolve({ entities: { heat_total: ['sensor.h1', 'sensor.h2'], energy_total: 'sensor.e1' } }, hassWith()).tiles) === '{"energy":{"total":"sensor.e1"},"heat":{"total":{"sum":["sensor.h1","sensor.h2"]}}}',
+      '#427: a list for heat_total adds up in the tiles as well');
+
+    // Tiles: the total in one unit, a period from the statistics of both, a period with an entity of its own.
+    let card = mount({ tile_sources: { ...lists, starts: ['sensor.st1', 'sensor.st2'] } }, hassWith({}, { 'sensor.h1': 60, 'sensor.h2': 40000, 'sensor.e1': 15, 'sensor.e2': 10 }));
+    const total = await value(card, 'heat_heating', 'total'); const month = await value(card, 'heat_heating', 'month'); const cop = await value(card, 'cop_heating', 'month');
+    check(near(total, 13000) && near(month, 100) && near(cop, 4) && card._srcValue(card._tileSource('starts', 'total'), 'count', 'total') === 140,
+      `#427: kWh and Wh of two units add up, the COP is all heat over all electricity (${total} / ${month} / ${cop})`);
+    check(card._tileEntity(card._tileSource('heat_heating', 'month'), 'month') === 'sensor.h1', '#427: the tile opens the first counter');
+    card.remove();
+    card = mount({ tile_sources: { heat_heating: { today: ['sensor.h1t', 'sensor.h2t'], total: ['sensor.h1', 'sensor.h2'] } } }, hassWith({}, { 'sensor.h1': 60, 'sensor.h2': 40000 }));
+    check(near(await value(card, 'heat_heating', 'today'), 20) && near(await value(card, 'heat_heating', 'week'), 100), '#427: a map of periods takes lists too');
+    card.remove();
+    card = mount({ tile_sources: { heat_heating: { today: 'sensor.h1t', total: ['sensor.h1', 'sensor.h2'] } } }, hassWith());
+    check(JSON.stringify(card._tileSource('heat_heating', 'today')) === '{"id":"sensor.h1t"}', '#427: a period with one entity of its own is not mixed with the members of the total');
+    card.remove();
+    card = mount({ entities: { energy_today: 'sensor.h1t' }, tile_sources: { energy: ['sensor.e1', 'sensor.e2'] } }, hassWith());
+    check(card._tileSource('energy', 'today')?.sum?.map((x) => x.stat).join() === 'sensor.e1,sensor.e2', '#427: the entity of the default tile does not stand for every member');
+    card.remove();
+    card = mount({ tile_sources: lists }, hassWith({}, { 'sensor.h1': 60 }));
+    check(Number.isNaN(await value(card, 'heat_heating', 'month')), '#427: a period without a value of one counter shows none, not the part of the other');
+    card.remove();
+
+    // Rolling windows: the days every counter has; heat of two uses, each per unit, is a sum of sums.
+    const dayRows = (id, fn) => card._dayStarts(61).slice(0, -1).map((t, n) => ({ start: t, change: fn(60 - n), sum: 1e6 })).filter((x) => x.change !== undefined);
+    const four = { heat_heating: lists.heat_heating, heat_dhw: ['sensor.w1', 'sensor.w2'], energy: ['sensor.e1', 'sensor.e2'] };
+    card = mount({ tile_sources: four, entities: { outdoor: 'sensor.out' } }, hassWith());
+    const daily = { 'sensor.h1': dayRows('', (n) => (n === 3 ? undefined : 20)), 'sensor.h2': dayRows('', () => 10000), 'sensor.w1': dayRows('', () => 6), 'sensor.w2': dayRows('', () => 4),
+      'sensor.e1': dayRows('', () => 6), 'sensor.e2': dayRows('', () => 4), 'sensor.out': dayRows('', (n) => n % 9).map((x) => ({ start: x.start, mean: x.change })) };
+    card.remove();
+    card = mount({ tile_sources: four, entities: { outdoor: 'sensor.out' } }, hassWith(daily));
+    check(near(await value(card, 'heat_heating', '7d'), 180), '#427: seven days add both counters over the days both have');
+    check(near(await value(card, 'heat', '7d'), 240), `#427: heating and hot water of two units over the same days (${await value(card, 'heat', '7d')})`);
+    card.remove();
+    card = mount({ tile_sources: { heat: ['sensor.h1', 'sensor.h2'], energy: four.energy }, entities: { outdoor: 'sensor.out' } }, hassWith({ ...daily, 'sensor.h1': dayRows('', (n) => 30 - (n % 9)), 'sensor.h2': dayRows('', (n) => 1000 * (n % 9)) }));
+    const w = card._tileSource('cop_weather', '7d'); card._weatherCop(w); await wait(10);
+    check(w && near(card._weatherCop(w)?.cop, 3), `#427: the weather-adjusted COP adds the counters per day (${JSON.stringify(card._weatherCop(w))})`);
+    card.remove();
+
+    // Cost: every counter is billed at the price of its own hours.
+    const H = 3600000;
+    card = mount({ price: 'sensor.price', tile_sources: { energy: ['sensor.e1', 'sensor.e2'] } }, hassWith({ 'sensor.e1': [{ start: 0, change: 10 }, { start: H, change: 0 }], 'sensor.e2': [{ start: 0, change: 0 }, { start: H, change: 5 }],
+      'sensor.price': [{ start: 0, mean: 0.1 }, { start: H, mean: 0.4 }] }, { 'sensor.e1': 10, 'sensor.e2': 5 }));
+    card._cost('today', {}); await wait(10); card._cost('today', {}); await wait(10);
+    const cost = card._cost('today', {});
+    check(near(cost[0], 3) && !cost[1], `#427: the cost bills both counters per hour (${JSON.stringify(cost)})`);
+    card.remove();
+
+    // COP per month: both units; the month in which the second one began, and one without its row, are left out.
+    const at = (k) => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - k, 1); };
+    const mrows = (list, before = 1000) => { let sum = before; return list.map(([k, change]) => { sum += change; return { start: at(k), change, sum }; }); };
+    const months = { 'sensor.h1': mrows([[3, 500], [2, 600], [1, 700], [0, 100]]), 'sensor.h2': mrows([[2, 100], [1, 300], [0, 60]], 0),
+      'sensor.e1': mrows([[3, 100], [2, 120], [1, 150], [0, 30]]), 'sensor.e2': mrows([[3, 1], [2, 30], [1, 100]]) };
+    card = mount({ tile_sources: { heat: lists.heat_heating, energy: lists.energy_heating } }, hassWith(months)); asked.length = 0;
+    card._monthRows(); await wait(10);
+    const got = card._monthRows();
+    check(got.length === 1 && got[0].t === at(1) && got[0].heat === 1000 && got[0].energy === 250 && got[0].cop === 4 && asked[0].statistic_ids.join() === 'sensor.h1,sensor.h2,sensor.e1,sensor.e2',
+      `#427: a month needs a complete row of every counter (${JSON.stringify(got)})`);
+    card.remove();
+
+    // Energy signature: the heat of both units; cooling of either one leaves the day out.
+    const bcfg = { entities: { outdoor: 'sensor.out' }, tile_sources: { heat_heating: lists.heat_heating, heat_cooling: ['sensor.c1', 'sensor.c2'] } };
+    card = mount(bcfg, hassWith()); const starts = card._dayStarts(HFC_BUILDING.days); card.remove();
+    const day = (k) => starts[starts.length - 1 - k];
+    const brows = { 'sensor.h1': [], 'sensor.h2': [], 'sensor.c1': [], 'sensor.c2': [], 'sensor.out': [] };
+    for (let k = 40; k >= 1; k--) {
+      const outdoor = -5 + (k % 15); const heat = ((200 * (20 - outdoor) - 1000) * ((day(k - 1) - day(k)) / H)) / 1000;
+      brows['sensor.h1'].push({ start: day(k), change: heat * 0.6, sum: 5000 });
+      if (k <= 35 && k !== 7) brows['sensor.h2'].push({ start: day(k), change: heat * 0.4, sum: k === 35 ? heat * 0.4 : 900 });
+      brows['sensor.c1'].push({ start: day(k), change: 0, sum: 5 }); brows['sensor.c2'].push({ start: day(k), change: k === 9 ? 3 : 0, sum: 5 });
+      brows['sensor.out'].push({ start: day(k), mean: outdoor });
+    }
+    card = mount(bcfg, hassWith(brows)); card._buildingDays(); await wait(10);
+    const bdays = card._buildingDays().days.map((d) => d.t); const sig = card._building();
+    check(bdays.length === 32 && ![40, 36, 35, 9, 7].some((k) => bdays.includes(day(k))) && near(sig.H, 200, 1e-3) && near(sig.G, 1000, 0.1),
+      `#427: the energy signature reads both units, from the first full day of the second (${bdays.length} days, H ${sig.H}, G ${sig.G})`);
+    check(card._tileEntity({ building: 'building_loss' }) === 'sensor.h1', '#427: the building tiles open the first counter');
+    card.remove();
+
+    // The checks name what is wrong with a member; the report lists every member.
+    const heatCheck = (src) => { const cfg = { entities: { outdoor: 'sensor.out' }, tile_sources: src }; const h = hassWith(); const c = C._buildingParts(cfg, h, C._resolve(cfg, h)).checks.find((x) => x.item === 'heat'); return `${c.level}:${c.code}:${c.id}`; };
+    check(heatCheck(lists) === 'ok:ok:sensor.h1 + sensor.h2' && heatCheck({ heat_heating: ['sensor.h1', 'sensor.gone'] }) === 'fail:not_found:sensor.gone' && heatCheck({ heat_heating: ['sensor.h1', 'sensor.raw'] }) === 'fail:no_counter:sensor.raw',
+      `#427: the readiness names the member that does not fit (${heatCheck({ heat_heating: ['sensor.h1', 'sensor.gone'] })}, ${heatCheck({ heat_heating: ['sensor.h1', 'sensor.raw'] })})`);
+    const monthCheck = (src) => { const c = mount({ tile_sources: src }, hassWith()); const out = c._featureChecks().filter((x) => x.feature === 'months').map((x) => `${x.item}=${x.code}:${x.id || ''}`).join(' '); c.remove(); return out; };
+    check(monthCheck({ energy: ['sensor.e1', 'sensor.raw'], heat_heating: lists.heat_heating, heat_dhw: ['sensor.w1', 'sensor.w2'] }) === 'energy=no_counter:sensor.raw heat=parts:sensor.h1 + sensor.h2 + sensor.w1 + sensor.w2'
+      && monthCheck({ energy: ['sensor.e1', 'sensor.gone'], heat: lists.heat_heating }) === 'energy=not_found:sensor.gone heat=ok:sensor.h1 + sensor.h2', `#427: so does the check of the COP per month (${monthCheck({ energy: ['sensor.e1', 'sensor.gone'], heat: lists.heat_heating })})`);
+    const report = C._diagnosticReport({ tile_sources: { ...lists, heat_dhw: ['sensor.w1', 'sensor.gone'] } }, hassWith());
+    check(report.includes('- heat_heating total (1 of 2): sensor.h1 = 9000 kWh') && report.includes('- heat_heating total (2 of 2): sensor.h2 = 4000000 Wh') && report.includes('- heat_dhw: none (sensor.gone not found)'),
+      '#427: the diagnostic report lists every member and names the missing one');
   }
 
   // 78. #720: with theme: auto the card surface is Home Assistant's own, so a theme's --ha-card-background (Liquid Glass, card-mod)

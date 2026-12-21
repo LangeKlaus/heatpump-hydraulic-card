@@ -13,7 +13,7 @@ The card works out how the house loses heat from the daily statistics that Home 
 
 | | Needed | Where |
 |---|---|---|
-| Heat for heating | A heat counter for heating with long-term statistics (`state_class: total_increasing`). Without one: the heat total less the hot-water heat counter, or the heat total alone (then the hot water is in it). | Most presets map it. Otherwise `tile_sources: { heat_heating: sensor.… }` (YAML). |
+| Heat for heating | A heat counter for heating with long-term statistics (`state_class: total_increasing`). Without one: the heat total less the hot-water heat counter, or the heat total alone (then the hot water is in it). | Most presets map it. Otherwise `tile_sources: { heat_heating: sensor.… }` (YAML). In a cascade give the counters of all units as a [list](../CONFIGURATION.md#counters-of-several-units): `heat_heating: [sensor.…, sensor.…]`; one unit alone puts the heat loss too low. |
 | Outdoor temperature | `outdoor` with `state_class: measurement`, so that it keeps daily means. | Editor, section of the heat pump. |
 | Room temperature | Recommended: `room` (and `hc2_room` … for further circuits) with `state_class: measurement`. A climate entity keeps no statistics of its temperature; without a room sensor 20 °C stands for the room. | Editor, section of each circuit. |
 | Heating days | At least 21 days with heating, at least 8 K between the coldest and the mildest of them, and days that follow one line (R² 0.7 or more). | Comes with time. |
@@ -40,6 +40,7 @@ The section **Building and costs** ends with a check of the energy signature: **
 | Room temperature | The room sensors of the circuits keep statistics; otherwise the line takes 20 °C (a warning, not a failure). |
 | Boiler | Shown with a boiler: its power keeps statistics, so its days can be left out. |
 | Heating days, outdoor range, one line | Once the prerequisites are met, the editor reads the same daily statistics as the card: at least 21 heating days, 8 K between the coldest and the mildest, R² 0.7. |
+| Days left out | Shown with too few heating days: how many days since the heat counter began were left out, and why. A day needs a daily change of the heat counter and a daily mean of the outdoor temperature. Days with cooling or boiler heat are left out, and so are days on which a cooling counter or the boiler power has no value. |
 
 When the days scatter because the heat pump or its settings changed, the check names the first day from which they follow one line: set **Energy signature from** to that day. The diagnostic report (document button on the card) has the same check, with the heating days of the card.
 

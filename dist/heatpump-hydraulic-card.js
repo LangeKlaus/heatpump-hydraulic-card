@@ -3102,7 +3102,7 @@ const HFC_I18N = {
     run_compare_aria: 'Összehasonlítás a korábbi fűtési ciklusokkal', run_duration: 'Időtartam', run_pause_before: 'Szünet előtte',
     run_cmp_none: 'Az idővonalon nincs korábbi teljes fűtési ciklus', run_cmp_after: '{kind} után',
     run_cmp_cascade: 'A teljes kaszkád működése, nem pedig az egyes kompresszoroké',
-    sec_building: 'Épület', sig_button: 'Energia-karakterisztika', sig_aria: 'Jelenítse meg az épület energia-aláírását',
+    sec_building: 'Épület', sig_button: 'Energia-karakterisztika', sig_aria: 'Megjeleníti az épület energia-karakterisztikáját',
     sig_loading: 'Az elmúlt év napi statisztikáinak betöltése…',
     sig_none: 'Még nincsenek napi statisztikák a melegről és a kültéri hőmérsékletről', sig_wait: 'Még nincs elég adat: {why}',
     sig_x: 'kültéri, napi átlag', sig_y: 'fűtési teljesítmény, napi átlag', sig_day: 'fűtési nap', sig_mild: 'nincs beszámítva',
@@ -3236,6 +3236,11 @@ const HFC_EDITOR = {
     bc_boiler_unknown: '{id} without its power: the days on which it ran cannot be left out, so the values are a guide',
     bc_days_loading: 'loading the daily statistics…', bc_days_no_data: 'no daily statistics yet',
     bc_days_ok: '{n} · ok', bc_days_few: '{n} of {need}: wait for more days with heating below 14 °C',
+    bc_left: 'Days left out', bc_left_none: '{id} has no daily values yet',
+    bc_left_heat: '{n} × no daily change of {id}, or it went back', bc_left_outdoor: '{n} × no daily mean of {id}',
+    bc_left_gap: '{n} × no daily value of {id}, so cooling or the boiler cannot be ruled out',
+    bc_left_cooling: '{n} × cooling ({id})', bc_left_boiler: '{n} × the boiler ran ({id})',
+    bc_left_mild: '{n} × hardly any heat, or 14 °C and more outside', bc_left_before: '{n} × before "Energy signature from"',
     bc_spread_small: '{n} K of {need} K: wait for colder or milder days',
     bc_line_ok: 'R² {r2} · ok', bc_line_rough: 'R² {r2} · guide value, the boiler has no power reading',
     bc_line_fit: 'heat and outdoor temperature show no relation',
@@ -3421,6 +3426,11 @@ const HFC_EDITOR = {
     bc_boiler_unknown: '{id} ohne Leistung: Tage, an denen er lief, können nicht herausfallen, die Werte sind Richtwerte',
     bc_days_loading: 'Tagesstatistik wird geladen …', bc_days_no_data: 'noch keine Tagesstatistik',
     bc_days_ok: '{n} · ok', bc_days_few: '{n} von {need}: auf mehr Heiztage unter 14 °C warten',
+    bc_left: 'Ausgelassene Tage', bc_left_none: '{id} hat noch keine Tageswerte',
+    bc_left_heat: '{n} × keine Tagesänderung von {id}, oder sie lief zurück', bc_left_outdoor: '{n} × kein Tagesmittel von {id}',
+    bc_left_gap: '{n} × kein Tageswert von {id}, Kühlen oder Kesselbetrieb ist nicht auszuschließen',
+    bc_left_cooling: '{n} × Kühlen ({id})', bc_left_boiler: '{n} × der Kessel lief ({id})',
+    bc_left_mild: '{n} × kaum Wärme oder 14 °C und mehr draußen', bc_left_before: '{n} × vor „Energiesignatur ab“',
     bc_spread_small: '{n} K von {need} K: auf kältere oder mildere Tage warten',
     bc_line_ok: 'R² {r2} · ok', bc_line_rough: 'R² {r2} · Richtwert, der Kessel hat keinen Leistungswert',
     bc_line_fit: 'Wärme und Außentemperatur zeigen keinen Zusammenhang',
@@ -4784,7 +4794,7 @@ const HFC_EDITOR = {
     pumps_absent: 'Szivattyúk, amelyek nem léteznek',
     pumps_absent_help: 'A kártya entitást keres ezekhez a szivattyúkhoz. A bejelölt szivattyú nem kerül kirajzolásra – pl. olyan esetekben, amikor az adott telepítés nem rendelkezik vele.',
     pump_primary: 'Elsődleges szivattyú', pump_hc: 'Keringetőszivattyú', pump_hcn: 'Keringetőszivattyú, {n}. kör',
-    pump_dhw: 'Melegvíz-töltőszivattyú', pump_circulation: 'Keringetőszivattyú', new_keys: 'Használd az új kulcsokat',
+    pump_dhw: 'Melegvíz-töltőszivattyú', pump_circulation: 'HMV cirkulációs szivattyú', new_keys: 'Használd az új kulcsokat',
     new_keys_help: 'Írja ezt a kártyát a csoportosított gombokkal (áramkörök, szivattyúk, tároló, idővonal…). A kártya ugyanaz marad. A 0.23-as és régebbi verziók nem tudják elolvasni őket.',
   },
 
@@ -5299,6 +5309,18 @@ const HFC_WEATHER = { learn: 28, days: 14, window: 5, range: 4, kwh: 0.5, cop: [
 // Tiles that `tile_sources` can feed: live values and computed tiles (load classes, cost, standby loss, PV share, last run, weather) have
 // no entity.
 const hfcTileSourceKey = (key) => !!HFC_TILES[key] && !HFC_TILES[key].live && !['classes', 'cost', 'loss', 'share', 'run', 'weather', 'brine_min', 'building'].includes(HFC_TILES[key].kind);
+// The members of an own tile source given as a list (#427), one counter per unit of a cascade: each of them once.
+const hfcSourceList = (v) => [...new Set([v].flat())];
+// The first entity given in `tile_sources` for a key that Home Assistant does not have, so that a check can name it.
+const hfcSourceLost = (config, hass, key) => {
+  const v = config?.tile_sources?.[key];
+  const ids = v && typeof v === 'object' && !Array.isArray(v) ? [v.total].flat() : [v].flat();
+  return ids.find((id) => id && id !== 'none' && !hass?.states?.[id]);
+};
+// The counters behind a source: itself, or every member of a sum, also of a sum of sums (heat = heating + hot water, each per unit).
+const hfcSourceParts = (src) => (src?.sum ? src.sum.flatMap(hfcSourceParts) : [src]);
+// Days or months of several counters added up: Map of time → sum over the times every one of them has.
+const hfcSumMaps = (maps) => new Map([...(maps[0]?.keys() || [])].filter((t) => maps.every((m) => m.has(t))).map((t) => [t, maps.reduce((a, m) => a + m.get(t), 0)]));
 // Periods that can be taken from the long-term statistics of a total counter: [calendar period, offset].
 const HFC_STAT_PERIODS = { today: ['day', 0], yesterday: ['day', -1], week: ['week', 0], month: ['month', 0], last_month: ['month', -1], year: ['year', 0] };
 // Home Assistant actions a tile can carry (more-info, navigate, url, toggle, perform-action …).
@@ -6224,10 +6246,17 @@ class HeatpumpFlowCard extends HTMLElement {
       Object.entries(config.tile_sources).forEach(([key, v]) => {
         if (!hfcTileSourceKey(key)) throw new Error(`tile_sources: "${key}" cannot take an entity. Available: ${Object.keys(HFC_TILES).filter(hfcTileSourceKey).join(', ')}`);
         if (v === null || v === 'none' || typeof v === 'string') return;
-        if (typeof v !== 'object' || Array.isArray(v)) throw new Error(`tile_sources.${key} must be an entity or a map of periods to entities`);
+        // A list adds up its counters; a COP or the hours per start of two units is no sum of theirs.
+        const list = (ids, name) => {
+          if (HFC_TILES[key].ratio) throw new Error(`${name} takes one entity: a ratio cannot be added up. Give the counters of heat and electricity (or hours and starts) as lists instead`);
+          if (!ids.length || !ids.every((id) => typeof id === 'string' && id && id !== 'none')) throw new Error(`${name} must be a list of entity ids`);
+        };
+        if (Array.isArray(v)) { list(v, `tile_sources.${key}`); return; }
+        if (typeof v !== 'object') throw new Error(`tile_sources.${key} must be an entity, a list of entities or a map of periods to them`);
         Object.entries(v).forEach(([period, id]) => {
           if (!HFC_PERIODS.includes(period) || period === 'now') throw new Error(`tile_sources.${key}: unknown period "${period}". Available: ${HFC_PERIODS.filter((p) => p !== 'now').join(', ')}`);
-          if (typeof id !== 'string') throw new Error(`tile_sources.${key}.${period} must be an entity id`);
+          if (Array.isArray(id)) list(id, `tile_sources.${key}.${period}`);
+          else if (typeof id !== 'string') throw new Error(`tile_sources.${key}.${period} must be an entity id or a list of them`);
         });
       });
     }
@@ -6565,16 +6594,19 @@ class HeatpumpFlowCard extends HTMLElement {
     }
     // Total counters configured directly are also tile sources. Their calendar periods come from long-term statistics.
     [['energy_total', 'energy'], ['env_energy', 'env_energy'], ['heat_total', 'heat']].forEach(([entityKey, tileKey]) => {
-      if (e[entityKey] && hass.states[e[entityKey]]) (tiles[tileKey] = tiles[tileKey] || {}).total = e[entityKey];
+      const ids = hfcSourceList(sums[entityKey] || e[entityKey]);
+      if (ids.every((id) => id && hass.states[id])) (tiles[tileKey] = tiles[tileKey] || {}).total = ids.length > 1 ? { sum: ids } : ids[0];
     });
     // Own tile sources replace the preset's for that tile (#262): an entity id is a total counter, whose calendar periods come
-    // from long-term statistics; a map names the entity of each period. null or "none" removes the tile's preset source.
+    // from long-term statistics; a map names the entity of each period. null or "none" removes the tile's preset source. A list of
+    // counters adds up, like the units of a cascade (#427), only with all of them: a part would pass for the whole.
     Object.entries(config.tile_sources || {}).forEach(([key, v]) => {
       if (!hfcTileSourceKey(key)) return;
       delete tiles[key];
-      const periods = typeof v === 'string' ? (v === 'none' ? {} : { total: v }) : (v || {});
+      const periods = typeof v === 'string' || Array.isArray(v) ? (v === 'none' ? {} : { total: v }) : (v || {});
       Object.entries(periods).forEach(([period, id]) => {
-        if (typeof id === 'string' && hass.states[id] && HFC_PERIODS.includes(period)) (tiles[key] = tiles[key] || {})[period] = id;
+        const ids = hfcSourceList(id);
+        if (ids.every((x) => typeof x === 'string' && hass.states[x]) && HFC_PERIODS.includes(period)) (tiles[key] = tiles[key] || {})[period] = ids.length > 1 ? { sum: ids } : ids[0];
       });
     });
     const presetControls = preset?.controls ? preset.controls(prefix, idx, ctx) : [];
@@ -6958,7 +6990,9 @@ class HeatpumpFlowCard extends HTMLElement {
       ]), ''] : []),
       ...(config.tile_sources ? ['Tile sources (own):', ...Object.keys(config.tile_sources).flatMap((key) => {
         const periods = Object.entries(r.tiles[key] || {});
-        return periods.length ? periods.map(([period, id]) => entityLine(`${key} ${period}`, id)) : [`- ${key}: none (entity missing or removed)`];
+        const lost = hfcSourceLost(config, hass, key);
+        return periods.length ? periods.flatMap(([period, id]) => (id.sum ? id.sum.map((x, n) => entityLine(`${key} ${period} (${n + 1} of ${id.sum.length})`, x)) : [entityLine(`${key} ${period}`, id)]))
+          : [`- ${key}: none (${lost ? `${lost} not found` : 'entity missing or removed'})`];
       }), ''] : []),
       'Quick controls:',
       ...(r.controls.length ? r.controls.map((c, n) => entityLine(`control_${n + 1}`, typeof c === 'string' ? c : c?.entity)) : ['- none']),
@@ -8854,15 +8888,16 @@ class HeatpumpFlowCard extends HTMLElement {
     if (def.kind === 'brine_min') return period === 'now' && this._brineMinId() ? { brineMin: true } : null;
     if (def.kind === 'building') return period === 'now' && this._buildingIds() ? { building: key } : null;
     const map = own || this._tileMap[key] || {};
-    // A counter the preset gives as a sum of counters ({ sum: [a, b] } per period, #634): each one resolved like a counter of its own,
-    // the tile then adds them up (and a rolling window over the days all of them have).
-    const width = own ? 0 : Math.max(0, ...Object.values(map).map((v) => (Array.isArray(v?.sum) ? v.sum.length : 0)));
-    if (width) {
-      const parts = Array.from({ length: width }, (_, j) => this._tileSource(key, period, Object.fromEntries(Object.entries(map).map(([p, v]) => [p, v?.sum ? v.sum[j] : j ? undefined : v]))));
+    // A counter given as a sum of counters ({ sum: [a, b] }, by the preset, #634, or as a list in `tile_sources`, #427): each one
+    // resolved like a counter of its own, the tile then adds them up (and a rolling window over the days all of them have). A period
+    // with an entity of its own is taken from that; the others come from the members of the total.
+    const members = own ? null : map[period] ? map[period].sum?.map((id) => ({ [period]: id })) : map.total?.sum?.map((id) => ({ total: id }));
+    if (members) {
+      const parts = members.map((m) => this._tileSource(key, period, m));
       return parts.every(Boolean) ? { sum: parts } : null;
     }
     // The entities of the default tiles (cop_heating_today …) count as "today", unless the preset maps them to another period.
-    const legacy = def.legacy && this._has(def.legacy) ? this._e[def.legacy] : null;
+    const legacy = !own && def.legacy && this._has(def.legacy) ? this._e[def.legacy] : null;
     if (period === 'today' && legacy && !Object.entries(map).some(([p, id]) => p !== 'today' && id === legacy)) return { id: legacy };
     if (map[period]) return { id: map[period] };
     const total = map.total;
@@ -9010,7 +9045,7 @@ class HeatpumpFlowCard extends HTMLElement {
   /* ---------- rolling windows and trends ---------- */
   // A source of daily statistics: one counter, or a sum of counters (electricity per use, #634) that all have them.
   _rolling(src) {
-    const daily = (s) => !!(s?.days || (s?.sum && s.sum.every((x) => x.days)));
+    const daily = (s) => hfcSourceParts(s).every((x) => x?.days);
     return daily(src) || !!(src.ratio && src.ratio.every(([s]) => daily(s))) || !!(src.envCop && src.envCop.every(daily));
   }
 
@@ -9047,7 +9082,7 @@ class HeatpumpFlowCard extends HTMLElement {
   _rollingSums(parts, length, shift = 0) {
     // A summed source adds its counters per day; the days are those every counter of every part has, so the heat and the summed
     // electricity of a COP cover the same days (Codex review of #661).
-    const groups = parts.map(([src, kind]) => (src.sum || [src]).map((s) => this._dayValues(s.days, kind, s.range ? 'max' : 'change')));
+    const groups = parts.map(([src, kind]) => hfcSourceParts(src).map((s) => this._dayValues(s.days, kind, s.range ? 'max' : 'change')));
     const maps = groups.flat();
     if (maps.some((m) => !m)) return null;
     const starts = this._dayStarts(61); const end = starts.length - 1 - shift * length;
@@ -9096,16 +9131,17 @@ class HeatpumpFlowCard extends HTMLElement {
   _weatherSource(def, period) {
     const parts = def.ratio.map((k) => [this._tileSource(k, period), HFC_TILES[k].kind]);
     const outdoor = this._st('outdoor');
-    if (!parts.every(([s]) => s?.days && !s.range) || outdoor?.attributes?.state_class !== 'measurement' || hfcTempAttr(this._e.outdoor, 'outdoor')) return null;
-    return { weather: parts.map(([s]) => s.days), period };
+    if (!parts.every(([s]) => hfcSourceParts(s).every((x) => x?.days && !x.range)) || outdoor?.attributes?.state_class !== 'measurement' || hfcTempAttr(this._e.outdoor, 'outdoor')) return null;
+    return { weather: parts.map(([s]) => hfcSourceParts(s).map((x) => x.days)), period };
   }
 
   // { cop, usual, delta, steady, unsure } of the last 7 days: the COP, the usual COP at the outdoor temperatures of these days (from the
   // weeks before), the deviation in percent and the deviation that is still noise. null while it loads or without enough days.
   _weatherCop(src) {
-    const [heat, elec] = src.weather.map((id) => this._dayValues(id, 'energy'));
+    const [heats, elecs] = src.weather.map((ids) => ids.map((id) => this._dayValues(id, 'energy')));
     const temp = this._dayValues(this._e.outdoor, '', 'mean');
-    if (!heat || !elec || !temp) return null;
+    if (![...heats, ...elecs, temp].every(Boolean)) return null;
+    const heat = hfcSumMaps(heats); const elec = hfcSumMaps(elecs);
     const f = /f/i.test(this._unit('outdoor')) ? (v) => (v - 32) / 1.8 : (v) => v;
     const W = HFC_WEATHER; const n = HFC_ROLLING[src.period];
     const starts = this._dayStarts(61).slice(0, -1);
@@ -9142,14 +9178,14 @@ class HeatpumpFlowCard extends HTMLElement {
     return { v: parseFloat(st.state) * f, f, id: p, stats: !!st.attributes?.state_class };
   }
 
-  // Energy counter with long-term statistics for the cost of a period.
-  _costStatId(period) {
+  // Energy counters with long-term statistics for the cost of a period (one, or the members of a sum), or null.
+  _costStatIds(period) {
     const counter = (id) => ['total', 'total_increasing'].includes(this._hass.states[id]?.attributes?.state_class);
-    const src = this._tileSource('energy', period);
-    if (src?.stat) return src.stat;
-    if (src?.id && counter(src.id)) return src.id;
+    const ids = hfcSourceParts(this._tileSource('energy', period)).map((s) => s?.stat || s?.id);
+    if (ids.every((id) => id && counter(id))) return ids;
     const total = this._tileMap.energy?.total;
-    return total && counter(total) ? total : null;
+    const totals = total?.sum || [total];
+    return totals.every((id) => id && counter(id)) ? totals : null;
   }
 
   // Today in the Home Assistant time zone and the midnight of any day as a timestamp.
@@ -9184,24 +9220,25 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   // Electricity × mean price per hour (per day for the year, per month in total) from the long-term statistics.
+  // Several counters are billed together: each at the price of its own hours.
   _priceBuckets(energy, price, period) {
     const range = this._periodRange(period);
     if (!range) return null;
     const [start, end, gran] = range;
     const msg = {
       type: 'recorder/statistics_during_period', start_time: start, ...(end ? { end_time: end } : {}),
-      statistic_ids: [energy, price], period: gran, types: ['change', 'mean'], units: { energy: 'kWh' },
+      statistic_ids: [...energy, price], period: gran, types: ['change', 'mean'], units: { energy: 'kWh' },
     };
-    return this._wsCached(`cost|${energy}|${price}|${period}`, msg, (res) => {
+    return this._wsCached(`cost|${energy.join(',')}|${price}|${period}`, msg, (res) => {
       const means = new Map((res?.[price] || []).map((r) => [new Date(r.start).getTime(), r.mean]));
-      let cost = 0; let kwh = 0; let last = NaN;
-      (res?.[energy] || []).forEach((r) => {
+      let cost = 0; let kwh = 0;
+      energy.forEach((id) => { let last = NaN; (res?.[id] || []).forEach((r) => {
         const p = means.get(new Date(r.start).getTime());
         // The last month leaves out the hours without a price of their own; _cost counts them at the mean of the others.
         if (period === 'last_month' && !Number.isFinite(p)) return;
         if (Number.isFinite(p)) last = p;
         if (Number.isFinite(r.change) && Number.isFinite(last)) { cost += r.change * last; kwh += r.change; }
-      });
+      }); });
       return means.size ? { cost, kwh, coarse: gran !== 'hour' } : null;
     });
   }
@@ -9213,7 +9250,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const price = this._price(spec);
     if (!price || !Number.isFinite(kwh)) return [NaN];
     if (!price.id) return [kwh * price.v];
-    const energy = price.stats && this._costStatId(period);
+    const energy = price.stats && this._costStatIds(period);
     const b = energy ? this._priceBuckets(energy, price.id, period) : null;
     if (b === undefined) return [NaN];
     if (!b) return [kwh * price.v, true];
@@ -9241,7 +9278,7 @@ class HeatpumpFlowCard extends HTMLElement {
   _tileEntity(src, period) {
     if (!src) return '';
     if (src.id || src.stat || src.days) return src.id || src.stat || src.days;
-    if (src.weather) return src.weather[0];
+    if (src.weather) return src.weather[0][0];
     if (src.history) return src.counter || this._e.defrost;
     if (src.ratio) return this._tileEntity(src.ratio[0][0], period);
     if (src.envCop) return this._tileEntity(src.envCop[0], period);
@@ -9252,7 +9289,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (src.cost) return this._tileEntity(this._tileSource('energy', period), period);
     if (src.loss) return this._lossIds()?.temps[0] || '';
     if (src.brineMin) return this._brineMinId() || '';
-    if (src.building) return this._buildingIds()?.heat || '';
+    if (src.building) return this._buildingIds()?.heat[0] || '';
     return '';
   }
 
@@ -9725,18 +9762,19 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   // Monthly COP (#480): the counters of heat (else environmental energy) and electricity whose long-term statistics give a change
-  // per calendar month. { heat, env, energy } or null; the counters of the tiles, also from `tile_sources`.
+  // per calendar month. { heat, env, energy }, each a list of counters that add up, or null; the counters of the tiles, also from
+  // `tile_sources`. A sum counts only when every member keeps statistics.
   _monthIds() {
     const counter = (key) => {
-      const id = this._tileMap?.[key]?.total;
-      return id && ['total', 'total_increasing'].includes(this._hass?.states[id]?.attributes?.state_class) ? id : null;
+      const id = this._tileMap?.[key]?.total; const ids = id?.sum || [id];
+      return ids.every((x) => x && ['total', 'total_increasing'].includes(this._hass?.states[x]?.attributes?.state_class)) ? ids : null;
     };
     // Without a heat total, the heat counters of heating and hot water (and cooling, where there is one) add up to it: EMS-ESP on
     // a Nefit EnviLine leaves its "total energy supplied" out, as it reads the heater rod's energy (#349). One part alone is not
     // all the heat, so it takes both.
     const energy = counter('energy'); const total = counter('heat');
     const parts = total ? [] : ['heat_heating', 'heat_dhw', 'heat_cooling'].map(counter);
-    const heat = total ? [total] : parts[0] && parts[1] ? [...new Set(parts.filter(Boolean))] : [];
+    const heat = total || (parts[0] && parts[1] ? [...new Set(parts.filter(Boolean).flat())] : []);
     const env = heat.length ? null : counter('env_energy');
     return energy && (heat.length || env) ? { heat, env, energy } : null;
   }
@@ -9753,9 +9791,9 @@ class HeatpumpFlowCard extends HTMLElement {
     if (!ids) return null;
     const { y, m, midnight } = this._calendar();
     const start = midnight(y, m - 12, 1);
-    const heatIds = ids.heat.length ? ids.heat : [ids.env];
+    const heatIds = ids.heat.length ? ids.heat : ids.env;
     const res = this._wsCached(`months|${heatIds.join(',')}|${ids.energy}|${start}`, {
-      type: 'recorder/statistics_during_period', start_time: start, statistic_ids: [...heatIds, ids.energy], period: 'month', types: ['change', 'sum'], units: { energy: 'kWh' },
+      type: 'recorder/statistics_during_period', start_time: start, statistic_ids: [...new Set([...heatIds, ...ids.energy])], period: 'month', types: ['change', 'sum'], units: { energy: 'kWh' },
     }, (r) => r || null);
     if (!res) return res;
     const began = (x) => typeof x.sum === 'number' && Number.isFinite(x.sum) && Math.abs(x.sum - x.change) < 1e-6;
@@ -9765,9 +9803,9 @@ class HeatpumpFlowCard extends HTMLElement {
       const first = Math.min(...rows.map((x) => x.t));
       return new Map(rows.filter((x) => !(x.t === first && began(x))).map((x) => [x.t, x.change]));
     };
-    const heat = heatIds.map(byStart); const energy = byStart(ids.energy);
-    return [...energy.keys()].filter((t) => heat.every((m) => m.has(t))).sort((a, b) => b - a).map((t) => {
-      const e = energy.get(t); const sum = heat.reduce((a, m) => a + m.get(t), 0); const h = ids.heat.length ? sum : sum + e;
+    const heat = hfcSumMaps(heatIds.map(byStart)); const energy = hfcSumMaps(ids.energy.map(byStart));
+    return [...energy.keys()].filter((t) => heat.has(t)).sort((a, b) => b - a).map((t) => {
+      const e = energy.get(t); const sum = heat.get(t); const h = ids.heat.length ? sum : sum + e;
       return { t, heat: h, energy: e, cop: e > 0 && h >= 0 ? h / e : NaN, estimated: !ids.heat.length };
     });
   }
@@ -9778,7 +9816,8 @@ class HeatpumpFlowCard extends HTMLElement {
   // days on which the boiler ran (`boiler_power`) are left out; a boiler without its power cannot be left out, so the value is a guide.
   _buildingIds() { return HeatpumpFlowCard._buildingParts(this._config, this._hass, { entities: this._e, sums: this._sums, tiles: this._tileMap }).ids; }
 
-  // What the energy signature reads (#427), and why it cannot (#681): `ids` as _buildingIds() returns them, or null; `checks`, one per
+  // What the energy signature reads (#427), and why it cannot (#681): `ids` as _buildingIds() returns them, or null (heat, dhw and
+  // cooling as lists of counters that add up, such as one per unit of a cascade); `checks`, one per
   // prerequisite: { item, level ('ok', 'warn' or 'fail'), code, id }. Heat: the heating heat counter, else the heat total less the
   // hot-water counter, or the heat total alone; each needs long-term statistics. Outdoor and room: a sensor with `state_class:
   // measurement` (a climate or weather entity keeps its temperature in an attribute, without statistics). Without a room sensor the
@@ -9786,8 +9825,8 @@ class HeatpumpFlowCard extends HTMLElement {
   static _buildingParts(config, hass, r) {
     const st = (id) => hass?.states?.[id];
     const stats = (id) => ['total', 'total_increasing'].includes(st(id)?.attributes?.state_class);
-    const tileId = (key) => r?.tiles?.[key]?.total;
-    const counter = (key) => { const id = tileId(key); return id && stats(id) ? id : null; };
+    const tileIds = (key) => { const id = r?.tiles?.[key]?.total; return id?.sum || (id ? [id] : []); };
+    const counter = (key) => { const ids = tileIds(key); return ids.length && ids.every(stats) ? ids : null; };
     const usable = (id, key) => id && !hfcTempAttr(id, key) && st(id)?.attributes?.state_class === 'measurement';
     const why = (id, key) => (!st(id) ? 'not_found' : hfcTempAttr(id, key) ? 'attr' : 'no_stats');
     const e = r?.entities || {};
@@ -9798,10 +9837,10 @@ class HeatpumpFlowCard extends HTMLElement {
     const checks = [];
     const heating = counter('heat_heating'); const total = heating ? null : counter('heat'); const dhw = total ? counter('heat_dhw') : null;
     const heat = heating || total; const outdoor = measured('outdoor');
-    if (heating) checks.push({ item: 'heat', level: 'ok', code: 'ok', id: heating });
-    else if (total) checks.push({ item: 'heat', level: dhw ? 'ok' : 'warn', code: dhw ? 'total_dhw' : 'total', id: total });
+    if (heating) checks.push({ item: 'heat', level: 'ok', code: 'ok', id: heating.join(' + ') });
+    else if (total) checks.push({ item: 'heat', level: dhw ? 'ok' : 'warn', code: dhw ? 'total_dhw' : 'total', id: total.join(' + ') });
     else {
-      const id = tileId('heat_heating') || tileId('heat');
+      const id = ['heat_heating', 'heat'].flatMap((key) => [...tileIds(key).filter((x) => !stats(x)), hfcSourceLost(config, hass, key)]).find(Boolean);
       checks.push({ item: 'heat', level: 'fail', code: id ? (st(id) ? 'no_counter' : 'not_found') : 'missing', id });
     }
     if (outdoor) checks.push({ item: 'outdoor', level: 'ok', code: 'ok', id: outdoor });
@@ -9840,7 +9879,8 @@ class HeatpumpFlowCard extends HTMLElement {
     if (sig.stage !== 'none') {
       return [...checks, { ...days, level: 'ok', code: 'ok' }, { item: 'line', level: sig.stage === 'rough' ? 'warn' : 'ok', code: sig.stage === 'rough' ? 'rough' : 'ok', r2: num(sig.r2, 2) }];
     }
-    if (sig.reason === 'days') return [...checks, { ...days, level: 'fail', code: 'few' }];
+    // Too few days: also how many were left out, and why.
+    if (sig.reason === 'days') return [...checks, { ...days, level: 'fail', code: 'few' }, ...(sig.left?.length ? [{ item: 'left', level: 'warn', code: 'left', parts: sig.left }] : [])];
     if (sig.reason === 'spread') return [...checks, { ...days, level: 'ok', code: 'ok' }, { item: 'spread', level: 'fail', code: 'small', n: num(sig.spread, 1), need: HFC_BUILDING.minSpread }];
     if (sig.reason !== 'line') return [...checks, { ...days, level: 'ok', code: 'ok' }, { item: 'line', level: 'fail', code: 'fit' }];
     const start = sig.days ? hfcSignatureStart(sig.days, config?.building_start, hass?.config?.time_zone) : '';
@@ -9849,6 +9889,7 @@ class HeatpumpFlowCard extends HTMLElement {
 
   // A line of the readiness check in words: the item's label and the text of its state, with the entity.
   static _buildingCheckText(c, L) {
+    if (c.parts) return c.parts.map((p) => HeatpumpFlowCard._buildingCheckText({ ...p, item: c.item }, L)).join('; ');
     return String(L[`bc_${c.item}_${c.code}`] || L[`bc_${c.code}`] || c.code)
       .replace(/\{(\w+)\}/g, (_, k) => ({ id: c.id || '', n: c.n ?? '', need: c.need ?? '', r2: c.r2 ?? '', date: c.date || '' }[k] ?? ''));
   }
@@ -9879,14 +9920,18 @@ class HeatpumpFlowCard extends HTMLElement {
       });
     }
     guard('months', () => {
-      const tile = (key) => this._tileMap?.[key]?.total;
-      const energy = tile('energy');
-      add('months', 'energy', total(energy) ? 'ok' : 'fail', total(energy) ? 'ok' : counter(energy), { id: energy });
+      // The counters of a tile, one or the members of a sum; what a check names when one of them does not fit.
+      const tile = (key) => { const id = this._tileMap?.[key]?.total; return id?.sum || (id ? [id] : []); };
+      const fits = (ids) => ids.length > 0 && ids.every(total);
+      const wrong = (...keys) => keys.flatMap((key) => [...tile(key).filter((id) => !total(id)), hfcSourceLost(c, this._hass, key)]).find(Boolean)
+        || keys.flatMap(tile)[0];
+      const energy = tile('energy'); const noEnergy = wrong('energy');
+      add('months', 'energy', fits(energy) ? 'ok' : 'fail', fits(energy) ? 'ok' : counter(noEnergy), { id: fits(energy) ? energy.join(' + ') : noEnergy });
       const heat = tile('heat'); const parts = ['heat_heating', 'heat_dhw'].map(tile); const env = tile('env_energy');
-      if (total(heat)) add('months', 'heat', 'ok', 'ok', { id: heat });
-      else if (parts.every(total)) add('months', 'heat', 'ok', 'parts', { id: parts.join(' + ') });
-      else if (total(env)) add('months', 'heat', 'warn', 'env', { id: env });
-      else add('months', 'heat', 'fail', counter(heat || parts.find(Boolean) || env), { id: heat || parts.find(Boolean) || env });
+      if (fits(heat)) add('months', 'heat', 'ok', 'ok', { id: heat.join(' + ') });
+      else if (parts.every(fits)) add('months', 'heat', 'ok', 'parts', { id: parts.flat().join(' + ') });
+      else if (fits(env)) add('months', 'heat', 'warn', 'env', { id: env.join(' + ') });
+      else { const id = wrong('heat', 'heat_heating', 'heat_dhw', 'env_energy'); add('months', 'heat', 'fail', counter(id), { id }); }
       if (!this._monthIds()) return;
       const rows = this._monthRows();
       if (rows === undefined) add('months', 'months', 'warn', 'loading');
@@ -9917,7 +9962,7 @@ class HeatpumpFlowCard extends HTMLElement {
         else if (!price.id) add('cost', 'price', 'ok', 'fixed', { n: price.v });
         else add('cost', 'price', price.stats ? 'ok' : 'warn', price.stats ? 'entity' : 'no_stats', { id: price.id });
         const src = this._tileSource('energy', 'today') || this._tileSource('energy', 'total');
-        const id = src?.id || src?.stat || src?.days || this._tileMap?.energy?.total || '';
+        const id = hfcSourceParts(src).map((s) => s?.id || s?.stat || s?.days).filter(Boolean).join(' + ');
         add('cost', 'energy', src ? 'ok' : 'fail', src ? 'ok' : 'missing', { id });
       });
     }
@@ -10037,7 +10082,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const { y, m, d } = this._calendar(); const day = `${y}-${m}-${d}`;
     if (this._buildingStarts?.day !== day) this._buildingStarts = { day, starts: this._dayStarts(HFC_BUILDING.days) };
     const { starts } = this._buildingStarts;
-    const list = [ids.heat, ids.dhw, ids.cooling, ids.outdoor, ...ids.rooms.flat(), ids.boiler, ...(ids.pv || [])].filter(Boolean);
+    const list = [...new Set([...ids.heat, ...(ids.dhw || []), ...(ids.cooling || []), ids.outdoor, ...ids.rooms.flat(), ids.boiler, ...(ids.pv || [])].filter(Boolean))];
     const res = this._wsCached(`building|${list.join(',')}|${starts[0]}`, {
       type: 'recorder/statistics_during_period', start_time: new Date(starts[0]).toISOString(), end_time: new Date(starts[starts.length - 1]).toISOString(),
       statistic_ids: list, period: 'day', types: ['change', 'sum', 'mean'], units: { energy: 'kWh', temperature: '°C', power: 'W' },
@@ -10050,27 +10095,42 @@ class HeatpumpFlowCard extends HTMLElement {
       const began = (x) => typeof x.sum === 'number' && Math.abs(x.sum - x.change) < 1e-6;
       return new Map(all.filter((x) => x.change >= 0 && !(x.t === first && began(x))).map((x) => [x.t, x.change]));
     };
-    const h = rows(ids.heat, 'change'); const w = ids.dhw ? rows(ids.dhw, 'change') : null; const c = ids.cooling ? rows(ids.cooling, 'change') : null;
+    // The heat of a day is the sum of its counters, on the days all of them have; cooling is looked at counter by counter.
+    const summed = (list) => hfcSumMaps(list.map((id) => rows(id, 'change')));
+    const h = summed(ids.heat); const w = ids.dhw ? summed(ids.dhw) : null; const c = (ids.cooling || []).map((id) => ({ day: rows(id, 'change'), id }));
     const out = rows(ids.outdoor, 'mean'); const rooms = ids.rooms.map((g) => g.map((id) => rows(id, 'mean'))); const b = ids.boiler ? rows(ids.boiler, 'mean') : null;
     const pv = ids.pv ? ids.pv.map((id) => rows(id, 'mean')) : null;
     // From the first row of a cooling counter or boiler sensor on, a day without its value cannot be shown to be free of cooling or
     // boiler heat, so it stays out (Codex review of #664); before it the sensor did not exist yet.
     const since = (id) => Math.min(...(res[id] || []).map((x) => new Date(x.start).getTime()));
-    const cFrom = ids.cooling ? since(ids.cooling) : Infinity; const bFrom = ids.boiler ? since(ids.boiler) : Infinity;
+    c.forEach((x) => { x.from = since(x.id); }); const bFrom = ids.boiler ? since(ids.boiler) : Infinity;
     const mean = (list) => (list.length ? list.reduce((a, v) => a + v, 0) / list.length : NaN);
     const days = [];
+    // Why a day is left out, for the readiness check (#427): [{ code, id, n }], counted after the first day on which every heat counter
+    // has a row; that day itself is only part of a day.
+    const left = []; const counters = [...ids.heat, ...(ids.dhw || [])]; const hFrom = Math.max(...counters.map(since));
+    if (!Number.isFinite(hFrom)) left.push({ code: 'none', id: counters.find((id) => !Number.isFinite(since(id))), n: 0 });
+    const changes = new Map(counters.map((id) => [id, rows(id, 'change')]));
+    const skip = (t, code, id) => {
+      if (!(t > hFrom)) return;
+      const hit = left.find((x) => x.code === code && x.id === id);
+      if (hit) hit.n += 1; else left.push({ code, id, n: 1 });
+    };
     starts.slice(0, -1).forEach((t, i) => {
-      if (!h.has(t) || !out.has(t) || (w && !w.has(t))) return;
-      if ((c && t >= cFrom && !c.has(t)) || (b && t >= bFrom && !b.has(t))) return;
-      if ((c?.get(t) || 0) > HFC_BUILDING.coolKwh || (b?.get(t) || 0) > HFC_BUILDING.boilerW) return;
+      if (!h.has(t) || (w && !w.has(t))) { skip(t, 'heat', counters.find((id) => !changes.get(id).has(t))); return; }
+      if (!out.has(t)) { skip(t, 'outdoor', ids.outdoor); return; }
+      const gap = c.find((x) => t >= x.from && !x.day.has(t))?.id || (b && t >= bFrom && !b.has(t) ? ids.boiler : '');
+      if (gap) { skip(t, 'gap', gap); return; }
+      if (c.reduce((a, x) => a + (x.day.get(t) || 0), 0) > HFC_BUILDING.coolKwh) { skip(t, 'cooling', ids.cooling.join(' + ')); return; }
+      if ((b?.get(t) || 0) > HFC_BUILDING.boilerW) { skip(t, 'boiler', ids.boiler); return; }
       const value = h.get(t) - (w ? w.get(t) : 0);
-      if (value < 0) return;
+      if (value < 0) { skip(t, 'heat', ids.heat.join(' + ')); return; }
       const room = rooms.map((g) => mean(g.filter((x) => x.has(t)).map((x) => x.get(t)))).filter(Number.isFinite);
       days.push({ t, hours: (starts[i + 1] - t) / 3600000, heat: value, outdoor: out.get(t), room: mean(room),
         pv: pv && pv.every((x) => x.has(t)) ? pv.reduce((a, x) => a + x.get(t), 0) : NaN });
     });
     if (!days.length && !Object.keys(res).length) return null;
-    return { days, ids };
+    return { days, ids, left };
   }
 
   // Energy signature of the building (#427): undefined while the statistics load, null without the data. With a boiler whose power
@@ -10088,7 +10148,9 @@ class HeatpumpFlowCard extends HTMLElement {
       from = d.days.find((x) => key.format(x.t) >= start)?.t ?? Number.MAX_SAFE_INTEGER;
     }
     const sig = hfcEnergySignature(d.days, { from });
-    return { ...sig, stage: sig.stage === 'ok' && d.ids.boilerUnknown ? 'rough' : sig.stage, source: d.ids.source, boilerUnknown: d.ids.boilerUnknown, days: d.days };
+    const before = d.days.filter((x) => x.t < (from ?? -Infinity)).length; const mild = d.days.length - before - sig.n;
+    const left = [...d.left, ...(before ? [{ code: 'before', n: before }] : []), ...(mild ? [{ code: 'mild', n: mild }] : [])];
+    return { ...sig, left, stage: sig.stage === 'ok' && d.ids.boilerUnknown ? 'rough' : sig.stage, source: d.ids.source, boilerUnknown: d.ids.boilerUnknown, days: d.days };
   }
 
   // [value, note] of a building tile: the note goes into the label. While the statistics load "…"; without a value "–" and why.
@@ -10549,6 +10611,14 @@ class HeatpumpFlowCard extends HTMLElement {
       && parseFloat(getComputedStyle(el).fontSize) < min - 0.01 && !el.matches(HFC_MIN_KEEP));
     const small = below.filter((el) => !el.matches(HFC_MIN_DROP));
     below.forEach((el) => el.classList.add(el.matches(HFC_MIN_DROP) ? 'nf-drop' : 'nf-small'));
+    // A unit at the buffer whose values are all left out shows only its name, in the larger phone size: in the middle of the box, not
+    // over its upper edge (#731).
+    const ub = this._$('t-ub-name');
+    if (ub) {
+      const g = HeatpumpFlowCard._bufferUnitGeo(this._config.units[this._parts.unitBuf - 1]);
+      const bare = !!key && ['status', 'power', 'cop'].every((k) => { const el = this._$(`t-ub-${k}`); return !el?.textContent.trim() || el.classList.contains('nf-small'); });
+      ub.setAttribute('y', bare ? Math.round(g.fanY + parseFloat(getComputedStyle(ub).fontSize) * 0.35) : g.ys[0]);
+    }
     const line = this._$('nf-hidden'); if (!line) return;
     const i = this._i; const n = small.length; const open = !!this._nfOpen;
     // Each left-out label with the name the card gives its value (the label itself often shows only the value); a tap opens its

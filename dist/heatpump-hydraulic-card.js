@@ -893,10 +893,12 @@ const HFC_PRESETS = {
         dhw_target: s('boiler_dhw_settemp', 'boiler_wwsettemp', 'boiler_dhw_seltemp', 'boiler_wwseltemp').concat(`number.${x}boiler_dhw_seltemp`,
           `number.${x}boiler_wwseltemp`, `number.${x}boiler_dhw_selected_temperature`),
         circulation: circPump !== undefined && circPump !== 'on' ? undefined : b('dhw_circ', 'wwcirc').concat(sw('dhw_circ', 'wwcirc', 'dhw_circulation_active')),
-        // The indoor unit's own circuit pump PC1 drives the first circuit (WLW, #224): on/off where reported, else its rate in %.
+        // The indoor unit's own circuit pump PC1 drives the first circuit (WLW, #224): on/off where reported, else its rate in %. On
+        // such a unit the boiler's "heating pump" is PC0, the pump of the heat pump (boiler.cpp: heatingPump_ from the UBA monitor
+        // telegram), so PC1 comes first there (#718); without TC1 the heating pump stays the circuit pump.
         hc_pump: [`binary_sensor.${x}mixer_${hc}_pumpstatus`, `sensor.${x}mixer_${hc}_pumpstatus`, `switch.${x}mixer_${hc}_pumpstatus`,
-          ...(i.hc === 1 ? [`binary_sensor.${x}boiler_heating_pump`, `binary_sensor.${x}boiler_heatingpump`] : []),
-          ...(tc1 && i.hc === 1 ? b('pc1on', 'pc1').concat(s('boiler_pc1rate', 'boiler_pc1_rate')) : [])],
+          ...(tc1 && i.hc === 1 ? b('pc1on', 'pc1').concat(s('boiler_pc1rate', 'boiler_pc1_rate')) : []),
+          ...(i.hc === 1 ? [`binary_sensor.${x}boiler_heating_pump`, `binary_sensor.${x}boiler_heatingpump`] : [])],
         // Only a reported PC1 flow: a candidate id without an entity would draw an empty flow-rate label at the circuit.
         hc_volume: tc1 && i.hc === 1 ? s('boiler_pc1flow', 'boiler_flow_pc1').find((id) => ctx?.state(id) !== undefined) : undefined,
         hc_flow: s(`mixer_${hc}_flowtemphc`).concat(tc1 && i.hc === 1 ? s('boiler_curflowtemp', 'boiler_current_flow_temperature') : []),
@@ -8138,8 +8140,10 @@ class HeatpumpFlowCard extends HTMLElement {
     // Heights in the hot-water zone, which a combined storage can make smaller (storage_dhw_share, #316); the zone line at CZ.z.
     const CZ = P.combined ? this._csZone() : { z: 280, y: (v) => v };
     const coilEnd = CZ.y(200); const coilStep = (coilEnd - 80) / 6;
-    const coilPath = `M520 80 H600${[1, 2, 3, 4, 5, 6].map((k) => ` L540 ${+(80 + k * coilStep).toFixed(1)} H${k === 6 ? 520 : 600}`).join('')}`;
     const rlDhw = CZ.y(215);
+    // The coil starts at the flow port (y 80) and its last turn leads down to the return port, so it meets the return pipe (#685);
+    // the turns themselves end above the bottom value of the tank.
+    const coilPath = `M520 80 H600${[1, 2, 3, 4, 5, 6].map((k) => ` L540 ${+(80 + k * coilStep).toFixed(1)} H${k === 6 ? `528 V${rlDhw} H520` : 600}`).join('')}`;
 
     this._setRootHtml(`
       <style>${HeatpumpFlowCard.styles}</style>
@@ -13289,7 +13293,11 @@ class HeatpumpFlowCard extends HTMLElement {
 
 HeatpumpFlowCard.styles = `
   :host { display: block; --hfc-muted: var(--secondary-text-color, #888); }
-  ha-card { padding: 12px 12px 8px; overflow: hidden; background: var(--card-background-color, #fff); }
+  /* With theme: auto the card surface is Home Assistant's own: ha-card takes --ha-card-background, the backdrop filter, border and
+     shadow of the theme, and card-mod styles reach it (#720). Night and contrast bring their own background; fullscreen stays opaque
+     over its dark backdrop. */
+  ha-card { padding: 12px 12px 8px; overflow: hidden; }
+  ha-card.theme-night, ha-card.theme-contrast, ha-card.fullscreen { background: var(--card-background-color, #fff); }
   .fullscreen-backdrop { position: fixed; inset: 0; z-index: 2147483645; background: rgba(0,0,0,.62); }
   /* The top-layer container covers the viewport without a look of its own; the user-agent popover styles are reset. */
   .fullscreen-layer { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0;

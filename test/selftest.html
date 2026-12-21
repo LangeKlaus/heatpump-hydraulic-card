@@ -9447,8 +9447,8 @@
     check(/dhw_top:\d+ .*dhw_bottom:(\d+)/.test(s30.sensors) && +s30.sensors.match(/dhw_bottom:(\d+)/)[1] === s30.bottom,
       `30 %: the sensor heights of the colour gradient follow the values (${s30.sensors})`);
     const coil30 = await drawn({ ...small.config, dhw_type: 'coil' }, small);
-    const coilEnd = +coil30.coil.match(/L540 ([\d.]+) H520$/)[1];
-    check(coilEnd < 184 && coil30.coil.startsWith('M520 80 H600'), `30 %: the coil ends above the zone line (y ${coilEnd})`);
+    const [, coilEnd, coilPort] = (coil30.coil.match(/L540 ([\d.]+) H528 V([\d.]+) H520$/) || []).map(Number);
+    check(coilEnd < 184 && coilPort < 184 && coil30.coil.startsWith('M520 80 H600'), `30 %: the coil and its way to the return port end above the zone line (y ${coilEnd}, port ${coilPort})`);
     const tt30 = await drawn({ ...small.config, dhw_type: 'tank_in_tank' }, small);
     check(72 + +tt30.inner < 184, `30 %: the inner tank ends above the zone line (height ${tt30.inner})`);
     const s55 = await drawn(big.config, big);
@@ -12174,6 +12174,60 @@
     idle.remove();
     const missingDe = Object.keys(HFC_I18N.en).filter((k) => /^why_/.test(k) && !HFC_I18N.de[k]);
     check(!missingDe.length, `#681: every why text has a German version (${missingDe.join(', ')})`);
+  }
+
+  // 78. #720: with theme: auto the card surface is Home Assistant's own, so a theme's --ha-card-background (Liquid Glass, card-mod)
+  // reaches it; night and contrast keep their own background. A stand-in for ha-card takes the background as Home Assistant's does.
+  {
+    if (!customElements.get('ha-card')) {
+      customElements.define('ha-card', class extends HTMLElement {
+        constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<style>:host { display: block; background: var(--ha-card-background, var(--card-background-color, white)); }</style><slot></slot>'; }
+      });
+    }
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    const bg = async (theme) => {
+      const card = mount({ ...lam.config, theme }, hassOf(toStates(lam.states('heat')), lam.registry || {}, lam.energy, lam));
+      card.style.setProperty('--ha-card-background', 'rgba(10, 20, 30, 0.4)'); await wait(20);
+      const value = getComputedStyle(card.shadowRoot.querySelector('ha-card')).backgroundColor;
+      card.remove();
+      return value;
+    };
+    const auto = await bg('auto'); const night = await bg('night'); const contrast = await bg('contrast');
+    check(auto === 'rgba(10, 20, 30, 0.4)', `#720: theme auto takes the theme's card background (${auto})`);
+    check(night === 'rgb(17, 24, 39)' && contrast === 'rgb(255, 255, 255)', `#720: night and contrast keep their own background (${night} / ${contrast})`);
+  }
+
+  // 79. #718: on an EMS-ESP indoor unit with TC1 the boiler's heating pump is PC0, the pump of the heat pump; the first circuit's pump
+  // is PC1, also when the heating pump is reported. Without TC1 the heating pump stays the circuit pump.
+  {
+    const base = { 'sensor.boiler_hpactivity': 'heating', 'sensor.boiler_hptc0': ['27', '°C'], 'sensor.boiler_curflowtemp': ['30.2', '°C'],
+      'binary_sensor.boiler_heatingpump': 'on', 'binary_sensor.boiler_pc1on': 'on' };
+    const resolve = (extra) => {
+      const states = toStates({ ...base, ...extra });
+      return C._resolve({ preset: 'emsesp' }, hassOf(states, Object.fromEntries(Object.keys(states).map((id) => [id, { platform: 'mqtt' }])))).entities;
+    };
+    const wlw = resolve({ 'sensor.boiler_hptc1': ['31.5', '°C'] });
+    check(wlw.hc_pump === 'binary_sensor.boiler_pc1on', `#718: with TC1 the circuit pump is PC1, not the heating pump PC0 (${wlw.hc_pump})`);
+    const noTc1 = resolve({});
+    check(noTc1.hc_pump === 'binary_sensor.boiler_heatingpump', `#718: without TC1 the heating pump stays the circuit pump (${noTc1.hc_pump})`);
+  }
+
+  // 80. #685: the hot-water coil starts at the flow port and ends at the return port of the tank, with a separate tank and in the
+  // hot-water zone of a combined storage, also a smaller one.
+  {
+    const lam = setups.find((x) => x.config.preset === 'lambda');
+    const ends = async (extra) => {
+      const card = mount({ ...lam.config, ...extra }, hassOf(toStates(lam.states('dhw')), lam.registry || {}, lam.energy, lam)); await wait(20);
+      const coil = card.shadowRoot.getElementById('coil'); const rl = card.shadowRoot.getElementById('p-rl-dhw'); const vl = card.shadowRoot.getElementById('p-vl-dhw');
+      const out = coil && rl && vl ? { end: coil.getPointAtLength(coil.getTotalLength()), start: coil.getPointAtLength(0), rl: rl.getPointAtLength(0), vl: vl.getPointAtLength(vl.getTotalLength()) } : null;
+      card.remove();
+      return out;
+    };
+    for (const [name, extra] of [['separate tank', {}], ['combined storage', { storage: 'combined' }], ['combined, 35 % hot water', { storage: 'combined', storage_dhw_share: 35 }]]) {
+      const p = await ends(extra);
+      const at = (a, b) => a && b && Math.hypot(a.x - b.x, a.y - b.y) < 0.5;
+      check(p && at(p.end, p.rl) && at(p.start, p.vl), `#685: ${name}: the coil runs from the flow port to the return port (${p && `${p.start.x},${p.start.y} → ${p.end.x},${p.end.y}; ports ${p.vl.x},${p.vl.y} / ${p.rl.x},${p.rl.y}`})`);
+    }
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

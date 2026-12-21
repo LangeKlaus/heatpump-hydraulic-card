@@ -3009,7 +3009,7 @@ const HFC_I18N = {
     run_compare_aria: 'Összehasonlítás a korábbi fűtési ciklusokkal', run_duration: 'Időtartam', run_pause_before: 'Szünet előtte',
     run_cmp_none: 'Az idővonalon nincs korábbi teljes fűtési ciklus', run_cmp_after: '{kind} után',
     run_cmp_cascade: 'A teljes kaszkád működése, nem pedig az egyes kompresszoroké',
-    sec_building: 'Épület', sig_button: 'Energia-karakterisztika', sig_aria: 'Jelenítse meg az épület energia-aláírását',
+    sec_building: 'Épület', sig_button: 'Energia-karakterisztika', sig_aria: 'Megjeleníti az épület energia-karakterisztikáját',
     sig_loading: 'Az elmúlt év napi statisztikáinak betöltése…',
     sig_none: 'Még nincsenek napi statisztikák a melegről és a kültéri hőmérsékletről', sig_wait: 'Még nincs elég adat: {why}',
     sig_x: 'kültéri, napi átlag', sig_y: 'fűtési teljesítmény, napi átlag', sig_day: 'fűtési nap', sig_mild: 'nincs beszámítva',
@@ -3143,6 +3143,11 @@ const HFC_EDITOR = {
     bc_boiler_unknown: '{id} without its power: the days on which it ran cannot be left out, so the values are a guide',
     bc_days_loading: 'loading the daily statistics…', bc_days_no_data: 'no daily statistics yet',
     bc_days_ok: '{n} · ok', bc_days_few: '{n} of {need}: wait for more days with heating below 14 °C',
+    bc_left: 'Days left out', bc_left_none: '{id} has no daily values yet',
+    bc_left_heat: '{n} × no daily change of {id}, or it went back', bc_left_outdoor: '{n} × no daily mean of {id}',
+    bc_left_gap: '{n} × no daily value of {id}, so cooling or the boiler cannot be ruled out',
+    bc_left_cooling: '{n} × cooling ({id})', bc_left_boiler: '{n} × the boiler ran ({id})',
+    bc_left_mild: '{n} × hardly any heat, or 14 °C and more outside', bc_left_before: '{n} × before "Energy signature from"',
     bc_spread_small: '{n} K of {need} K: wait for colder or milder days',
     bc_line_ok: 'R² {r2} · ok', bc_line_rough: 'R² {r2} · guide value, the boiler has no power reading',
     bc_line_fit: 'heat and outdoor temperature show no relation',
@@ -3328,6 +3333,11 @@ const HFC_EDITOR = {
     bc_boiler_unknown: '{id} ohne Leistung: Tage, an denen er lief, können nicht herausfallen, die Werte sind Richtwerte',
     bc_days_loading: 'Tagesstatistik wird geladen …', bc_days_no_data: 'noch keine Tagesstatistik',
     bc_days_ok: '{n} · ok', bc_days_few: '{n} von {need}: auf mehr Heiztage unter 14 °C warten',
+    bc_left: 'Ausgelassene Tage', bc_left_none: '{id} hat noch keine Tageswerte',
+    bc_left_heat: '{n} × keine Tagesänderung von {id}, oder sie lief zurück', bc_left_outdoor: '{n} × kein Tagesmittel von {id}',
+    bc_left_gap: '{n} × kein Tageswert von {id}, Kühlen oder Kesselbetrieb ist nicht auszuschließen',
+    bc_left_cooling: '{n} × Kühlen ({id})', bc_left_boiler: '{n} × der Kessel lief ({id})',
+    bc_left_mild: '{n} × kaum Wärme oder 14 °C und mehr draußen', bc_left_before: '{n} × vor „Energiesignatur ab“',
     bc_spread_small: '{n} K von {need} K: auf kältere oder mildere Tage warten',
     bc_line_ok: 'R² {r2} · ok', bc_line_rough: 'R² {r2} · Richtwert, der Kessel hat keinen Leistungswert',
     bc_line_fit: 'Wärme und Außentemperatur zeigen keinen Zusammenhang',
@@ -4691,7 +4701,7 @@ const HFC_EDITOR = {
     pumps_absent: 'Szivattyúk, amelyek nem léteznek',
     pumps_absent_help: 'A kártya entitást keres ezekhez a szivattyúkhoz. A bejelölt szivattyú nem kerül kirajzolásra – pl. olyan esetekben, amikor az adott telepítés nem rendelkezik vele.',
     pump_primary: 'Elsődleges szivattyú', pump_hc: 'Keringetőszivattyú', pump_hcn: 'Keringetőszivattyú, {n}. kör',
-    pump_dhw: 'Melegvíz-töltőszivattyú', pump_circulation: 'Keringetőszivattyú', new_keys: 'Használd az új kulcsokat',
+    pump_dhw: 'Melegvíz-töltőszivattyú', pump_circulation: 'HMV cirkulációs szivattyú', new_keys: 'Használd az új kulcsokat',
     new_keys_help: 'Írja ezt a kártyát a csoportosított gombokkal (áramkörök, szivattyúk, tároló, idővonal…). A kártya ugyanaz marad. A 0.23-as és régebbi verziók nem tudják elolvasni őket.',
   },
 
@@ -9776,7 +9786,8 @@ class HeatpumpFlowCard extends HTMLElement {
     if (sig.stage !== 'none') {
       return [...checks, { ...days, level: 'ok', code: 'ok' }, { item: 'line', level: sig.stage === 'rough' ? 'warn' : 'ok', code: sig.stage === 'rough' ? 'rough' : 'ok', r2: num(sig.r2, 2) }];
     }
-    if (sig.reason === 'days') return [...checks, { ...days, level: 'fail', code: 'few' }];
+    // Too few days: also how many were left out, and why.
+    if (sig.reason === 'days') return [...checks, { ...days, level: 'fail', code: 'few' }, ...(sig.left?.length ? [{ item: 'left', level: 'warn', code: 'left', parts: sig.left }] : [])];
     if (sig.reason === 'spread') return [...checks, { ...days, level: 'ok', code: 'ok' }, { item: 'spread', level: 'fail', code: 'small', n: num(sig.spread, 1), need: HFC_BUILDING.minSpread }];
     if (sig.reason !== 'line') return [...checks, { ...days, level: 'ok', code: 'ok' }, { item: 'line', level: 'fail', code: 'fit' }];
     const start = sig.days ? hfcSignatureStart(sig.days, config?.building_start, hass?.config?.time_zone) : '';
@@ -9785,6 +9796,7 @@ class HeatpumpFlowCard extends HTMLElement {
 
   // A line of the readiness check in words: the item's label and the text of its state, with the entity.
   static _buildingCheckText(c, L) {
+    if (c.parts) return c.parts.map((p) => HeatpumpFlowCard._buildingCheckText({ ...p, item: c.item }, L)).join('; ');
     return String(L[`bc_${c.item}_${c.code}`] || L[`bc_${c.code}`] || c.code)
       .replace(/\{(\w+)\}/g, (_, k) => ({ id: c.id || '', n: c.n ?? '', need: c.need ?? '', r2: c.r2 ?? '', date: c.date || '' }[k] ?? ''));
   }
@@ -10001,18 +10013,31 @@ class HeatpumpFlowCard extends HTMLElement {
     c.forEach((x) => { x.from = since(x.id); }); const bFrom = ids.boiler ? since(ids.boiler) : Infinity;
     const mean = (list) => (list.length ? list.reduce((a, v) => a + v, 0) / list.length : NaN);
     const days = [];
+    // Why a day is left out, for the readiness check (#427): [{ code, id, n }], counted after the first day on which every heat counter
+    // has a row; that day itself is only part of a day.
+    const left = []; const counters = [...ids.heat, ...(ids.dhw || [])]; const hFrom = Math.max(...counters.map(since));
+    if (!Number.isFinite(hFrom)) left.push({ code: 'none', id: counters.find((id) => !Number.isFinite(since(id))), n: 0 });
+    const changes = new Map(counters.map((id) => [id, rows(id, 'change')]));
+    const skip = (t, code, id) => {
+      if (!(t > hFrom)) return;
+      const hit = left.find((x) => x.code === code && x.id === id);
+      if (hit) hit.n += 1; else left.push({ code, id, n: 1 });
+    };
     starts.slice(0, -1).forEach((t, i) => {
-      if (!h.has(t) || !out.has(t) || (w && !w.has(t))) return;
-      if (c.some((x) => t >= x.from && !x.day.has(t)) || (b && t >= bFrom && !b.has(t))) return;
-      if (c.reduce((a, x) => a + (x.day.get(t) || 0), 0) > HFC_BUILDING.coolKwh || (b?.get(t) || 0) > HFC_BUILDING.boilerW) return;
+      if (!h.has(t) || (w && !w.has(t))) { skip(t, 'heat', counters.find((id) => !changes.get(id).has(t))); return; }
+      if (!out.has(t)) { skip(t, 'outdoor', ids.outdoor); return; }
+      const gap = c.find((x) => t >= x.from && !x.day.has(t))?.id || (b && t >= bFrom && !b.has(t) ? ids.boiler : '');
+      if (gap) { skip(t, 'gap', gap); return; }
+      if (c.reduce((a, x) => a + (x.day.get(t) || 0), 0) > HFC_BUILDING.coolKwh) { skip(t, 'cooling', ids.cooling.join(' + ')); return; }
+      if ((b?.get(t) || 0) > HFC_BUILDING.boilerW) { skip(t, 'boiler', ids.boiler); return; }
       const value = h.get(t) - (w ? w.get(t) : 0);
-      if (value < 0) return;
+      if (value < 0) { skip(t, 'heat', ids.heat.join(' + ')); return; }
       const room = rooms.map((g) => mean(g.filter((x) => x.has(t)).map((x) => x.get(t)))).filter(Number.isFinite);
       days.push({ t, hours: (starts[i + 1] - t) / 3600000, heat: value, outdoor: out.get(t), room: mean(room),
         pv: pv && pv.every((x) => x.has(t)) ? pv.reduce((a, x) => a + x.get(t), 0) : NaN });
     });
     if (!days.length && !Object.keys(res).length) return null;
-    return { days, ids };
+    return { days, ids, left };
   }
 
   // Energy signature of the building (#427): undefined while the statistics load, null without the data. With a boiler whose power
@@ -10030,7 +10055,9 @@ class HeatpumpFlowCard extends HTMLElement {
       from = d.days.find((x) => key.format(x.t) >= start)?.t ?? Number.MAX_SAFE_INTEGER;
     }
     const sig = hfcEnergySignature(d.days, { from });
-    return { ...sig, stage: sig.stage === 'ok' && d.ids.boilerUnknown ? 'rough' : sig.stage, source: d.ids.source, boilerUnknown: d.ids.boilerUnknown, days: d.days };
+    const before = d.days.filter((x) => x.t < (from ?? -Infinity)).length; const mild = d.days.length - before - sig.n;
+    const left = [...d.left, ...(before ? [{ code: 'before', n: before }] : []), ...(mild ? [{ code: 'mild', n: mild }] : [])];
+    return { ...sig, left, stage: sig.stage === 'ok' && d.ids.boilerUnknown ? 'rough' : sig.stage, source: d.ids.source, boilerUnknown: d.ids.boilerUnknown, days: d.days };
   }
 
   // [value, note] of a building tile: the note goes into the label. While the statistics load "…"; without a value "–" and why.
@@ -10491,6 +10518,14 @@ class HeatpumpFlowCard extends HTMLElement {
       && parseFloat(getComputedStyle(el).fontSize) < min - 0.01 && !el.matches(HFC_MIN_KEEP));
     const small = below.filter((el) => !el.matches(HFC_MIN_DROP));
     below.forEach((el) => el.classList.add(el.matches(HFC_MIN_DROP) ? 'nf-drop' : 'nf-small'));
+    // A unit at the buffer whose values are all left out shows only its name, in the larger phone size: in the middle of the box, not
+    // over its upper edge (#731).
+    const ub = this._$('t-ub-name');
+    if (ub) {
+      const g = HeatpumpFlowCard._bufferUnitGeo(this._config.units[this._parts.unitBuf - 1]);
+      const bare = !!key && ['status', 'power', 'cop'].every((k) => { const el = this._$(`t-ub-${k}`); return !el?.textContent.trim() || el.classList.contains('nf-small'); });
+      ub.setAttribute('y', bare ? Math.round(g.fanY + parseFloat(getComputedStyle(ub).fontSize) * 0.35) : g.ys[0]);
+    }
     const line = this._$('nf-hidden'); if (!line) return;
     const i = this._i; const n = small.length; const open = !!this._nfOpen;
     // Each left-out label with the name the card gives its value (the label itself often shows only the value); a tap opens its

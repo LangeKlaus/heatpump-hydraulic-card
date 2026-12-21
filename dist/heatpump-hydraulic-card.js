@@ -694,12 +694,14 @@ const HFC_PRESETS = {
     hc_mode_map: { heat: 'heating', cool: 'cooling', off: 'off', auto: 'idle' },
   },
 
-  // Solarfocus (VampAir, Therminator, Pellet Elegance, Ecotop) via the home-assistant-solarfocus integration (HACS). Entities
-  // are found by translation_key, so entity ids and the Home Assistant language do not matter. The integration builds
-  // translation keys as "<prefix>_<key>" without a component index (hp = heat pump, bu = buffer, bo = boiler, hc = heating
-  // circuit, see entity.py's create_description) - a second heating circuit or boiler would share the first one's keys, so
-  // this preset only resolves the first of each (auto_circuits: false); a multi-circuit installation needs the device-id
-  // based resolution bosch_buderus_heating has (hfcPointT).
+  // Solarfocus VampAir via the home-assistant-solarfocus integration (HACS). Detection needs hp_vampair_state, a heat-pump
+  // register the library only has on a VampAir system - a Therminator, Pellet Elegance or Ecotop (biomass/pellet systems the
+  // same integration also supports) is never detected by this preset. Entities are found by translation_key, so entity ids
+  // and the Home Assistant language do not matter. The integration builds translation keys as "<prefix>_<key>" without a
+  // component index (hp = heat pump, bu = buffer, bo = boiler, hc = heating circuit, see entity.py's create_description) -
+  // a second heating circuit or boiler would share the first one's keys, so this preset only resolves the first of each
+  // (auto_circuits: false); a multi-circuit installation needs the device-id based resolution bosch_buderus_heating has
+  // (hfcPointT).
   solarfocus: {
     name: 'Solarfocus (home-assistant-solarfocus)',
     tested: true,
@@ -708,6 +710,9 @@ const HFC_PRESETS = {
     entities: (p, i, ctx) => {
       const s = (tk) => ctx.key('solarfocus', 'sensor', tk);
       const b = (tk) => ctx.key('solarfocus', 'binary_sensor', tk);
+      // The integration's translation keys carry no component index, so a second heating circuit would resolve to the same
+      // entities as the first one instead of being left unmapped; only circuit 1's keys are returned.
+      const one = (id) => (i.hc === 1 ? id : undefined);
       return {
         // vampair_state is the controller's single combined status register; mode drives the animation, status the text.
         mode: s('hp_vampair_state'),
@@ -735,11 +740,16 @@ const HFC_PRESETS = {
         // schedule setting and does not fit this role.
         buffer_mode: s('bu_state'),
         solar_collector: s('so_collector_temperature_1'),
-        hc_mode: ctx.key('solarfocus', 'select', 'hc_heating_mode'),
-        hc_pump: b('hc_circulator_pump'),
-        hc_mixer: s('hc_mixer_valve'),
-        room: s('hc_room_temperature'),
-        room_target: ctx.key('solarfocus', 'number', 'hc_target_room_temperature'),
+        // hc_thermostat has no flow sensor of its own, but its current_temperature attribute reports the circuit's supply
+        // temperature - confirmed against a live installation.
+        hc_flow: one(ctx.key('solarfocus', 'climate', 'hc_thermostat')),
+        // hc_state is the circuit's live state; hc_heating_mode is only the configured scope (which modes it may run) and
+        // keeps reporting "heating" even while the circuit's pump is off.
+        hc_mode: one(s('hc_state')),
+        hc_pump: one(b('hc_circulator_pump')),
+        hc_mixer: one(s('hc_mixer_valve')),
+        room: one(s('hc_room_temperature')),
+        room_target: one(ctx.key('solarfocus', 'number', 'hc_target_room_temperature')),
       };
     },
     // hp_vampair_state (the integration's translations/en.json): 0 standby, 1 heating, 2 heating mode / drinking water
@@ -752,24 +762,29 @@ const HFC_PRESETS = {
       8: 'heating', 9: 'off', 10: 'cooling', 11: 'heating', 12: 'off',
     },
     // bu_state (the integration's translations/en.json): the buffer's operating state. Chimney-sweeper, heat-dissipation
-    // and pump-test-run states are left unmapped (rare/maintenance, no clear card equivalent). A VampAir on the
-    // eco manager-touch reports 0-7 (confirmed live: 2 while the buffer charges); the integration's enum also
-    // declares 200-208 for other controller generations (Therminator, Pellet Elegance, Ecotop), offset by +200
-    // with the same meaning at each position - both are mapped so the preset works across the whole product line.
+    // and pump-test-run states are left unmapped (rare/maintenance, no clear card equivalent). A VampAir on the eco
+    // manager-touch reports 0-7 (confirmed live: 2 while the buffer charges); the integration's enum also declares 200-208
+    // for other controller generations, offset by +200 with the same meaning at most positions - 207 is the exception
+    // ("RLA-Pump test run active", not drinking-water charging) and is left out. This preset only ever detects a VampAir
+    // (see the file header), so the 200+ side is mapped defensively rather than from a tested installation.
     buffer_mode_map: {
       1: 'idle', 2: 'heating', 3: 'frost', 7: 'dhw',
-      201: 'idle', 202: 'heating', 203: 'frost', 207: 'dhw',
+      201: 'idle', 202: 'heating', 203: 'frost',
     },
     // bo_state; sensor-fault codes and rare maintenance states (chimney sweeper, block protection, disconnection) are left
-    // unmapped. Same +200 split as buffer_mode_map above, for the same reason (confirmed live on an eco manager-touch:
-    // state 1 "Bereitschaft" while idle).
+    // unmapped. Same +200 split as buffer_mode_map above, confirmed live on an eco manager-touch: state 1 "Bereitschaft"
+    // while idle.
     dhw_mode_map: {
       1: 'idle', 2: 'dhw', 3: 'frost', 5: 'legionella', 9: 'dhw',
       201: 'idle', 202: 'dhw', 203: 'frost', 205: 'legionella', 209: 'dhw',
     },
-    // hc_heating_mode is a configured scope (which modes the circuit may run), not a live status; "Heating + Cooling" has
-    // no single target state and is mapped to heating, the common case.
-    hc_mode_map: { 0: 'heating', 1: 'cooling', 2: 'heating' },
+    // hc_state (the integration's translations/en.json; HEATING_CIRCUIT_STATE in aiosolarfocus). State 2 "Heizbetrieb" is
+    // confirmed live while the circuit actively heats; the others follow the controller's own wording for off/reduced,
+    // limit-reached, frost-protection, party and cooling states. Fault/diagnostic-only states are left unmapped.
+    hc_mode_map: {
+      0: 'off', 1: 'heating', 2: 'heating', 5: 'frost', 7: 'off', 9: 'off', 10: 'off', 11: 'idle', 12: 'heating', 13: 'heating',
+      17: 'frost', 19: 'heating', 23: 'cooling', 27: 'off', 28: 'off', 30: 'off', 31: 'idle',
+    },
   },
 
   // Vaillant aroTHERM via myPyllant (HACS). Names are fixed English strings prefixed with the

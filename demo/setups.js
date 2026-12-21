@@ -389,7 +389,8 @@ const solarfocusReg = {
   'sensor.solarfocus_bu_state': 'bu_state',
   'select.solarfocus_hc_heating_mode': 'hc_heating_mode', 'binary_sensor.solarfocus_hc_circulator_pump': 'hc_circulator_pump',
   'sensor.solarfocus_hc_mixer_valve': 'hc_mixer_valve', 'sensor.solarfocus_hc_room_temperature': 'hc_room_temperature',
-  'number.solarfocus_hc_target_room_temperature': 'hc_target_room_temperature',
+  'number.solarfocus_hc_target_room_temperature': 'hc_target_room_temperature', 'sensor.solarfocus_hc_state': 'hc_state',
+  'climate.solarfocus_hc_thermostat': 'hc_thermostat',
 };
 const solarfocusStates = (s) => ({
   // hp_vampair_state: 1 heating, 2 heating mode / drinking water buffer (hot water), 5 EVU lock active (blocked), 0 standby (idle).
@@ -399,7 +400,7 @@ const solarfocusStates = (s) => ({
   'sensor.solarfocus_hp_thermal_power_heating': [{ heat: '5.60', dhw: '0.00', defrost: '0.00', idle: '0.00' }[s], 'kW'],
   'sensor.solarfocus_hp_supply_temperature': [{ heat: '45.6', dhw: '48.9', defrost: '30.0', idle: '28.0' }[s], '°C'],
   'sensor.solarfocus_hp_return_temperature': [{ heat: '40.0', dhw: '43.5', defrost: '29.0', idle: '27.5' }[s], '°C'],
-  'sensor.solarfocus_hp_flow_rate': [{ heat: '18.0', dhw: '18.0', defrost: '18.0', idle: '0.0' }[s], 'l/min'],
+  'sensor.solarfocus_hp_flow_rate': [{ heat: '921', dhw: '921', defrost: '921', idle: '0' }[s], 'L/h'],
   'sensor.solarfocus_hp_outdoor_temperature': { state: '6.0', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } },
   'sensor.solarfocus_hp_compressor_speed': [{ heat: '3400', dhw: '4200', defrost: '0', idle: '0' }[s], 'rpm'],
   'sensor.solarfocus_hp_electrical_energy_total': { state: '18420', attributes: { unit_of_measurement: 'kWh', state_class: 'total_increasing' } },
@@ -413,11 +414,15 @@ const solarfocusStates = (s) => ({
   'sensor.solarfocus_bu_bottom_temperature': [{ heat: '40.0', dhw: '42.0', defrost: '38.0', idle: '36.0' }[s], '°C'],
   // bu_state: 2 Puffer wird beladen (heating), 1 Bereitschaft (idle) otherwise.
   'sensor.solarfocus_bu_state': s === 'heat' ? '2' : '1',
-  'select.solarfocus_hc_heating_mode': 'Heating',
+  'select.solarfocus_hc_heating_mode': '0',
   'binary_sensor.solarfocus_hc_circulator_pump': s === 'heat' ? 'on' : 'off',
   'sensor.solarfocus_hc_mixer_valve': [{ heat: '55', dhw: '20', defrost: '55', idle: '0' }[s], '%'],
   'sensor.solarfocus_hc_room_temperature': { state: '21.5', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } },
   'number.solarfocus_hc_target_room_temperature': ['21.5', '°C'],
+  // hc_state (HEATING_CIRCUIT_STATE): 2 Heizbetrieb (heating), 0 Heizkreis ist ausgeschaltet (off) - confirmed live.
+  'sensor.solarfocus_hc_state': { heat: '2', dhw: '2', defrost: '2', idle: '0' }[s],
+  'climate.solarfocus_hc_thermostat': { state: 'auto',
+    attributes: { current_temperature: { heat: 41.6, dhw: 38.0, defrost: 30.0, idle: 28.0 }[s], temperature: null, unit_of_measurement: '°C' } },
 });
 // Luxtronik controller (Alpha Innotec, Novelan, Roth …) through the Luxtronik integration (BenPru/luxtronik), resolved via translation_key.
 // Built from the integration source, not from a real installation: a water/water heat pump with one mixing circuit; mixing circuit 2

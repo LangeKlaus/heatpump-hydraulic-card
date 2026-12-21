@@ -4,10 +4,9 @@
     "date": "2026-12-08",
     "at": "2026-12-08T14:34:41Z",
     "version": "7.2.0",
-    "note": "7.2.0: initial solarfocus preset. Entity keys from the integration source, mode maps and the hc_setpoint/hc_curve_offset gaps confirmed against a live VampAir air-to-water heat pump installation and its controller display; diagnostic report posted in pull request #653. The buffer/boiler state codes above 200 (Therminator/Pellet Elegance/Ecotop) are inferred from the integration's enum tables, not confirmed against one of those controllers."
+    "note": "7.2.0: initial solarfocus preset. Entity keys from the integration source, mode maps and the hc_setpoint/hc_curve_offset gaps confirmed against a live VampAir air-to-water heat pump installation and its controller display; diagnostic report posted in pull request #653. Detection needs hp_vampair_state, a register the library only has on a VampAir, so a Therminator, Pellet Elegance or Ecotop is never detected by this preset; the buffer/boiler state codes above 200 those controllers would report are mapped defensively (inferred from the integration's enum tables, not confirmed against one of those controllers), except 207 which is a different state (pump test run, not drinking-water charging) and is left out."
   },
   "unmapped": {
-    "hc_flow": "No heating-circuit-side flow sensor over Modbus; only the heat pump's own supply temperature (mapped as flow) is exposed.",
     "hc_return": "No heating-circuit-side return sensor over Modbus; only the heat pump's own return temperature (mapped as return) is exposed.",
     "hc_setpoint": "The manual override register (hc_target_supply_temperature) reads 0 under heating-curve control without a room sensor; the real computed setpoint (confirmed 44 degC on the controller's own heating-curve screen) is not exposed via Modbus.",
     "hc_curve_offset": "The heating curve's night-setback offset ('Absenkung') is a local controller parameter, not exposed via Modbus (confirmed on the controller's heating-curve screen).",
@@ -28,6 +27,7 @@
         "custom_components/solarfocus/select.py",
         "custom_components/solarfocus/number.py",
         "custom_components/solarfocus/water_heater.py",
+        "custom_components/solarfocus/climate.py",
         "custom_components/solarfocus/translations/en.json"
       ]
     }

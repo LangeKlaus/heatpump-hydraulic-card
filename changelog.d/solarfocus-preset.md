@@ -1,2 +1,4 @@
-- Add a `solarfocus` preset for the home-assistant-solarfocus integration (VampAir, Therminator, Pellet Elegance, Ecotop).
-- Solarfocus: map the buffer and boiler state codes of the Therminator/Pellet Elegance/Ecotop controllers (200+), not only the VampAir's own 0-based codes.
+- Add a `solarfocus` preset for the home-assistant-solarfocus integration (VampAir).
+- Solarfocus: also map the buffer and boiler state codes other Solarfocus controller generations would report (200+), defensively - this preset only ever detects a VampAir.
+- Solarfocus: a second heating circuit is left unmapped instead of repeating the first one's entities; map `hc2_*` by hand.
+- Solarfocus: map the heating circuit's flow temperature from the `climate` entity, and its mode from the live `hc_state` instead of the configured `hc_heating_mode` scope.

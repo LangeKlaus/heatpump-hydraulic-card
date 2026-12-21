@@ -12263,6 +12263,13 @@
     check(fws && fws.x >= 646 && fws.x + fws.width <= 700 && fws.y > HFC_SOLAR_PORTS.return && fws.y + fws.height < 240,
       `#414: the station stands beside the hot-water tank, below the solar ports and clear of the house (${fws && [fws.x, fws.y, fws.width, fws.height].join()})`);
     check(['p-fws-a', 'p-fws-b'].every((id) => q(card, id)?.getAttribute('d').startsWith('M640 ')), '#414: the station pipes leave the right wall of the tank');
+    // Drawn after the tank, the round ends of the pipes stood 4.5 units over its right wall: they go under the tank and the station.
+    {
+      const tank = card.shadowRoot.querySelector('rect.tank[fill="url(#g-dhw)"]');
+      const before = (a, b) => !!(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      check(['p-fws-a', 'f-fws-a', 'p-fws-b', 'f-fws-b'].every((id) => before(q(card, id), tank) && before(q(card, id), q(card, 'fws'))),
+        '#414: the station pipes are drawn under the hot-water tank and the station');
+    }
     check(q(card, 't-dhw-top').textContent.startsWith('49'), `#414: dhw_top stays the tank temperature (${q(card, 't-dhw-top').textContent})`);
     check(on(card, 'p-vl-buf') && !on(card, 'p-vl-dhw') && !on(card, 'p-fws-a') && !on(card, 'p-fws-b'), '#414, heating: the valve charges the buffer; the station pipes stand still');
     card.hass = hassAt('dhw'); await wait(5);

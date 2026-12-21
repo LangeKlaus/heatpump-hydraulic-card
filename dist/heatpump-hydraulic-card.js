@@ -8362,8 +8362,9 @@ class HeatpumpFlowCard extends HTMLElement {
               <path class="valve-arrow" id="valve-arrow" d="M420 262 V240 M412 248 L420 240 L428 248"/>
               <text class="small" id="t-valve" x="432" y="198" data-prio="room" data-rank="6"${rlDhw + 22 < 210 ? ' data-avoid="p-rl-dhw" data-alt="412 end"' : ''}></text>
             </g>`}
-            ${/* The pipes to a station beside the storage go under the tank and the station, which cover their round ends. */ ''}
+            ${/* The pipes to a station beside the storage or the hot-water tank go under the tank and the station, which cover their round ends. */ ''}
             ${P.dhwType === 'fresh_water' && P.combined ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H654`)}${pipePair('fws-b', `M640 ${HFC_STATION_PORTS.return} H654`)}` : ''}
+            ${P.dhwType === 'fresh_water_tank' ? `${pipePair('fws-a', `M640 ${HFC_TANK_STATION_PORTS.flow} H654`)}${pipePair('fws-b', `M640 ${HFC_TANK_STATION_PORTS.return} H654`)}` : ''}
             <g class="tap" ${de(['dhw_top', 'dhw_middle', 'dhw_bottom'].find((k) => e[k]) || 'dhw_top')}>
               ${P.combined ? `<text class="tank-title" x="580" y="30" text-anchor="middle" data-fit="270">${this._esc(i.combined_tank)}</text>
               <rect class="tank" id="cs-tank" x="520" y="40" width="120" height="480" rx="26" fill="url(#g-cs)"/>
@@ -8374,7 +8375,7 @@ class HeatpumpFlowCard extends HTMLElement {
               ${P.dhwType === 'coil' ? `<path class="coil" id="coil" d="${coilPath}"/>` : ''}
               ${P.dhwType === 'tank_in_tank' ? `<rect class="inner-tank" id="inner-tank" x="540" y="72" width="80" height="${CZ.y(260) - 72}" rx="18"/>` : ''}
               ${P.dhwType === 'fresh_water' ? `${this._stationArt(652, HFC_STATION_PORTS.flow - 10, 56, HFC_STATION_PORTS.return - HFC_STATION_PORTS.flow + 20)}` : ''}
-              ${P.dhwType === 'fresh_water_tank' ? this._tankStationSvg(pipePair) : ''}
+              ${P.dhwType === 'fresh_water_tank' ? this._tankStationSvg() : ''}
               ${P.condenser ? '<path class="coil" id="coil-cond" d="M520 336 H546 L528 354 H546 L528 372 H546 L528 390 H546 L528 408 H546 L528 426 H546 L528 444 H546 L528 462 H546 L528 480 H520"/>' : ''}
               <text class="tank-temp${equalDhw}" id="t-dhw-top" x="580" y="${CZ.y(112)}" text-anchor="middle"></text>
               <text class="small${P.combined ? ' on-tank' : ''}" id="t-dhw-mode" x="580" y="${CZ.y(262)}" text-anchor="middle" data-fit="164"${P.combined || (P.circ && this._config.circulation_pump_name) ? '' : ' data-wide="508 start 240"'} data-prio="room" data-rank="3"></text>
@@ -10218,9 +10219,9 @@ class HeatpumpFlowCard extends HTMLElement {
   // Fresh-water station on the separate hot-water tank (dhw_type: fresh_water_tank, #414): the tank holds heating water, charged through
   // the diverter valve like a tank with a coil, and the station beside its right wall heats the tap water from it. 40 units wide, it
   // keeps the room up to the house, whose room list reaches its left wall at 720. The tap side is not drawn.
-  _tankStationSvg(pipePair) {
+  _tankStationSvg() {
     const { flow, return: back } = HFC_TANK_STATION_PORTS;
-    return `${pipePair('fws-a', `M640 ${flow} H654`)}${pipePair('fws-b', `M640 ${back} H654`)}${this._stationArt(652, flow - 10, 40, back - flow + 20)}`;
+    return this._stationArt(652, flow - 10, 40, back - flow + 20);
   }
 
   // Without a hot-water tank: the fresh-water station stands on the parallel buffer and draws from its top. There is no diverter

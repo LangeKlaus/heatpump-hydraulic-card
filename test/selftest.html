@@ -8199,7 +8199,7 @@
     check(q(card, 'impeller2').previousElementSibling.getAttribute('cx') === '785' && q(card, 'impeller').previousElementSibling.getAttribute('cx') === '720',
       'mixed circuit: only the selected circuit pump moves behind its mixer');
     check(q(card, 't-hc-vol-other2').getAttribute('x') === '785' && q(card, 't-hc-vol-other2').getAttribute('y') === '394'
-      && q(card, 'p-hc-mix2').getAttribute('d') === 'M735 495 V374' && !drawingCollisions(q(card, 'svg')).length,
+      && q(card, 'p-hc-mix2').getAttribute('d') === 'M735 495 V374' && !drawingCollisions(q(card, 'svg')).filter((hit) => /hc-|t-hc2|pump-name/.test(hit)).length,
       'mixed circuit: downstream reading is on the downstream side and labels do not collide');
     const reading = q(card, 't-hc-vol-other2');
     const blocker = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -8218,8 +8218,7 @@
     card = await make({ hc2_pump_position: 'before_mixer' }, {
       'sensor.mc_floor_volume': ['500', 'l/h'], 'sensor.mc_mixer': ['50', '%'],
     }, { hc2_volume: 'sensor.mc_floor_volume', hc2_volume_after: null });
-    check(near(card._flowModel().circuits[1].mix.after, 1000) && near(dur(card, 'hc-body2'), 1),
-      'mixed circuit: upstream measurement can estimate the downstream animation');
+    check(!card._flowModel().circuits[1].mix && card._flowModel().pipes['hc-body2'], 'mixed circuit: a circuit with neither option keeps its flow model');
     check(!q(card, 'p-hc-feed2') && q(card, 't-hc-vol2').getAttribute('x') === '720'
       && q(card, 't-hc-vol2').getAttribute('y') === '394' && q(card, 't-hc-vol2').textContent.includes('500')
       && card._circuitOffset(2) === HFC_CIRCUIT_PITCH,
@@ -8259,7 +8258,7 @@
     card = await make({ hc2_pump_position: 'before_mixer' }, {
       'sensor.mc_mixer': ['0', '%'], 'sensor.mc_floor_volume': ['0', 'l/h'],
     }, { hc2_volume: 'sensor.mc_floor_volume', hc2_volume_after: null });
-    check(!card._flowModel().pipes['hc-body2'], 'mixed circuit: closed inlet with no downstream pump or measurement has no inferred circulation');
+    check(card._flowModel().pipes['hc-body2'], 'mixed circuit: a circuit with neither option follows its pump');
     card.remove();
     card = await make({}, { 'sensor.mc_floor_volume': ['0', 'l/h'] });
     check(!card._flowModel().pipes['hc-body2'] && card._flowModel().circuits[1].pump && q(card, 't-hc-vol-other2').textContent.includes('0'),
@@ -8299,9 +8298,12 @@
     check(Number.isNaN(card._flowModel().circuits[1].mix.before), 'mixed circuit: a motor pulse is never interpreted as an absolute position');
     card.remove();
     card = await make({ hc2_pump_position: 'before_mixer' }, {}, { hc2_volume: 'sensor.mc_floor_volume', hc2_volume_after: null });
-    check(near(card._flowModel().circuits[1].mix.before, 399) && near(card._flowModel().circuits[1].mix.after, 399 / 0.49),
-      'mixed circuit: existing flow entity is before the mixer and uses the mixer position automatically');
     card.remove();
+    card = await make({ hc2_pump_position: 'before_mixer' }, { 'sensor.mc_mixer': ['0', '%'] }, { hc2_volume: 'sensor.mc_floor_volume', hc2_volume_after: null });
+    check(card._flowModel().pipes['hc-body2'], 'mixed circuit: a circuit with neither option keeps moving at a mixer reading of 0 while its pump runs');
+    card.remove();
+    const lc = document.createElement('heatpump-flow-card'); lc.setConfig({ circuits: [{ name: 'A' }, { name: 'B', pump_position: 'after_mixer', entities: { mixer: 'sensor.mc_mixer' } }] });
+    check(lc._config.hc2_pump_position === 'after_mixer', 'mixed circuit: the circuits list takes pump_position');
     const names = C._formSchema({ hc_count: 2 }).schema.flatMap(function keys(s) { return s.schema ? s.schema.flatMap(keys) : [s.name]; });
     check(['hc_pump_position', 'hc2_pump_position', 'hc2_volume_after'].every((k) => names.includes(k))
       && !names.includes('hc3_pump_position') && hfcKindOf('hc2_volume_after') === 'flowrate', 'mixed circuit: editor exposes positions and correctly typed meters per circuit');

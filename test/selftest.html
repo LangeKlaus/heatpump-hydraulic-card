@@ -12233,7 +12233,22 @@
     }
   }
 
-  // 81. Solarfocus VampAir (home-assistant-solarfocus, translation keys), review of #653: detection, the two state-code ranges
+  // 81. The pipes from a combined storage to the fresh-water station beside it run under the tank and the station: drawn after the
+  // tank, their round ends stood 4.5 units over its right wall. They still start at the wall and end under the station.
+  {
+    const cs = setups.find((x) => x.name === 'Combined storage, fresh-water station');
+    for (const s of ['dhw', 'idle']) {
+      const card = mount(cs.config, hassOf(toStates(cs.states(s)), cs.registry || {}, cs.energy, cs)); await wait(20);
+      const r = card.shadowRoot; const tank = r.getElementById('cs-tank'); const station = r.getElementById('fws');
+      const before = (a, b) => !!(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const pipes = ['p-fws-a', 'f-fws-a', 'p-fws-b', 'f-fws-b'].map((id) => r.getElementById(id));
+      check(pipes.every((el) => before(el, tank) && before(el, station)), `fresh-water station, ${s}: its pipes are drawn under the combined tank and the station`);
+      check(pipes.every((el) => /^M640 \d+ H654$/.test(el?.getAttribute('d') || '')), `fresh-water station, ${s}: its pipes run from the tank wall to the station (${pipes.map((el) => el?.getAttribute('d')).join(' | ')})`);
+      card.remove();
+    }
+  }
+
+  // 82. Solarfocus VampAir (home-assistant-solarfocus, translation keys), review of #653: detection, the two state-code ranges
   // of the buffer and boiler (eco manager-touch reports 0-based, Therminator/Pellet Elegance/Ecotop +200), and the diverter
   // valve from hp_boiler_charge rather than from the mode alone.
   {

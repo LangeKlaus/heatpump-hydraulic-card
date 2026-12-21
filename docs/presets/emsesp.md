@@ -28,7 +28,7 @@ What you get:
 - DHW temperature, target and circulation
 - circuit 1 flow: the mixer module flow, or with TC1 the boiler's current flow temperature (T0, flow to the heating side)
 - circuit target flow from the thermostat (`hc_setpoint`), circuit pump
-- with TC1, circuit 1 pump and flow rate from PC1 (`pc1on`, else `pc1rate`; `pc1flow`)
+- with TC1, circuit 1 pump and flow rate from PC1 (`pc1on`, else `pc1rate`; `pc1flow`), before the boiler's heating pump: on these units that is PC0, the pump of the heat pump (`heatingPump_` from the UBA monitor telegram in EMS-ESP `boiler.cpp`, #718)
 - thermostat room temperature and target
 - details: compressor operating time (`uptimecontrol`, "total operating time heat") and starts, total energy consumed and supplied, compressor speed, refrigerant temperatures (PL1 or evaporator inlet TR4, PH1, TR3, TR5, TR6), expansion valve (VR1)
 
@@ -46,7 +46,9 @@ What you get:
 
 **Energy counters:** the counters with two decimals of CS5800/6800i and WLW176/186i come first: `metertotal`, `meterheat`, `dhw_meter`, `metercool`, `metereheat` for electricity and `nrgtotal`, `nrgheat`, `dhw_nrg`, `nrgcool` for heat (#346). Other units keep the whole-kWh counters (`nrgcons…`, `nrgsupp…`), and the COP of a day moves in coarser steps there. Week, month and year come from the long-term statistics of the entity in use, so an entity recorded for a shorter time shows less history at first.
 
-**Writable values with short names:** EMS-ESP publishes values that can be changed as `number` and `switch` entities, so the preset also looks for the hot-water target `number.boiler_dhw_seltemp` (older `wwseltemp`), the room target `number.thermostat_hc1_seltemp`, circulation `switch.boiler_dhw_circ` (older `wwcirc`) and the mixer circuit pump `switch.mixer_hc1_pumpstatus`. The 3-way valve is also found as `dhw_3wayvalve` (older `ww3wayvalve`), the boiler heating pump of a direct circuit as `heatingpump`, and the "circulation pump fitted" switch as `dhw_circpump`. Taken from a Bosch Compress with mixer module and EMS-ESP MQTT discovery.
+**Writable values with short names:** EMS-ESP publishes values that can be changed as `number` and `switch` entities, so the preset also looks for the hot-water target `number.boiler_dhw_seltemp` (older `wwseltemp`), the room target `number.thermostat_hc1_seltemp`, circulation `switch.boiler_dhw_circ` (older `wwcirc`) and the mixer circuit pump `switch.mixer_hc1_pumpstatus`. The 3-way valve is also found as `dhw_3wayvalve` (older `ww3wayvalve`), the boiler heating pump of a direct circuit as `heatingpump` (on units without TC1), and the "circulation pump fitted" switch as `dhw_circpump`. Taken from a Bosch Compress with mixer module and EMS-ESP MQTT discovery.
+
+**Heating limit:** `heating_limit` is the thermostat's summer switch-off temperature of the circuit, `number.thermostat_hc<n>_summertemp`, with long names `number.thermostat_hc<n>_summer_temperature` (EMS-ESP `src/devices/thermostat.cpp`, value `summertemp` of each heating circuit, long name `summer_temperature`). Above it the thermostat switches the circuit to summer mode, which is the heating limit the energy signature compares its own with (#427). Without that entity the reference line is left out.
 
 **Hot-water target:** the tank shows the setpoint the boiler currently works to, `sensor.boiler_dhw_settemp` (older `wwsettemp`). It follows the comfort mode: a Bosch Compress in Eco+ charges to 50 °C while the selected temperature `dhw_seltemp` reads 48 °C. The selected temperature (sensor, then number, long name `dhw_selected_temperature`) stays the fallback. The long-name counterpart of `settemp` is not mapped, because no installation with long names has confirmed its id yet.
 

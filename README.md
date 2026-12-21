@@ -66,7 +66,7 @@ Which preset should come next? Vote in the [poll](https://github.com/Sturmi77/he
 
 ## Current status
 
-The current release is **[0.21.1](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.21.1)**, a fix release with Slovenian on [0.21.0](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.21.0), which brought any value or Home Assistant entity as a tile, the last heating run, the NIBE F370 and F470 and Home Comfort on iCom heat pumps. What changed is in the [release notes](https://github.com/Sturmi77/heatpump-hydraulic-card/releases) and the [changelog](CHANGELOG.md), what comes next in the [development plan](docs/ROADMAP.md). Reports from real installations help most, above all for the presets marked *untested*: the [call for testers](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/453).
+The current release is **[0.23.1](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.23.1)**, a fix release on 0.23.0: the heat loss of the house in W/K, its heating limit and the heating load at the design outdoor temperature, worked out from the daily statistics of Home Assistant and shown with the energy signature behind them, plus a series buffer with sensors of its own and the room target named in the house; 0.23.1 adds correct COP tiles for vaillant-ebus and the fixes of the review. What changed is in the [release notes](https://github.com/Sturmi77/heatpump-hydraulic-card/releases) and the [changelog](CHANGELOG.md), what comes next in the [development plan](docs/ROADMAP.md). Reports from real installations help most, above all for the presets marked *untested*: the [call for testers](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/453).
 
 ## Features
 
@@ -76,12 +76,15 @@ The current release is **[0.21.1](https://github.com/Sturmi77/heatpump-hydraulic
 - **Diverter valve and tanks:** hot water or heating, colour-coded tanks with up to three sensors, heater rods with their power, an optional second heat generator in series, a series buffer, a combined storage (`storage`) and fresh-water stations or tank in tank (`dhw_type`).
 - **Heating circuits:** up to six (`hc_count`) with underfloor, panel or column radiators, flow and target, an optional three-way mixer with its bypass (`hc_mixer`), and the house with the room temperature and target of every circuit.
 - **Statistics and timeline:** more than 40 values per period as tiles (today to total, the previous month, 7 and 30 days with their trend, a weather-adjusted COP), the last heating run, any value of the card or Home Assistant entity as a tile, cost with fixed or dynamic prices, and a 24-hour timeline of the operating mode (`timeline_marks`).
+- **Heat loss of the house:** the heat loss in W/K, the heating limit and the heating load at the design outdoor temperature, worked out from the daily statistics Home Assistant already keeps, with the energy signature behind them in the details ([guide](docs/features/building.md)).
 - **Details and controls:** a details drawer with operating hours, counters and the refrigerant circuit; quick controls for switches, buttons, selects and numbers on the card.
 - **Editor:** detects the integration, fills in the preset, checks every mapping (wrong unit, wrong field, disabled entities) and asks where the integration cannot tell how the installation is built; without a preset it proposes mappings from the heat pump's device. A local **diagnostic report** for support; nothing is uploaded.
 - **Layouts and look:** default, compact, wide and wall display, full screen, a phone view with larger key values (`narrow_focus`), card themes and every colour as a CSS variable (`--hfc-*`).
 - **Accessible:** keyboard operation with a visible focus frame, screen-reader labels, and `prefers-reduced-motion` is respected.
 - **Languages:** English, German, Dutch, Polish, Slovak, Czech, Lithuanian, Turkish, Slovenian, Hungarian and Japanese built in (a text not yet translated shows in English); your own texts or languages with `texts`.
 - **Only what you have:** parts without entities (buffer, tank, power sources, house) are simply not drawn.
+
+![Lambda card with the heat loss, heating limit and heating load tiles and the energy signature of the house in the details](docs/energy-signature.png)
 
 | Viessmann preset, radiators | Vaillant preset, DHW run | Lambda zero-config, DHW run |
 |---|---|---|
@@ -156,15 +159,15 @@ The card follows the Home Assistant language. Built in, and how complete (genera
 | Language | Card texts | Editor |
 |---|---|---|
 | Deutsch (`de`) | 100 % | 100 % |
-| Polski (`pl`) | 85 % (35 missing) | 83 % (54 missing) |
-| Slovenčina (`sk`) | 99 % (1 missing) | 100 % |
-| Čeština (`cs`) | 99 % (1 missing) | 100 % |
-| Nederlands (`nl`) | 99 % (1 missing) | 100 % |
-| Lietuvių (`lt`) | 99 % (1 missing) | 100 % |
-| Türkçe (`tr`) | 99 % (2 missing) | 100 % |
-| Slovenščina (`sl`) | 93 % (16 missing) | 92 % (24 missing) |
-| Magyar (`hu`) | 98 % (4 missing) | 97 % (9 missing) |
-| 日本語 (`ja`) | 98 % (4 missing) | 97 % (9 missing) |
+| Polski (`pl`) | 66 % (101 missing) | 58 % (198 missing) |
+| Slovenčina (`sk`) | 77 % (67 missing) | 69 % (144 missing) |
+| Čeština (`cs`) | 77 % (67 missing) | 69 % (144 missing) |
+| Nederlands (`nl`) | 77 % (67 missing) | 69 % (144 missing) |
+| Lietuvių (`lt`) | 78 % (66 missing) | 69 % (144 missing) |
+| Türkçe (`tr`) | 77 % (68 missing) | 69 % (144 missing) |
+| Slovenščina (`sl`) | 72 % (82 missing) | 64 % (168 missing) |
+| Magyar (`hu`) | 78 % (66 missing) | 69 % (144 missing) |
+| 日本語 (`ja`) | 76 % (70 missing) | 67 % (153 missing) |
 <!-- /coverage:languages -->
 
 Your own wording or another language with `texts` ([custom texts](docs/CONFIGURATION.md#custom-texts-and-languages)); a new built-in language for everybody, editor included: [docs/TRANSLATING.md](docs/TRANSLATING.md).

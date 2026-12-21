@@ -11,7 +11,7 @@ Answers to the questions about settings and configuration that come up most. Som
 
 ## Troubleshooting
 
-The card editor checks the mapped entities and names most of these cases itself (*Check these fields*); the [diagnostic report](CONFIGURATION.md#diagnostic-report) lists the same checks and where each entity comes from (`[preset]` or `[own]`).
+The card editor checks the mapped entities and names most of these cases itself (*Check these fields*); the [diagnostic report](CONFIGURATION.md#diagnostic-report) lists the same checks and where each entity comes from (`[preset]` or `[own]`). For a value that stays empty, or water that does not move, the question-mark button in the card header says why: what the value needs, what is mapped and where to set it ([Why is something missing?](CONFIGURATION.md#why-is-something-missing)).
 
 | Symptom | Usual cause | Fix |
 |---|---|---|
@@ -82,7 +82,7 @@ No watts and no loss sensor: the tile shows the cool-down of the tank in K/h and
 
 ## How do I put switches or selects on the card, for example one per heating circuit?
 
-With `controls`, a list of entity ids or `{entity, name}` ([Configuration](CONFIGURATION.md#options)):
+In the editor, section **Tiles and quick controls**: **Add a quick control**, drag the entries to sort them and name them under **Names of the quick controls** ([Tiles](features/tiles.md#quick-controls)). In YAML, `controls` is a list of entity ids or `{entity, name}` ([Configuration](CONFIGURATION.md#options)):
 
 ```yaml
 controls:
@@ -114,7 +114,10 @@ mode_map:
 
 ## The card looks like an old version, or options are missing
 
-An old copy of the card is still loaded, usually the resource from before the rename. Delete the old resource and its folder ([Upgrading an installation from before the rename](INSTALLATION.md#upgrading-an-installation-from-before-the-rename)); the card shows a notification when it notices this.
+There are two causes:
+
+- **The browser still runs the old script after an update.** This is the common one. Reload the page; in the companion app use Settings → Companion app → Troubleshooting (Android) or Debugging (iOS) → Reset frontend cache. The card notices this when HACS installed it: administrators see a hint on the card ("This browser still runs version …"), the editor shows it at the top, and the diagnostic report has a line "Installed by HACS". The check needs the card's update entity from HACS; a card installed by hand is not compared.
+- **An old copy of the card is still loaded**, usually the resource from before the rename. Delete the old resource and its folder ([Upgrading an installation from before the rename](INSTALLATION.md#upgrading-an-installation-from-before-the-rename)); the card shows a notification when it notices this.
 
 ## Which entities does the card use, and where do they come from?
 

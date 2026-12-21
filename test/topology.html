@@ -369,6 +369,9 @@
     if (c.dhw === 'tit') config.dhw_type = 'tank_in_tank';
     if (c.storage.startsWith('series')) config.series_buffer = true;
     if (c.storage === 'series-fixed') config.series_bypass = false;
+    // The series buffer with a bypass valve has sensors of its own (#630): three, two or one, so each placement of the values is drawn.
+    if (c.storage === 'series') Object.assign(ent, [{ series_buffer_top: 'sensor.t_sb_top', series_buffer_middle: 'sensor.t_sb_middle', series_buffer_bottom: 'sensor.t_sb_bottom' },
+      { series_buffer_top: 'sensor.t_sb_top', series_buffer_bottom: 'sensor.t_sb_bottom' }, { series_buffer_middle: 'sensor.t_sb_middle' }][idx % 3]);
     if (c.primary) config.primary_pump = true;
     if (c.boiler) Object.assign(ent, { boiler_state: 'binary_sensor.t_boiler', boiler_power: 'sensor.t_boiler_power', boiler_flow: 'sensor.t_boiler_flow' });
     if (c.hybrid) {
@@ -401,6 +404,7 @@
       'binary_sensor.t_valve': st === 'dhw' ? 'on' : 'off', 'sensor.t_dhw_top': ['49', '°C'], 'sensor.t_dhw_middle': ['44', '°C'], 'sensor.t_dhw_bottom': ['38', '°C'],
       'sensor.t_collector': ['61', '°C'], 'binary_sensor.t_solar_pump': ['dhw', 'idle'].includes(st) ? 'on' : 'off',
       'sensor.t_buffer_top': ['34', '°C'], 'sensor.t_buffer_bottom': ['29', '°C'],
+      'sensor.t_sb_top': ['33.5', '°C'], 'sensor.t_sb_middle': ['31', '°C'], 'sensor.t_sb_bottom': ['28.5', '°C'],
       'sensor.t_heater': st === 'defrost' ? '1' : '0', 'sensor.t_dhw_heater': st === 'dhw' ? '1' : '0', 'sensor.t_buffer_heater': st === 'defrost' ? '2' : '0',
       'sensor.t_pv': ['2100', 'W'], 'sensor.t_battery': ['0', 'W'], 'sensor.t_grid': [run ? '300' : '0', 'W'],
       'binary_sensor.t_boiler': c.boiler && ['heat', 'idle'].includes(st) ? 'on' : 'off', 'sensor.t_boiler_power': [c.boiler && ['heat', 'idle'].includes(st) ? '8000' : '0', 'W'],
@@ -687,7 +691,8 @@
         idx++;
       }
     // Heat source: source type × unit drawing (air only; brine and water draw the loop) × brine pressure × spread (off, K, °C) × source flow
-    // × a second unit of a cascade at the buffer (#173, units[].target: buffer), whose slot stands under the heat pump
+    // × a second unit of a cascade at the buffer (#173, units[].target: buffer), whose slot stands under the heat pump, with its own
+    //   keys: the status under its name, the air inlet under its box and the temperatures of its pipes (0.24)
     // × the condensate tray heater of an air unit (#423), a line on the bottom edge of the box under the COP. An air unit draws no
     // brine pressure and no source flow, so the tray runs only without them: the doubled air cases had pushed the run to its time limit.
     const UNITS = [...HFC_UNIT_STYLES.filter((u) => u !== 'auto').flatMap((u) => (u === 'vaillant' ? HFC_UNIT_SIZES.map((size) => [u, size])
@@ -705,10 +710,13 @@
         if (volume) config.entities.source_volume = 'sensor.t_src_volume';
         if (tray) Object.assign(config.entities, { tray_heater: 'binary_sensor.t_tray', tray_temp: 'sensor.t_tray_temp' });
         if (atBuffer) config.units = [{ power: 'sensor.t_unit1', heat: 'sensor.t_unit1_heat', heat_max_age: 0 },
-          { name: 'Unit 2', power: 'sensor.t_unit2', heat: 'sensor.t_unit2_heat', heat_max_age: 0, target: 'buffer' }];
+          { name: 'Unit 2', power: 'sensor.t_unit2', heat: 'sensor.t_unit2_heat', heat_max_age: 0, target: 'buffer', mode: 'sensor.t_unit2_mode',
+            defrost: 'sensor.t_unit2_mode', fan_speed: 'sensor.t_unit2_fan', source_in: 'sensor.t_unit2_air', flow: 'sensor.t_unit2_flow', return: 'sensor.t_unit2_return' }];
         const extra = { 'sensor.t_src_in': ['4.2', '°C'], 'sensor.t_src_out': ['1.1', '°C'], 'sensor.t_brine_pressure': ['1.6', 'bar'], 'sensor.t_src_volume': ['1650', 'L/h'],
           'binary_sensor.t_tray': 'on', 'sensor.t_tray_temp': ['1.8', '°C'],
-          ...(atBuffer ? { 'sensor.t_unit1': ['2150', 'W'], 'sensor.t_unit1_heat': ['7.4', 'kW'], 'sensor.t_unit2': ['3250', 'W'], 'sensor.t_unit2_heat': ['11.8', 'kW'] } : {}) };
+          ...(atBuffer ? { 'sensor.t_unit1': ['2150', 'W'], 'sensor.t_unit1_heat': ['7.4', 'kW'], 'sensor.t_unit2': ['3250', 'W'], 'sensor.t_unit2_heat': ['11.8', 'kW'],
+            'sensor.t_unit2_mode': idx % 2 ? 'defrost' : 'heating', 'sensor.t_unit2_fan': ['560', 'rpm'], 'sensor.t_unit2_air': ['-12.4', '°C'],
+            'sensor.t_unit2_flow': ['48.5', '°C'], 'sensor.t_unit2_return': ['43.0', '°C'] } : {}) };
         const name = `zone source ${source} ${unit}${size ? `-${size}` : ''}${pressure ? ' pressure' : ''}${spread ? '' : ' nospread'}${volume ? ' volume' : ''}${atBuffer ? ' unitbuf' : ''}${tray ? ' tray' : ''} ${narrow ? 'narrow' : config.layout}`;
         if (!sweep) await probe(name, config, { ...statesOf(c, 'heat'), ...extra }, { narrow, english: true });
         await probe(`${LONG}: ${name}`, named(config), widen({ ...statesOf(c, idx % 2 ? 'defrost' : 'heat'), ...extra }), { narrow });

@@ -1,0 +1,1 @@
+- Move power source labels and wattage values (PV, battery, grid) above their circular badges with bold primary-text styling for the wattage so they no longer overlap the animated power flow lines below.

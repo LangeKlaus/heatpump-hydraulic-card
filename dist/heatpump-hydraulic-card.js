@@ -3102,6 +3102,7 @@ const hfcBuiltin = (table, lang) => hfcTextMerge(table.en, lang === 'en' ? null 
 
 const HFC_EDITOR = {
   en: {
+    hc_pump_position: 'Circuit pump position', mixer_before: 'Before the mixer', mixer_after: 'After the mixer', hc_volume_after: 'Flow rate after the mixer (l/h or l/min)',
     preset: 'Preset', prefix: 'Prefix (empty = auto-detect)', device: 'Device (optional, restricts the preset)',
     title: 'Title', language: 'Language', power_threshold: 'Running above (W)', hc_type: 'Heat emitter',
     power_sources: 'PV / battery / grid', ps_auto: 'Energy dashboard, unless set below', ps_manual: 'Only the sensors below',
@@ -3122,7 +3123,7 @@ const HFC_EDITOR = {
     storage_separator: 'Hydraulic separator', storage_found: 'From the sensors and the preset. Found now: {found}.', storage_direct_help: 'Also hides a buffer whose sensors the preset maps.',
     narrow: 'Narrow cards (below 500 px)', narrow_choice_auto: 'Automatic (phone focus, no value below 10 px)', narrow_choice_all: 'All values',
     narrow_choice_minimal: 'Key values only', narrow_choice_focus: 'Phone focus: key values larger, secondary values in one line below',
-    warn_alias: '{new} applies; {old} is ignored. Saving in the editor leaves {old} out.', storage_dhw_share: 'Hot-water share of the combined storage (%)', storage_combined: 'Combined storage (one tank, hot-water zone on top)', buffer: 'Parallel buffer (also without sensors)', dhw_type: 'Hot-water preparation', dhw_type_coil: 'Tank with heat-exchanger coil', dhw_type_fresh_water: 'Fresh-water station (on the buffer or the combined storage)', dhw_type_tank_in_tank: 'Tank in tank (combined storage)', series_buffer: 'Series buffer in the return', series_bypass: 'Series buffer with bypass valve (off: the circuits run in defrost)', primary_pump: 'Primary pump', primary_pump_name: 'Name of the primary pump', hc_pump_name: 'Name of the circuit pump', hc2_pump_name: 'Name of the circuit 2 pump', hc3_pump_name: 'Name of the circuit 3 pump', hc4_pump_name: 'Name of the circuit 4 pump', hc5_pump_name: 'Name of the circuit 5 pump', hc6_pump_name: 'Name of the circuit 6 pump', dhw_pump: 'Charging pump on the hot-water flow', hydraulic_separator: 'Hydraulic separator between the heat generators and the consumers', boiler_parallel: 'Boiler beside the heat pump with its own flow and return (parallel)', bivalence_heating: 'Boiler helps with heating below (outdoor °C)', bivalence_dhw: 'Boiler helps with hot water below (outdoor °C)', alternative_point: 'Heat pump off below (outdoor °C)', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
+    warn_alias: '{new} applies; {old} is ignored. Saving in the editor leaves {old} out.', storage_dhw_share: 'Hot-water share of the combined storage (%)', storage_combined: 'Combined storage (one tank, hot-water zone on top)', buffer: 'Parallel buffer (also without sensors)', dhw_type: 'Hot-water preparation', dhw_type_coil: 'Tank with heat-exchanger coil', dhw_type_fresh_water: 'Fresh-water station (on the buffer or the combined storage)', dhw_type_fresh_water_tank: 'Fresh-water station on the hot-water tank', dhw_type_tank_in_tank: 'Tank in tank (combined storage)', series_buffer: 'Series buffer in the return', series_bypass: 'Series buffer with bypass valve (off: the circuits run in defrost)', primary_pump: 'Primary pump', primary_pump_name: 'Name of the primary pump', hc_pump_name: 'Name of the circuit pump', hc2_pump_name: 'Name of the circuit 2 pump', hc3_pump_name: 'Name of the circuit 3 pump', hc4_pump_name: 'Name of the circuit 4 pump', hc5_pump_name: 'Name of the circuit 5 pump', hc6_pump_name: 'Name of the circuit 6 pump', dhw_pump: 'Charging pump on the hot-water flow', hydraulic_separator: 'Hydraulic separator between the heat generators and the consumers', boiler_parallel: 'Boiler beside the heat pump with its own flow and return (parallel)', bivalence_heating: 'Boiler helps with heating below (outdoor °C)', bivalence_dhw: 'Boiler helps with hot water below (outdoor °C)', alternative_point: 'Heat pump off below (outdoor °C)', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
     sec_hc2: 'Heating circuit 2', sec_hc3: 'Heating circuit 3', sec_hc4: 'Heating circuit 4', sec_hc5: 'Heating circuit 5', sec_hc6: 'Heating circuit 6', sec_details: 'Details: operation', sec_refrigerant: 'Details: refrigerant circuit', sec_cutouts: 'Details: cut-out counters',
     controls: 'Quick controls (switch, button, select, number …)', details_open: 'Details open by default',
     from_preset: 'Found by the preset', more_fields: 'More fields',
@@ -3292,6 +3293,7 @@ const HFC_EDITOR = {
     pv_share_today: 'PV share today (%)', starts_today: 'Compressor starts today',
   },
   de: {
+    hc_pump_position: 'Position der Heizkreispumpe', mixer_before: 'Vor dem Mischer', mixer_after: 'Hinter dem Mischer', hc_volume_after: 'Volumenstrom hinter dem Mischer (l/h oder l/min)',
     preset: 'Voreinstellung', prefix: 'Präfix (leer = automatisch erkennen)', device: 'Gerät (optional, schränkt die Voreinstellung ein)',
     title: 'Titel', language: 'Sprache', power_threshold: 'Läuft ab (W)', hc_type: 'Wärmeabgabe',
     power_sources: 'PV / Akku / Netz', ps_auto: 'Energie-Dashboard, außer unten gesetzt', ps_manual: 'Nur die Sensoren unten',
@@ -3312,7 +3314,7 @@ const HFC_EDITOR = {
     storage_separator: 'Hydraulische Weiche', storage_found: 'Aus Sensoren und Voreinstellung. Jetzt erkannt: {found}.', storage_direct_help: 'Blendet auch einen Puffer aus, dessen Sensoren die Voreinstellung zuordnet.',
     narrow: 'Schmale Karten (unter 500 px)', narrow_choice_auto: 'Automatisch (Handy-Fokus, kein Wert unter 10 px)', narrow_choice_all: 'Alle Werte',
     narrow_choice_minimal: 'Nur Kernwerte', narrow_choice_focus: 'Handy-Fokus: Kernwerte größer, Nebenwerte in einer Zeile darunter',
-    warn_alias: '{new} gilt; {old} wird ignoriert. Beim Speichern im Editor entfällt {old}.', storage_dhw_share: 'Warmwasser-Anteil des Kombispeichers (%)', storage_combined: 'Kombispeicher (ein Speicher, Warmwasserzone oben)', buffer: 'Parallelpuffer (auch ohne Sensoren)', dhw_type: 'Warmwasserbereitung', dhw_type_coil: 'Speicher mit Wärmetauscher-Wendel', dhw_type_fresh_water: 'Frischwasserstation (am Puffer oder Kombispeicher)', dhw_type_tank_in_tank: 'Tank im Tank (Kombispeicher)', series_buffer: 'Reihenpuffer im Rücklauf', series_bypass: 'Reihenpuffer mit Bypass-Ventil (aus: die Heizkreise laufen beim Abtauen)', primary_pump: 'Primärpumpe', primary_pump_name: 'Name der Primärpumpe', hc_pump_name: 'Name der Heizkreispumpe', hc2_pump_name: 'Name der Pumpe von Heizkreis 2', hc3_pump_name: 'Name der Pumpe von Heizkreis 3', hc4_pump_name: 'Name der Pumpe von Heizkreis 4', hc5_pump_name: 'Name der Pumpe von Heizkreis 5', hc6_pump_name: 'Name der Pumpe von Heizkreis 6', dhw_pump: 'Ladepumpe im Warmwasser-Vorlauf', hydraulic_separator: 'Hydraulische Weiche zwischen Wärmeerzeugern und Verbrauchern', boiler_parallel: 'Kessel neben der Wärmepumpe mit eigenem Vor- und Rücklauf (parallel)', bivalence_heating: 'Kessel hilft beim Heizen unter (außen °C)', bivalence_dhw: 'Kessel hilft beim Warmwasser unter (außen °C)', alternative_point: 'Wärmepumpe aus unter (außen °C)', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
+    warn_alias: '{new} gilt; {old} wird ignoriert. Beim Speichern im Editor entfällt {old}.', storage_dhw_share: 'Warmwasser-Anteil des Kombispeichers (%)', storage_combined: 'Kombispeicher (ein Speicher, Warmwasserzone oben)', buffer: 'Parallelpuffer (auch ohne Sensoren)', dhw_type: 'Warmwasserbereitung', dhw_type_coil: 'Speicher mit Wärmetauscher-Wendel', dhw_type_fresh_water: 'Frischwasserstation (am Puffer oder Kombispeicher)', dhw_type_fresh_water_tank: 'Frischwasserstation am Warmwasserspeicher', dhw_type_tank_in_tank: 'Tank im Tank (Kombispeicher)', series_buffer: 'Reihenpuffer im Rücklauf', series_bypass: 'Reihenpuffer mit Bypass-Ventil (aus: die Heizkreise laufen beim Abtauen)', primary_pump: 'Primärpumpe', primary_pump_name: 'Name der Primärpumpe', hc_pump_name: 'Name der Heizkreispumpe', hc2_pump_name: 'Name der Pumpe von Heizkreis 2', hc3_pump_name: 'Name der Pumpe von Heizkreis 3', hc4_pump_name: 'Name der Pumpe von Heizkreis 4', hc5_pump_name: 'Name der Pumpe von Heizkreis 5', hc6_pump_name: 'Name der Pumpe von Heizkreis 6', dhw_pump: 'Ladepumpe im Warmwasser-Vorlauf', hydraulic_separator: 'Hydraulische Weiche zwischen Wärmeerzeugern und Verbrauchern', boiler_parallel: 'Kessel neben der Wärmepumpe mit eigenem Vor- und Rücklauf (parallel)', bivalence_heating: 'Kessel hilft beim Heizen unter (außen °C)', bivalence_dhw: 'Kessel hilft beim Warmwasser unter (außen °C)', alternative_point: 'Wärmepumpe aus unter (außen °C)', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
     sec_hc2: 'Heizkreis 2', sec_hc3: 'Heizkreis 3', sec_hc4: 'Heizkreis 4', sec_hc5: 'Heizkreis 5', sec_hc6: 'Heizkreis 6', sec_details: 'Details: Betrieb', sec_refrigerant: 'Details: Kältekreis', sec_cutouts: 'Details: Abschaltzähler',
     controls: 'Schnellbedienung (Schalter, Taste, Auswahl, Zahl …)', details_open: 'Details standardmäßig offen',
     from_preset: 'Von der Voreinstellung gefunden', more_fields: 'Weitere Felder',
@@ -3568,6 +3570,7 @@ const HFC_EDITOR = {
     dhw_type: 'Przygotowanie ciepłej wody',
     dhw_type_coil: 'Zasobnik z wężownicą wymiennika',
     dhw_type_fresh_water: 'Stacja świeżej wody (na buforze lub zasobniku kombinowanym)',
+    dhw_type_fresh_water_tank: 'Stacja świeżej wody na zasobniku c.w.u.',
     dhw_type_tank_in_tank: 'Zasobnik w zasobniku (zbiornik kombinowany)',
     warn_valve: 'Zawór przełączający raportuje liczbę i nie ma stanów zaworu: karta odczytuje 1 jako ciepłą wodę. Jeśli 1 oznacza ogrzewanie, ustaw jego stany w sekcji Zaawansowane.',
     warn_map_entities: 'Parametr {maps} znajduje się pod encjami (entities), gdzie karta go ignoruje. W YAML należy umieścić go na najwyższym poziomie konfiguracji karty.',
@@ -3698,6 +3701,7 @@ const HFC_EDITOR = {
     dhw_type: 'Príprava teplej vody',
     dhw_type_coil: 'Nádrž s vnútorným výmenníkom (hadom)',
     dhw_type_fresh_water: 'Stanica na čerstvú vodu (na akumulačnom alebo kombinovanom zásobníku)',
+    dhw_type_fresh_water_tank: 'Stanica na čerstvú vodu na zásobníku TÚV',
     dhw_type_tank_in_tank: 'Nádrž v nádrži (kombinovaný zásobník)',
     warn_valve: 'Prepínací ventil hlási číslo a nemá nastavené stavy ventilu: karta číta hodnotu 1 ako teplú vodu. Ak 1 znamená vykurovanie, nastavte jeho stavy v sekcii Pokročilé.',
     warn_map_entities: 'Parameter {maps} sa nachádza pod entitami (entities), kde ho karta ignoruje. V YAML patrí na najvyššiu úroveň konfigurácie karty.',
@@ -3837,6 +3841,7 @@ const HFC_EDITOR = {
     dhw_type: 'Příprava teplé vody',
     dhw_type_coil: 'Nádrž s vnitřním výměníkem (hadem)',
     dhw_type_fresh_water: 'Stanice na čerstvou vodu (na akumulačním nebo kombinovaném zásobníku)',
+    dhw_type_fresh_water_tank: 'Stanice na čerstvou vodu na zásobníku TUV',
     dhw_type_tank_in_tank: 'Nádrž v nádrži (kombinovaný zásobník)',
     warn_valve: 'Přepínací ventil hlásí číslo a nemá nastavené stavy ventilu: karta čte hodnotu 1 jako teplou vodu. Pokud 1 znamená vytápění, nastavte jeho stavy v sekci Pokročilé.',
     warn_map_entities: 'Parametr {maps} se nachází pod entitami (entities), kde jej karta ignoruje. V YAML patří na nejvyšší úroveň konfigurace karty.',
@@ -3904,7 +3909,7 @@ const HFC_EDITOR = {
     flow_speed: 'Animatiesnelheid', source_spread: 'ΔT van de bron tonen',
     theme: 'Kaartthema', theme_auto: 'Automatisch (dashboard)', theme_night: 'Nacht', theme_contrast: 'Hoog contrast', fullscreen: 'Knop volledig scherm', diagnostic: 'Knop diagnoserapport',
     wall_timeout: 'Bediening verbergen na (seconden, 0 = nooit)',
-    hc_flow_label: 'Aanvoertemperatuur per groep tonen', hc_return_label: 'Retourtemperatuur per groep tonen', dew_point_margin: 'Minimale dauwpuntsmarge (K)', narrow_values: 'Vat-subwaarden, warmwaterdoel, groepsretour en debieten op smalle kaarten tonen', narrow_focus: 'Telefoonweergave: kernwaarden groter op smalle kaarten, bijwaarden in één regel eronder', flow_rate_unit: 'Eenheid voor debiet', buffer_values: 'Nadruk buffertemperaturen', buffer_values_default: 'Bovenste waarde prominent (standaard)', buffer_values_equal: 'Alle ingestelde waarden gelijk', storage: 'Opslag', storage_separate: 'Apart warmwatervat en buffervat', storage_dhw_share: 'Warmwateraandeel van het combivat (%)', storage_combined: 'Combivat (één vat, warmwaterzone bovenin)', buffer: 'Parallel buffervat (ook zonder sensoren)', dhw_type: 'Warmwaterbereiding', dhw_type_coil: 'Vat met warmtewisselaarspiraal', dhw_type_fresh_water: 'Verswaterstation (op het buffervat of het combivat)', dhw_type_tank_in_tank: 'Tank in tank (combivat)', series_buffer: 'Seriebuffer in de retour', series_bypass: 'Seriebuffer met bypassklep (uit: de groepen draaien door bij ontdooien)', primary_pump: 'Primaire pomp', primary_pump_name: 'Naam van de primaire pomp', hc_pump_name: 'Naam van de groepspomp', hc2_pump_name: 'Naam van de pomp van groep 2', hc3_pump_name: 'Naam van de pomp van groep 3', hc4_pump_name: 'Naam van de pomp van groep 4', hc5_pump_name: 'Naam van de pomp van groep 5', hc6_pump_name: 'Naam van de pomp van groep 6', dhw_pump: 'Laadpomp in de warmwateraanvoer', dhw_pump_name: 'Naam van de laadpomp', circulation_pump_name: 'Naam van de circulatiepomp', hc_name: 'Naam groep 1', hc2_name: 'Naam groep 2', hc3_name: 'Naam groep 3', hc4_name: 'Naam groep 4', hc5_name: 'Naam groep 5', hc6_name: 'Naam groep 6',
+    hc_flow_label: 'Aanvoertemperatuur per groep tonen', hc_return_label: 'Retourtemperatuur per groep tonen', dew_point_margin: 'Minimale dauwpuntsmarge (K)', narrow_values: 'Vat-subwaarden, warmwaterdoel, groepsretour en debieten op smalle kaarten tonen', narrow_focus: 'Telefoonweergave: kernwaarden groter op smalle kaarten, bijwaarden in één regel eronder', flow_rate_unit: 'Eenheid voor debiet', buffer_values: 'Nadruk buffertemperaturen', buffer_values_default: 'Bovenste waarde prominent (standaard)', buffer_values_equal: 'Alle ingestelde waarden gelijk', storage: 'Opslag', storage_separate: 'Apart warmwatervat en buffervat', storage_dhw_share: 'Warmwateraandeel van het combivat (%)', storage_combined: 'Combivat (één vat, warmwaterzone bovenin)', buffer: 'Parallel buffervat (ook zonder sensoren)', dhw_type: 'Warmwaterbereiding', dhw_type_coil: 'Vat met warmtewisselaarspiraal', dhw_type_fresh_water: 'Verswaterstation (op het buffervat of het combivat)', dhw_type_fresh_water_tank: 'Verswaterstation op het warmwatervat', dhw_type_tank_in_tank: 'Tank in tank (combivat)', series_buffer: 'Seriebuffer in de retour', series_bypass: 'Seriebuffer met bypassklep (uit: de groepen draaien door bij ontdooien)', primary_pump: 'Primaire pomp', primary_pump_name: 'Naam van de primaire pomp', hc_pump_name: 'Naam van de groepspomp', hc2_pump_name: 'Naam van de pomp van groep 2', hc3_pump_name: 'Naam van de pomp van groep 3', hc4_pump_name: 'Naam van de pomp van groep 4', hc5_pump_name: 'Naam van de pomp van groep 5', hc6_pump_name: 'Naam van de pomp van groep 6', dhw_pump: 'Laadpomp in de warmwateraanvoer', dhw_pump_name: 'Naam van de laadpomp', circulation_pump_name: 'Naam van de circulatiepomp', hc_name: 'Naam groep 1', hc2_name: 'Naam groep 2', hc3_name: 'Naam groep 3', hc4_name: 'Naam groep 4', hc5_name: 'Naam groep 5', hc6_name: 'Naam groep 6',
     sec_hc2: 'Verwarmingsgroep 2', sec_hc3: 'Verwarmingsgroep 3', sec_hc4: 'Verwarmingsgroep 4', sec_hc5: 'Verwarmingsgroep 5', sec_hc6: 'Verwarmingsgroep 6', sec_details: 'Details: bedrijf', sec_refrigerant: 'Details: koudemiddelcircuit', sec_cutouts: 'Details: uitschakeltellers',
     controls: 'Snelbediening (schakelaar, knop, keuzelijst, getal …)', details_open: 'Details standaard open',
     from_preset: 'Gevonden door de preset', more_fields: 'Meer velden',
@@ -4036,7 +4041,7 @@ const HFC_EDITOR = {
     spread_unit: 'Temperatūrų skirtumo vienetas', buffer_values: 'Akumuliacinės talpos temperatūrų akcentavimas', buffer_values_default: 'Viršutinė reikšmė ryškesnė (numatytasis)',
     buffer_values_equal: 'Visos sukonfigūruotos reikšmės vienodos', storage: 'Talpa', storage_separate: 'Atskiras karšto vandens boileris ir akumuliacinė talpa',
     storage_combined: 'Kombinuota talpa (viena talpa, karšto vandens zona viršuje)', buffer: 'Lygiagreti akumuliacinė talpa (taip pat ir be jutiklių)', dhw_type: 'Karšto vandens ruošimas',
-    dhw_type_coil: 'Talpa su šilumokaičio gyvatuku', dhw_type_fresh_water: 'Šviežio vandens stotelė (ant akumuliacinės arba kombinuotos talpos)', dhw_type_tank_in_tank: 'Talpa talpoje (kombinuota talpa)',
+    dhw_type_coil: 'Talpa su šilumokaičio gyvatuku', dhw_type_fresh_water: 'Šviežio vandens stotelė (ant akumuliacinės arba kombinuotos talpos)', dhw_type_fresh_water_tank: 'Šviežio vandens stotelė ant karšto vandens talpos', dhw_type_tank_in_tank: 'Talpa talpoje (kombinuota talpa)',
     series_buffer: 'Nuosekli akumuliacinė talpa grįžtamojoje linijoje', series_bypass: 'Nuosekli talpa su apėjimo vožtuvu (išjungta: kontūrai veikia atitirpinimo metu)', primary_pump: 'Pirminis siurblys',
     hc_name: '1 kontūro pavadinimas', hc2_name: '2 kontūro pavadinimas', hc3_name: '3 kontūro pavadinimas',
     hc4_name: '4 kontūro pavadinimas', hc5_name: '5 kontūro pavadinimas', hc6_name: '6 kontūro pavadinimas',
@@ -4129,7 +4134,7 @@ const HFC_EDITOR = {
     flow_speed: 'Animasyon hızı', source_spread: 'Kaynak farkını göster',
     theme: 'Kart teması', theme_auto: 'Otomatik (pano)', theme_night: 'Gece', theme_contrast: 'Yüksek kontrast', fullscreen: 'Tam ekran düğmesi', diagnostic: 'Tanı raporu düğmesi',
     wall_timeout: 'Kontrolleri gizle (saniye, 0 = asla)',
-    hc_flow_label: 'Devre gidiş sıcaklığını göster', hc_return_label: 'Devre dönüş sıcaklığını göster', dew_point_margin: 'En az çiy noktası payı (K)', narrow_values: 'Dar kartlarda tank alt değerleri, sıcak su hedefi, devre dönüşü ve debiler kalsın', narrow_focus: 'Telefon odağı: dar kartlarda ana değerler büyük, ikincil değerler altta tek satır', flow_rate_unit: 'Debi birimi', spread_unit: 'Sıcaklık farkları için birim', buffer_values: 'Tampon sıcaklığı vurgusu', buffer_values_default: 'Üst değer öne çıkar (varsayılan)', buffer_values_equal: 'Tüm değerler eşit', storage: 'Depolama', storage_separate: 'Ayrı boyler ve tampon tank', storage_combined: 'Kombine depo (tek tank, sıcak su bölgesi üstte)', storage_dhw_share: 'Kombine depoda sıcak su payı (%)', buffer: 'Paralel tampon tank (sensörsüz de)', dhw_type: 'Sıcak su hazırlama', dhw_type_coil: 'Serpantinli boyler', dhw_type_fresh_water: 'Taze su istasyonu (tampon veya kombine depo üzerinde)', dhw_type_tank_in_tank: 'Tank içinde tank (kombine depo)', series_buffer: 'Dönüşte seri tampon', series_bypass: 'Baypas vanalı seri tampon (kapalı: devreler defrostta çalışır)', primary_pump: 'Birincil pompa', primary_pump_name: 'Birincil pompanın adı', hc_pump_name: 'Devre pompasının adı', hc2_pump_name: '2. devre pompasının adı', hc3_pump_name: '3. devre pompasının adı', hc4_pump_name: '4. devre pompasının adı', hc5_pump_name: '5. devre pompasının adı', hc6_pump_name: '6. devre pompasının adı', dhw_pump: 'Sıcak su gidişinde boyler doldurma pompası', hydraulic_separator: 'Isı üreticileri ile tüketiciler arasında denge kabı', boiler_parallel: 'Kombi ısı pompasının yanında, kendi gidiş ve dönüşüyle (paralel)', bivalence_heating: 'Kombi ısıtmaya yardım eder, altında (dış °C)', bivalence_dhw: 'Kombi sıcak suya yardım eder, altında (dış °C)', alternative_point: 'Isı pompası kapanır, altında (dış °C)', dhw_pump_name: 'Boyler doldurma pompasının adı', circulation_pump_name: 'Sirkülasyon pompasının adı', hc_name: '1. devre adı', hc2_name: '2. devre adı', hc3_name: '3. devre adı', hc4_name: '4. devre adı', hc5_name: '5. devre adı', hc6_name: '6. devre adı',
+    hc_flow_label: 'Devre gidiş sıcaklığını göster', hc_return_label: 'Devre dönüş sıcaklığını göster', dew_point_margin: 'En az çiy noktası payı (K)', narrow_values: 'Dar kartlarda tank alt değerleri, sıcak su hedefi, devre dönüşü ve debiler kalsın', narrow_focus: 'Telefon odağı: dar kartlarda ana değerler büyük, ikincil değerler altta tek satır', flow_rate_unit: 'Debi birimi', spread_unit: 'Sıcaklık farkları için birim', buffer_values: 'Tampon sıcaklığı vurgusu', buffer_values_default: 'Üst değer öne çıkar (varsayılan)', buffer_values_equal: 'Tüm değerler eşit', storage: 'Depolama', storage_separate: 'Ayrı boyler ve tampon tank', storage_combined: 'Kombine depo (tek tank, sıcak su bölgesi üstte)', storage_dhw_share: 'Kombine depoda sıcak su payı (%)', buffer: 'Paralel tampon tank (sensörsüz de)', dhw_type: 'Sıcak su hazırlama', dhw_type_coil: 'Serpantinli boyler', dhw_type_fresh_water: 'Taze su istasyonu (tampon veya kombine depo üzerinde)', dhw_type_fresh_water_tank: 'Boyler üzerinde taze su istasyonu', dhw_type_tank_in_tank: 'Tank içinde tank (kombine depo)', series_buffer: 'Dönüşte seri tampon', series_bypass: 'Baypas vanalı seri tampon (kapalı: devreler defrostta çalışır)', primary_pump: 'Birincil pompa', primary_pump_name: 'Birincil pompanın adı', hc_pump_name: 'Devre pompasının adı', hc2_pump_name: '2. devre pompasının adı', hc3_pump_name: '3. devre pompasının adı', hc4_pump_name: '4. devre pompasının adı', hc5_pump_name: '5. devre pompasının adı', hc6_pump_name: '6. devre pompasının adı', dhw_pump: 'Sıcak su gidişinde boyler doldurma pompası', hydraulic_separator: 'Isı üreticileri ile tüketiciler arasında denge kabı', boiler_parallel: 'Kombi ısı pompasının yanında, kendi gidiş ve dönüşüyle (paralel)', bivalence_heating: 'Kombi ısıtmaya yardım eder, altında (dış °C)', bivalence_dhw: 'Kombi sıcak suya yardım eder, altında (dış °C)', alternative_point: 'Isı pompası kapanır, altında (dış °C)', dhw_pump_name: 'Boyler doldurma pompasının adı', circulation_pump_name: 'Sirkülasyon pompasının adı', hc_name: '1. devre adı', hc2_name: '2. devre adı', hc3_name: '3. devre adı', hc4_name: '4. devre adı', hc5_name: '5. devre adı', hc6_name: '6. devre adı',
     sec_hc2: '2. ısıtma devresi', sec_hc3: '3. ısıtma devresi', sec_hc4: '4. ısıtma devresi', sec_hc5: '5. ısıtma devresi', sec_hc6: '6. ısıtma devresi', sec_details: 'Ayrıntılar: çalışma', sec_refrigerant: 'Ayrıntılar: soğutucu devresi', sec_cutouts: 'Ayrıntılar: kesme sayaçları',
     controls: 'Hızlı kontroller (anahtar, düğme, seçim, sayı …)', details_open: 'Ayrıntılar açık başlasın',
     from_preset: 'Ön ayar buldu', more_fields: 'Diğer alanlar',
@@ -4323,6 +4328,7 @@ const HFC_EDITOR = {
     dhw_type: 'Priprava sanitarne tople vode',
     dhw_type_coil: 'Bojler s cevnim toplotnim izmenjevalnikom',
     dhw_type_fresh_water: 'Postaja za sanitarno vodo (na zalogovniku ali kombiniranem zalogovniku)',
+    dhw_type_fresh_water_tank: 'Postaja za sanitarno vodo na bojlerju',
     dhw_type_tank_in_tank: 'Posoda v posodi (kombinirani zalogovnik)',
     series_buffer: 'Zaporedni zalogovnik v povratnem vodu',
     series_bypass: 'Zaporedni zalogovnik z obvodnim ventilom (izklop: krogi delujejo med odtaljevanjem)',
@@ -4543,7 +4549,7 @@ const HFC_EDITOR = {
     flow_speed: 'Animáció sebessége', source_spread: 'Forráskülönbség megjelenítése',
     theme: 'Kártya téma', theme_auto: 'Automatikus (követi a műszerfalat)', theme_night: 'Éjszaka (saját sötétkék)', theme_contrast: 'Kontrasztos', fullscreen: 'Teljes képernyő', diagnostic: 'Diagnosztikai jelentés gomb',
     wall_timeout: 'Vezérlők elrejtése ennyi idő után (másodperc, 0 = soha)',
-    hc_flow_label: 'Előremenő hőmérséklet megjelenítése', hc_return_label: 'Visszatérő kör hőmérséklet megjelenítése', dew_point_margin: 'Minimális harmatpont-különbség (K)', narrow_values: 'A tartály részértékeit, a használati meleg víz célértékét és a kör visszatérő hőmérsékletét keskeny kártyákon jelenítse meg.', narrow_focus: 'Telefonra optimalizált nézet: nagyobb értékek keskeny kártyákon, a másodlagos értékek pedig egy sorban, alattuk elhelyezve', flow_rate_unit: 'Átfolyási sebesség mértékegysége', spread_unit: 'Egység a hőmérséklet-különbségekre', buffer_values: 'Pufferhőm. hangsúlyozása', buffer_values_default: 'Legjobb érték kiemelt (alapértelmezett)', buffer_values_equal: 'Minden beállított érték egyenlő', storage: 'HMV tároló és hidraulikai szétválasztás', storage_separate: 'Külön HMV és puffertartály', storage_combined: 'Kombinált tároló (egy tartály, felül melegvíz-zónával)', buffer: 'Párhuzamos puffer (érzékelők nélkül is)', dhw_type: 'Melegvíz-készítés', dhw_type_coil: 'Hőcserélő csőkígyóval ellátott tartály', dhw_type_fresh_water: 'Frissvíz-modul (a puffer- vagy a kombinált tárolón)', dhw_type_tank_in_tank: 'Tartály a tartályban (kombinált tároló)', series_buffer: 'Soros puffer a visszatérő ágban', series_bypass: 'Soros puffer tároló megkerülő szeleppel (kikapcsolt állapot: a körök leolvasztási üzemmódban működnek)', primary_pump: 'Elsődleges szivattyú', hc_name: '1. kör neve', hc2_name: '2. kör neve', hc3_name: '3. kör neve', hc4_name: '4. kör neve', hc5_name: '5. kör neve', hc6_name: '6. kör neve',
+    hc_flow_label: 'Előremenő hőmérséklet megjelenítése', hc_return_label: 'Visszatérő kör hőmérséklet megjelenítése', dew_point_margin: 'Minimális harmatpont-különbség (K)', narrow_values: 'A tartály részértékeit, a használati meleg víz célértékét és a kör visszatérő hőmérsékletét keskeny kártyákon jelenítse meg.', narrow_focus: 'Telefonra optimalizált nézet: nagyobb értékek keskeny kártyákon, a másodlagos értékek pedig egy sorban, alattuk elhelyezve', flow_rate_unit: 'Átfolyási sebesség mértékegysége', spread_unit: 'Egység a hőmérséklet-különbségekre', buffer_values: 'Pufferhőm. hangsúlyozása', buffer_values_default: 'Legjobb érték kiemelt (alapértelmezett)', buffer_values_equal: 'Minden beállított érték egyenlő', storage: 'HMV tároló és hidraulikai szétválasztás', storage_separate: 'Külön HMV és puffertartály', storage_combined: 'Kombinált tároló (egy tartály, felül melegvíz-zónával)', buffer: 'Párhuzamos puffer (érzékelők nélkül is)', dhw_type: 'Melegvíz-készítés', dhw_type_coil: 'Hőcserélő csőkígyóval ellátott tartály', dhw_type_fresh_water: 'Frissvíz-modul (a puffer- vagy a kombinált tárolón)', dhw_type_fresh_water_tank: 'Frissvíz-modul a HMV-tárolón', dhw_type_tank_in_tank: 'Tartály a tartályban (kombinált tároló)', series_buffer: 'Soros puffer a visszatérő ágban', series_bypass: 'Soros puffer tároló megkerülő szeleppel (kikapcsolt állapot: a körök leolvasztási üzemmódban működnek)', primary_pump: 'Elsődleges szivattyú', hc_name: '1. kör neve', hc2_name: '2. kör neve', hc3_name: '3. kör neve', hc4_name: '4. kör neve', hc5_name: '5. kör neve', hc6_name: '6. kör neve',
     sec_hc2: 'Fűtőkör 2', sec_hc3: 'Fűtőkör 3', sec_hc4: 'Fűtőkör 4', sec_hc5: 'Fűtőkör 5', sec_hc6: 'Fűtőkör 6', sec_details: 'Részletek: működés', sec_refrigerant: 'Részletek: hűtőközeg-kör', sec_cutouts: 'Részletek: lekapcsolási számlálók',
     controls: 'Gyorsvezérlők (kapcsoló, gomb, választó, szám…)', details_open: 'A részletek alapértelmezés szerint nyitva vannak',
     from_preset: 'Az előbeállítás által megtalálva', more_fields: 'További mezők',
@@ -4726,7 +4732,7 @@ const HFC_EDITOR = {
     flow_speed: 'アニメーションの速さ', source_spread: '熱源の温度差を表示',
     theme: 'カードのテーマ', theme_auto: '自動（ダッシュボード）', theme_night: 'ナイト', theme_contrast: 'ハイコントラスト', fullscreen: '全画面ボタン', diagnostic: '診断レポートのボタン',
     wall_timeout: '操作部を隠すまで（秒、0 = 隠さない）',
-    hc_flow_label: '回路の往き温度を表示', hc_return_label: '回路の戻り温度を表示', dew_point_margin: '露点マージンの最小値（K）', narrow_values: '狭いカードでもタンクの内訳、給湯目標、回路の戻り温度と流量を表示', narrow_focus: 'スマホ表示: 狭いカードで主要な値を大きく、副次的な値は下の1行に', flow_rate_unit: '流量の単位', spread_unit: '温度差の単位', buffer_values: 'バッファ温度の強調', buffer_values_default: '上部の値を強調（標準）', buffer_values_equal: '設定した値をすべて同じ大きさで', storage: '貯湯', storage_separate: '給湯タンクとバッファを分ける', storage_dhw_share: '複合タンクのうち給湯部分（%）', storage_combined: '複合タンク（1つのタンク、上部が給湯）', buffer: '並列バッファ（センサーなしでも可）', dhw_type: '給湯の方式', dhw_type_coil: '熱交換コイル付きタンク', dhw_type_fresh_water: '給湯ステーション（バッファまたは複合タンク上）', dhw_type_tank_in_tank: 'タンク・イン・タンク（複合タンク）', series_buffer: '戻り側の直列バッファ', series_bypass: '直列バッファとバイパス弁（オフ: 霜取り中も回路に通水）', primary_pump: '一次ポンプ', primary_pump_name: '一次ポンプの名前', hc_pump_name: '回路ポンプの名前', hc2_pump_name: '回路2ポンプの名前', hc3_pump_name: '回路3ポンプの名前', hc4_pump_name: '回路4ポンプの名前', hc5_pump_name: '回路5ポンプの名前', hc6_pump_name: '回路6ポンプの名前', dhw_pump: '給湯往き側の加熱ポンプ', dhw_pump_name: '加熱ポンプの名前', circulation_pump_name: '循環ポンプの名前', hc_name: '回路1の名前', hc2_name: '回路2の名前', hc3_name: '回路3の名前', hc4_name: '回路4の名前', hc5_name: '回路5の名前', hc6_name: '回路6の名前',
+    hc_flow_label: '回路の往き温度を表示', hc_return_label: '回路の戻り温度を表示', dew_point_margin: '露点マージンの最小値（K）', narrow_values: '狭いカードでもタンクの内訳、給湯目標、回路の戻り温度と流量を表示', narrow_focus: 'スマホ表示: 狭いカードで主要な値を大きく、副次的な値は下の1行に', flow_rate_unit: '流量の単位', spread_unit: '温度差の単位', buffer_values: 'バッファ温度の強調', buffer_values_default: '上部の値を強調（標準）', buffer_values_equal: '設定した値をすべて同じ大きさで', storage: '貯湯', storage_separate: '給湯タンクとバッファを分ける', storage_dhw_share: '複合タンクのうち給湯部分（%）', storage_combined: '複合タンク（1つのタンク、上部が給湯）', buffer: '並列バッファ（センサーなしでも可）', dhw_type: '給湯の方式', dhw_type_coil: '熱交換コイル付きタンク', dhw_type_fresh_water: '給湯ステーション（バッファまたは複合タンク上）', dhw_type_fresh_water_tank: '給湯タンク横の給湯ステーション', dhw_type_tank_in_tank: 'タンク・イン・タンク（複合タンク）', series_buffer: '戻り側の直列バッファ', series_bypass: '直列バッファとバイパス弁（オフ: 霜取り中も回路に通水）', primary_pump: '一次ポンプ', primary_pump_name: '一次ポンプの名前', hc_pump_name: '回路ポンプの名前', hc2_pump_name: '回路2ポンプの名前', hc3_pump_name: '回路3ポンプの名前', hc4_pump_name: '回路4ポンプの名前', hc5_pump_name: '回路5ポンプの名前', hc6_pump_name: '回路6ポンプの名前', dhw_pump: '給湯往き側の加熱ポンプ', dhw_pump_name: '加熱ポンプの名前', circulation_pump_name: '循環ポンプの名前', hc_name: '回路1の名前', hc2_name: '回路2の名前', hc3_name: '回路3の名前', hc4_name: '回路4の名前', hc5_name: '回路5の名前', hc6_name: '回路6の名前',
     sec_hc2: '暖房回路2', sec_hc3: '暖房回路3', sec_hc4: '暖房回路4', sec_hc5: '暖房回路5', sec_hc6: '暖房回路6', sec_details: '詳細: 運転', sec_refrigerant: '詳細: 冷媒回路', sec_cutouts: '詳細: 保護停止の回数',
     controls: 'クイック操作（スイッチ、ボタン、選択、数値 …）', details_open: '詳細を最初から開いておく',
     from_preset: 'プリセットで検出', more_fields: 'その他の項目',
@@ -4862,7 +4868,7 @@ const hfcPumpsHidden = (config) => Object.entries(HFC_PUMP_HIDE).filter(([, h]) 
   && (!h.flag || config?.[h.flag] === false)).map(([p]) => p);
 // The keys of a `circuits` entry, and its entities: the keys of the circuit without its prefix (flow for hc_flow and hc2_flow, room
 // for room and hc2_room).
-const HFC_CIRCUIT_KEYS = ['number', 'name', 'type', 'pump_name', 'entities'];
+const HFC_CIRCUIT_KEYS = ['number', 'name', 'type', 'pump_name', 'pump_position', 'entities'];
 const hfcCircuitEntities = (n) => Object.fromEntries((HFC_ENTITY_GROUPS[n === 1 ? 'sec_hc' : `sec_hc${n}`] || []).map((flat) => [flat.replace(/^hc\d?_/, ''), flat]));
 const hfcCircuitPrefix = (n) => (n === 1 ? 'hc_' : `hc${n}_`);
 // Every grouped form the editor can write ("Use the new keys"); entities stay flat, inside `circuits` they are an extra way to write them.
@@ -4983,7 +4989,7 @@ const hfcCircuitsFlat = (list, out) => {
     if (!Number.isInteger(n) || n < 1 || n > HFC_MAX_HC || used.has(n)) throw new Error(`circuits: number must be 1 to ${HFC_MAX_HC}, each once`);
     used.add(n);
     const p = hfcCircuitPrefix(n);
-    ['name', 'type', 'pump_name'].forEach((k) => { if (c[k] !== undefined && c[k] !== null) out[`${p}${k}`] = c[k]; });
+    ['name', 'type', 'pump_name', 'pump_position'].forEach((k) => { if (c[k] !== undefined && c[k] !== null) out[`${p}${k}`] = c[k]; });
     if (c.entities === undefined || c.entities === null) return;
     if (typeof c.entities !== 'object' || Array.isArray(c.entities)) throw new Error(`circuits: entities of circuit ${n} must be a block of entities`);
     const keys = hfcCircuitEntities(n);
@@ -5012,7 +5018,7 @@ const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
     const count = hfcHcCount(out);
     out.circuits = Array.from({ length: count }, (_, i) => {
       const n = i + 1; const p = hfcCircuitPrefix(n); const c = {};
-      ['name', 'type', 'pump_name'].forEach((k) => { if (set(out[`${p}${k}`])) c[k] = out[`${p}${k}`]; delete out[`${p}${k}`]; });
+      ['name', 'type', 'pump_name', 'pump_position'].forEach((k) => { if (set(out[`${p}${k}`])) c[k] = out[`${p}${k}`]; delete out[`${p}${k}`]; });
       if (blocks.includes('circuit_entities')) {
         const e = {};
         Object.entries(hfcCircuitEntities(n)).forEach(([k, flat]) => { if (ents[flat] !== undefined) { e[k] = ents[flat]; delete ents[flat]; } });
@@ -5099,13 +5105,13 @@ const HFC_ENTITY_GROUPS = {
   sec_hp: ['mode', 'status', 'compressor', 'fan_speed', 'fan_speed_2', 'defrost', 'power', 'heat', 'flow', 'return', 'volume', 'primary_pump_state', 'system_pressure', 'source_volume', 'source_in', 'source_out', 'brine_pressure', 'outdoor', 'valve', 'heater', 'tray_heater', 'tray_temp', 'pv_boost', 'sg_ready'],
   sec_boiler: ['boiler_state', 'boiler_power', 'boiler_flow'],
   sec_storage: ['dhw_top', 'dhw_middle', 'dhw_bottom', 'dhw_target', 'dhw_mode', 'dhw_enabled', 'dhw_once', 'dhw_pump_state', 'circulation', 'circulation_start', 'circulation_end', 'circulation_schedule', 'dhw_loss_sensor', 'dhw_heater', 'dhw_heater_top', 'dhw_heater_middle', 'dhw_heater_bottom', 'buffer_top', 'buffer_middle', 'buffer_bottom', 'buffer_mode', 'buffer_heater', 'buffer_heater_top', 'buffer_heater_middle', 'buffer_heater_bottom', 'bypass_valve', 'series_buffer_top', 'series_buffer_middle', 'series_buffer_bottom', 'solar_collector', 'solar_pump'],
-  sec_hc: ['hc_flow', 'hc_return', 'hc_setpoint', 'hc_mode', 'hc_pump', 'hc_volume', 'hc_curve_offset', 'hc_mixer', 'hc_mixer_opening', 'hc_mixer_closing', 'hc_pressure', 'room', 'room_target', 'room_humidity', 'dew_point', 'program', 'heating_limit'],
+  sec_hc: ['hc_flow', 'hc_return', 'hc_setpoint', 'hc_mode', 'hc_pump', 'hc_curve_offset', 'hc_mixer', 'hc_mixer_opening', 'hc_mixer_closing', 'hc_volume', 'hc_volume_after', 'hc_pressure', 'room', 'room_target', 'room_humidity', 'dew_point', 'program', 'heating_limit'],
   // The room of circuit 1 uses room/room_target; circuits 2 to 6 use their numbered keys in the shared house overview.
-  sec_hc2: ['hc2_flow', 'hc2_return', 'hc2_setpoint', 'hc2_mode', 'hc2_pump', 'hc2_volume', 'hc2_curve_offset', 'hc2_mixer', 'hc2_mixer_opening', 'hc2_mixer_closing', 'hc2_room', 'hc2_room_target', 'hc2_room_humidity', 'hc2_dew_point', 'hc2_heating_limit'],
-  sec_hc3: ['hc3_flow', 'hc3_return', 'hc3_setpoint', 'hc3_mode', 'hc3_pump', 'hc3_volume', 'hc3_curve_offset', 'hc3_mixer', 'hc3_mixer_opening', 'hc3_mixer_closing', 'hc3_room', 'hc3_room_target', 'hc3_room_humidity', 'hc3_dew_point', 'hc3_heating_limit'],
-  sec_hc4: ['hc4_flow', 'hc4_return', 'hc4_setpoint', 'hc4_mode', 'hc4_pump', 'hc4_volume', 'hc4_curve_offset', 'hc4_mixer', 'hc4_mixer_opening', 'hc4_mixer_closing', 'hc4_room', 'hc4_room_target', 'hc4_room_humidity', 'hc4_dew_point', 'hc4_heating_limit'],
-  sec_hc5: ['hc5_flow', 'hc5_return', 'hc5_setpoint', 'hc5_mode', 'hc5_pump', 'hc5_volume', 'hc5_curve_offset', 'hc5_mixer', 'hc5_mixer_opening', 'hc5_mixer_closing', 'hc5_room', 'hc5_room_target', 'hc5_room_humidity', 'hc5_dew_point', 'hc5_heating_limit'],
-  sec_hc6: ['hc6_flow', 'hc6_return', 'hc6_setpoint', 'hc6_mode', 'hc6_pump', 'hc6_volume', 'hc6_curve_offset', 'hc6_mixer', 'hc6_mixer_opening', 'hc6_mixer_closing', 'hc6_room', 'hc6_room_target', 'hc6_room_humidity', 'hc6_dew_point', 'hc6_heating_limit'],
+  sec_hc2: ['hc2_flow', 'hc2_return', 'hc2_setpoint', 'hc2_mode', 'hc2_pump', 'hc2_curve_offset', 'hc2_mixer', 'hc2_mixer_opening', 'hc2_mixer_closing', 'hc2_volume', 'hc2_volume_after', 'hc2_room', 'hc2_room_target', 'hc2_room_humidity', 'hc2_dew_point', 'hc2_heating_limit'],
+  sec_hc3: ['hc3_flow', 'hc3_return', 'hc3_setpoint', 'hc3_mode', 'hc3_pump', 'hc3_curve_offset', 'hc3_mixer', 'hc3_mixer_opening', 'hc3_mixer_closing', 'hc3_volume', 'hc3_volume_after', 'hc3_room', 'hc3_room_target', 'hc3_room_humidity', 'hc3_dew_point', 'hc3_heating_limit'],
+  sec_hc4: ['hc4_flow', 'hc4_return', 'hc4_setpoint', 'hc4_mode', 'hc4_pump', 'hc4_curve_offset', 'hc4_mixer', 'hc4_mixer_opening', 'hc4_mixer_closing', 'hc4_volume', 'hc4_volume_after', 'hc4_room', 'hc4_room_target', 'hc4_room_humidity', 'hc4_dew_point', 'hc4_heating_limit'],
+  sec_hc5: ['hc5_flow', 'hc5_return', 'hc5_setpoint', 'hc5_mode', 'hc5_pump', 'hc5_curve_offset', 'hc5_mixer', 'hc5_mixer_opening', 'hc5_mixer_closing', 'hc5_volume', 'hc5_volume_after', 'hc5_room', 'hc5_room_target', 'hc5_room_humidity', 'hc5_dew_point', 'hc5_heating_limit'],
+  sec_hc6: ['hc6_flow', 'hc6_return', 'hc6_setpoint', 'hc6_mode', 'hc6_pump', 'hc6_curve_offset', 'hc6_mixer', 'hc6_mixer_opening', 'hc6_mixer_closing', 'hc6_volume', 'hc6_volume_after', 'hc6_room', 'hc6_room_target', 'hc6_room_humidity', 'hc6_dew_point', 'hc6_heating_limit'],
   sec_power: ['pv', 'battery', 'grid'],
   sec_details: ['hours', 'starts_total', 'aux_hours', 'aux_starts', 'energy_total', 'env_energy', 'heat_total'],
   sec_refrigerant: ['compressor_speed', 'evap_temp', 'cond_temp', 'suction_temp', 'hot_gas', 'liquid_temp', 'low_pressure', 'high_pressure', 'eev', 'superheat', 'subcooling'],
@@ -5127,6 +5133,9 @@ const HFC_TANK_HEATERS = ['dhw_heater', 'dhw_heater_top', 'dhw_heater_middle', '
 // Right-wall port heights are shared by pipe routing, the coil and the heater mounts.
 const HFC_SOLAR_PORTS = { flow: 150, return: 166 };
 const HFC_STATION_PORTS = { flow: 206, return: 226 };
+// A fresh-water station on the separate hot-water tank (dhw_type: fresh_water_tank, #414) enters its right wall below the solar ports, where
+// a tank with a station has no circulation loop.
+const HFC_TANK_STATION_PORTS = { flow: 192, return: 212 };
 const HFC_CIRCUIT_PITCH = 250;
 // What an entity key expects (#192). The plausibility checks, the entity picker of the editor (#194) and the unit in the field labels
 // follow this table. units: accepted units (lower case); device_class and domains: positive evidence for the picker; domains also
@@ -5159,7 +5168,7 @@ const HFC_KEY_KINDS = Object.fromEntries(Object.entries({
   power: ['power', 'heat', 'boiler_power', 'pv', 'battery', 'grid'],
   energy: ['energy_total', 'env_energy', 'heat_total', 'energy_today'],
   pressure: ['brine_pressure', 'hc_pressure', 'system_pressure', 'low_pressure', 'high_pressure'],
-  flowrate: ['volume', 'source_volume', 'hc_volume'],
+  flowrate: ['volume', 'source_volume', 'hc_volume', 'hc_volume_after'],
   hours: ['hours', 'aux_hours'],
   percent: ['pv_share_today', 'hc_mixer', 'room_humidity'],
   counter: ['starts_total', 'starts_today', 'aux_starts', 'cutout_high_pressure', 'cutout_low_pressure', 'cutout_temperature'],
@@ -5277,14 +5286,16 @@ const HFC_PUMP_NAMES = ['primary_pump_name', 'hc_pump_name', 'hc2_pump_name', 'h
   'dhw_pump_name', 'circulation_pump_name'];
 const HFC_DRAWING_KEYS = ['title', 'hc_type', 'hc2_type', 'hc3_type', 'hc4_type', 'hc5_type', 'hc6_type', 'hc_name', 'hc2_name', 'hc3_name', 'hc4_name',
   'hc5_name', 'hc6_name', 'unit_style', 'unit_size', 'source_spread', 'spread_unit', 'narrow_values', 'buffer_values', 'timeline', 'dhw_pump', ...HFC_PUMP_NAMES,
+  ...Array.from({ length: HFC_MAX_HC }, (_, n) => n ? `hc${n + 1}_pump_position` : 'hc_pump_position'),
   'hydraulic_separator', 'boiler_parallel', ...HFC_SWITCH_POINTS];
 // Value maps of a preset or the configuration, listed in the diagnostic report.
 const HFC_MAP_KEYS = ['valve_map', 'mode_map', 'dhw_mode_map', 'buffer_mode_map', 'hc_mode_map', 'program_map', 'sg_ready_map', 'heater_map'];
 // State maps the editor offers (#693): the map, the entities whose states it translates, and the names of the card it maps to.
 const HFC_STATE_MAPS = { mode_map: ['mode'], dhw_mode_map: ['dhw_mode'], buffer_mode_map: ['buffer_mode'], hc_mode_map: ['hc_mode', 'hc2_mode', 'hc3_mode', 'hc4_mode', 'hc5_mode', 'hc6_mode'] };
 const HFC_MODE_NAMES = ['heating', 'dhw', 'cooling', 'defrost', 'idle', 'off', 'blocked', 'frost', 'circulate', 'legionella', 'trailing'];
-// How the tap water is heated: a coil in the tank, a fresh-water station on the storage, or a tank in the combined storage.
-const HFC_DHW_TYPES = ['coil', 'fresh_water', 'tank_in_tank'];
+// How the tap water is heated: a coil in the tank, a fresh-water station on the storage or on the hot-water tank, or a tank in the combined
+// storage.
+const HFC_DHW_TYPES = ['coil', 'fresh_water', 'fresh_water_tank', 'tank_in_tank'];
 // Tank sensors of the hot-water tank from top to bottom; run_target_tank names one of them (#565).
 const HFC_RUN_TANKS = ['dhw_top', 'dhw_middle', 'dhw_bottom'];
 // First day of the heating season for the lowest brine temperature (#27): "MM-DD", 1 October by default. [month 1–12, day] or null.
@@ -5795,7 +5806,7 @@ class HeatpumpFlowCard extends HTMLElement {
           { name: 'source_type', selector: { select: { mode: 'dropdown', options: HFC_SOURCES.map((v) => ({ value: v, label: L[`src_${v}`] })) } } },
               // Storage and hydraulic separation in one choice (#693): the values exclude each other.
               { name: 'storage', selector: { select: { mode: 'dropdown', options: HFC_STORAGE_CHOICES.map((v) => ({ value: v, label: L[`storage_${v}`] })) } } },
-              { name: 'dhw_type', selector: { select: { mode: 'dropdown', options: HFC_DHW_TYPES.filter((v) => v !== 'tank_in_tank' || combined).map((v) => ({ value: v, label: L[`dhw_type_${v}`] })) } } },
+              { name: 'dhw_type', selector: { select: { mode: 'dropdown', options: HFC_DHW_TYPES.filter((v) => (v !== 'tank_in_tank' || combined) && (v !== 'fresh_water_tank' || !combined)).map((v) => ({ value: v, label: L[`dhw_type_${v}`] })) } } },
               ...(combined ? [{ name: 'storage_dhw_share', selector: { number: { min: HFC_DHW_SHARE.min, max: HFC_DHW_SHARE.max, step: HFC_DHW_SHARE.step, mode: 'slider', unit_of_measurement: '%' } } }] : []),
               ...(combined ? [{ name: 'condenser', selector: { select: { mode: 'dropdown', options: HFC_CONDENSERS.map((v) => ({ value: v, label: L[`condenser_${v}`] })) } } }] : []),
               // A parallel boiler and the switch points need a boiler; a switch point given as an entity (YAML) keeps its value.
@@ -5858,7 +5869,14 @@ class HeatpumpFlowCard extends HTMLElement {
           return {
             type: 'expandable', name: 'entities', title: L[sec],
             schema: core.length && more.length ? [...withRooms(core.map(entitySchema)), {
-              type: 'expandable', name: `${sec}_more`, flatten: true, title: L.more_fields, expanded: more.some(ownSet), schema: more.map(entitySchema),
+              type: 'expandable', name: `${sec}_more`, flatten: true, title: L.more_fields, expanded: more.some(ownSet), schema: more.flatMap((key) => {
+                const schema = [entitySchema(key)];
+                const match = /^(hc(?:[2-6])?)_volume_after$/.exec(key);
+                if (match) schema.push({ name: `${match[1]}_pump_position`, selector: { select: { mode: 'dropdown', options: [
+                  { value: 'before_mixer', label: L.mixer_before }, { value: 'after_mixer', label: L.mixer_after },
+                ] } } });
+                return schema;
+              }),
             }] : withRooms(shown.map(entitySchema)),
           };
         }),
@@ -6140,6 +6158,13 @@ class HeatpumpFlowCard extends HTMLElement {
     ['hc_type', 'hc2_type', 'hc3_type', 'hc4_type', 'hc5_type', 'hc6_type'].forEach((k) => {
       if (config[k] && !HFC_EMITTERS.includes(config[k])) throw new Error(`${k} must be one of: ${HFC_EMITTERS.join(', ')}`);
     });
+    for (let n = 1; n <= HFC_MAX_HC; n++) {
+      const prefix = n === 1 ? 'hc' : `hc${n}`;
+      for (const [suffix, choices] of [['pump_position', ['before_mixer', 'after_mixer']]]) {
+        const key = `${prefix}_${suffix}`;
+        if (config[key] !== undefined && config[key] !== null && !choices.includes(config[key])) throw new Error(`${key} must be one of: ${choices.join(', ')}`);
+      }
+    }
     if (config.source_type && !HFC_SOURCES.includes(config.source_type)) {
       throw new Error('source_type must be "air", "brine", "water" or "exhaust"');
     }
@@ -6253,6 +6278,7 @@ class HeatpumpFlowCard extends HTMLElement {
     }
     if (config.condenser === 'tank' && (config.storage === 'separate' || config.storage === 'direct' || config.buffer || config.series_buffer)) throw new Error('condenser: tank needs storage: combined');
     if (config.dhw_type === 'tank_in_tank' && config.storage !== 'combined' && config.condenser !== 'tank') throw new Error('dhw_type: tank_in_tank needs storage: combined');
+    if (config.dhw_type === 'fresh_water_tank' && (config.storage === 'combined' || config.condenser === 'tank')) throw new Error('dhw_type: fresh_water_tank needs storage: separate');
     const lossSensor = config.entities?.dhw_loss_sensor;
     if (lossSensor !== undefined && lossSensor !== null && lossSensor !== 'none'
       && (typeof lossSensor !== 'string' || !lossSensor.startsWith('sensor.'))) {
@@ -7933,7 +7959,7 @@ class HeatpumpFlowCard extends HTMLElement {
   // Layout step (#395, stage 3): instead of a fixed coordinate a label can name places to go (data-alt) and the parts it must keep
   // clear of (data-avoid: ids of labels or pipes in the drawing). After the widths are fitted the card measures it at its own place
   // and then at each alternative, and keeps the first where it stays HFC_LABEL_GAP units from every visible part (and lies on no
-  // pipe). An alternative is "x anchor", several separated by ";"; one ending in "fit" shortens the label to the room up to the
+  // pipe). An alternative is "x anchor" or "x anchor y", several separated by ";"; one ending in "fit" shortens the label to the room up to the
   // nearest part instead. Without a free place the label keeps its own. The same rules as the drawing tests: schematic units,
   // text height from the font size.
   _placeLabels() {
@@ -7965,6 +7991,7 @@ class HeatpumpFlowCard extends HTMLElement {
       const m = matrix(pipe); if (!m) return [];
       const r = parseFloat(getComputedStyle(pipe).strokeWidth) / 2 || 2;
       let len = 0; try { len = pipe.getTotalLength(); } catch (err) { return []; }
+      if (!(len > 0)) return [];
       const out = [];
       for (let at = 0; at <= len; at += 4) { const { x, y } = pipe.getPointAtLength(at).matrixTransform(m); out.push({ l: x - r, r: x + r, t: y - r, b: y + r }); }
       return out;
@@ -7975,17 +8002,20 @@ class HeatpumpFlowCard extends HTMLElement {
         ? { pipe: true, parts: dots(o) } : { pipe: false, parts: [box(o)].filter(Boolean) }));
       // Labels keep the gap; a pipe may not be touched (the drawing tests: more than 1 unit of overlap with its stroke).
       const clear = (b) => obstacles.every((o) => o.parts.every((p) => !overlap(b, p, o.pipe ? 1 : -HFC_LABEL_GAP)));
-      const home = el._home || (el._home = { x: el.getAttribute('x'), anchor: el.getAttribute('text-anchor') || 'start' });
+      const home = el._home || (el._home = { x: el.getAttribute('x'), y: el.getAttribute('y'), anchor: el.getAttribute('text-anchor') || 'start' });
       const places = [home, ...el.dataset.alt.split(';').map((s) => s.trim().split(/\s+/)).filter((p) => p[0])
-        .map(([x, anchor, fit]) => ({ x, anchor: anchor || home.anchor, fit: fit === 'fit' }))];
+        .map(([x, anchor, third, fourth]) => ({ x, y: third && third !== 'fit' ? third : home.y, anchor: anchor || home.anchor, fit: third === 'fit' || fourth === 'fit' }))];
       const put = (p) => {
         el.setAttribute('x', p.x); el.setAttribute('text-anchor', p.anchor);
+        if (p.y !== null) el.setAttribute('y', p.y);
         el.querySelectorAll('tspan[x]').forEach((t) => t.setAttribute('x', p.x));
       };
       let done = false;
       for (const p of places) {
         put(p);
         let b = box(el);
+        // A label can reserve a wider budget for its alternative while keeping its first position inside a narrow slot.
+        if (p === home && b && el.dataset.homeFit && b.r - b.l > parseFloat(el.dataset.homeFit)) continue;
         if (p.fit && b && !clear(b)) {
           // The room up to the nearest part on the side the label grows to, among the parts beside it.
           const beside = obstacles.flatMap((o) => o.parts).filter((q) => Math.min(b.b, q.b) - Math.max(b.t, q.t) > -HFC_LABEL_GAP);
@@ -8119,7 +8149,8 @@ class HeatpumpFlowCard extends HTMLElement {
     const parts = {
       combined,
       configuredBuffer,
-      dhwType: station || combined ? dhwType : 'coil',
+      // A station on the hot-water tank needs separate storages; the configuration rejects it with a combined storage.
+      dhwType: station || combined || dhwType === 'fresh_water_tank' ? dhwType : 'coil',
       station,
       // Only with the variant, so the signature of every other drawing stays as it was.
       ...(condenser ? { condenser } : {}),
@@ -8142,12 +8173,13 @@ class HeatpumpFlowCard extends HTMLElement {
       // The circulation loop from the top of the hot-water tank to the house and back through its pump, drawn with the
       // circulation keys (#493). A fresh-water station heats the tap water outside the tank, so it has no loop here. Without a
       // house the loop would end in the air: then only the circulation text at the tank remains.
-      circLine: dhw && house && dhwType !== 'fresh_water' && ['circulation', 'circulation_start', 'circulation_end', 'circulation_schedule'].some((key) => this._has(key)),
+      circLine: dhw && house && !['fresh_water', 'fresh_water_tank'].includes(dhwType) && ['circulation', 'circulation_start', 'circulation_end', 'circulation_schedule'].some((key) => this._has(key)),
       primaryPump: this._primaryPump(buffer, condenser),
       hcPump: this._has('hc_pump'),
       hcType: this._hcType,
       hcs: this._hcCount > 1 ? this._hcTypes.slice(0, this._hcCount).join() : '',
       mixers: Array.from({ length: this._hcCount }, (_, n) => (this._hasMixer(n + 1) ? 1 : 0)).join(''),
+      ...(Array.from({ length: this._hcCount }, (_, n) => this._mixedCircuit(n + 1)).some(Boolean) ? { mixedCircuits: Array.from({ length: this._hcCount }, (_, x) => [this._pumpAfterMixer(x + 1), !!this._e[this._hk(x + 1, 'volume_after')]]) } : {}),
       src: this._sourceType,
       unit: this._unitKey(),
       boiler: ['boiler_state', 'boiler_power', 'boiler_flow'].some((k) => this._has(k)),
@@ -8240,7 +8272,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const showHc = P.hc || this._hcCount > 1;
     const U = this._sourceType === 'air' ? this._unitArt() : null;
     // A unit at the buffer (#173) stands under the heat pump and needs 90 units more below the buffer.
-    const H = Math.max(560 + (showHc ? (this._hcCount - 1) * HFC_CIRCUIT_PITCH : 0), P.unitBuf ? HeatpumpFlowCard._bufferUnitGeo(this._config.units[P.unitBuf - 1]).height : 0);
+    const H = Math.max(560 + (showHc ? this._circuitOffset(this._hcCount) + (this._mixedCircuit(this._hcCount) ? (this._pumpAfterMixer(this._hcCount) ? 48 : 24) : 0) : 0), P.unitBuf ? HeatpumpFlowCard._bufferUnitGeo(this._config.units[P.unitBuf - 1]).height : 0);
     // Boiler in series on the flow pipe, or in parallel with its own block below the heat pump (#493); the geometry of the
     // parallel boiler and the separator comes from _hybridGeo.
     const inlineBoiler = P.boiler && !P.boilerParallel;
@@ -8314,11 +8346,11 @@ class HeatpumpFlowCard extends HTMLElement {
     // The return from the hot-water tank goes down beside the tank and joins the return under the valve: it crosses only the
     // heating flow (vl-buf at y 360), not the flow and the hot-water flow. The return pipes lie under the flow pipes.
     pipePair('rl-dhw', `M520 ${rlDhw} H512 Q490 ${rlDhw} 490 ${rlDhw + 22} V358 Q490 380 468 380 H380`, P.dhw && !P.station)}
-          ${pipePair('rl-buf', 'M520 495 H400 Q380 495 380 475 V380')}
+          ${pipePair('rl-buf', !(P.dhw && !P.station) && !P.boilerParallel && !P.separator ? 'M520 495 H400 Q380 495 380 475 V400' : 'M520 495 H400 Q380 495 380 475 V380')}
           ${/* The unit at the buffer (#173) under the heat pump: its return leaves the buffer bottom at x 560, its flow enters at
             x 600, both below every other pipe of the generator column. */ ''}
           ${P.unitBuf ? `${pipePair('ub-rl', 'M560 520 V552 Q560 572 540 572 H290')}${pipePair('ub-vl', 'M290 602 H580 Q600 602 600 582 V520')}` : ''}
-          ${pipePair('rl', P.boilerParallel ? 'M302 380 H290' : P.separator ? `M${HG.sep} 380 H290` : 'M380 380 H290')}
+          ${pipePair('rl', P.boilerParallel ? 'M302 380 H290' : P.separator ? `M${HG.sep} 380 H290` : !(P.dhw && !P.station) ? 'M380 400 Q380 380 360 380 H290' : 'M380 380 H290')}
           ${HG ? this._hybridSvg(pipePair, HG) : ''}
           ${pipePair('vl', `M${P.separator ? HG.sepR : P.boilerParallel ? HG.tee : 290} 250 ${P.dhw && !P.station ? 'H402' : 'H400 Q420 250 420 270 V338 Q420 360 442 360 H520'}`)}
           ${pipePair('vl-dhw', 'M420 232 V102 Q420 80 442 80 H520', P.dhw && !P.station)}
@@ -8391,8 +8423,9 @@ class HeatpumpFlowCard extends HTMLElement {
               <path class="valve-arrow" id="valve-arrow" d="M420 262 V240 M412 248 L420 240 L428 248"/>
               <text class="small" id="t-valve" x="432" y="198" data-prio="room" data-rank="6"${rlDhw + 22 < 210 ? ' data-avoid="p-rl-dhw" data-alt="412 end"' : ''}></text>
             </g>`}
-            ${/* The pipes to a station beside the storage go under the tank and the station, which cover their round ends. */ ''}
+            ${/* The pipes to a station beside the storage or the hot-water tank go under the tank and the station, which cover their round ends. */ ''}
             ${P.dhwType === 'fresh_water' && P.combined ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H654`)}${pipePair('fws-b', `M640 ${HFC_STATION_PORTS.return} H654`)}` : ''}
+            ${P.dhwType === 'fresh_water_tank' ? `${pipePair('fws-a', `M640 ${HFC_TANK_STATION_PORTS.flow} H654`)}${pipePair('fws-b', `M640 ${HFC_TANK_STATION_PORTS.return} H654`)}` : ''}
             <g class="tap" ${de(['dhw_top', 'dhw_middle', 'dhw_bottom'].find((k) => e[k]) || 'dhw_top')}>
               ${P.combined ? `<text class="tank-title" x="580" y="30" text-anchor="middle" data-fit="270">${this._esc(i.combined_tank)}</text>
               <rect class="tank" id="cs-tank" x="520" y="40" width="120" height="480" rx="26" fill="url(#g-cs)"/>
@@ -8403,6 +8436,7 @@ class HeatpumpFlowCard extends HTMLElement {
               ${P.dhwType === 'coil' ? `<path class="coil" id="coil" d="${coilPath}"/>` : ''}
               ${P.dhwType === 'tank_in_tank' ? `<rect class="inner-tank" id="inner-tank" x="540" y="72" width="80" height="${CZ.y(260) - 72}" rx="18"/>` : ''}
               ${P.dhwType === 'fresh_water' ? `${this._stationArt(652, HFC_STATION_PORTS.flow - 10, 56, HFC_STATION_PORTS.return - HFC_STATION_PORTS.flow + 20)}` : ''}
+              ${P.dhwType === 'fresh_water_tank' ? this._tankStationSvg() : ''}
               ${P.condenser ? '<path class="coil" id="coil-cond" d="M520 336 H546 L528 354 H546 L528 372 H546 L528 390 H546 L528 408 H546 L528 426 H546 L528 444 H546 L528 462 H546 L528 480 H520"/>' : ''}
               <text class="tank-temp${equalDhw}" id="t-dhw-top" x="580" y="${CZ.y(112)}" text-anchor="middle"></text>
               <text class="small${P.combined ? ' on-tank' : ''}" id="t-dhw-mode" x="580" y="${CZ.y(262)}" text-anchor="middle" data-fit="164"${P.combined || (P.circ && this._config.circulation_pump_name) ? '' : ' data-wide="508 start 240"'} data-prio="room" data-rank="3"></text>
@@ -9440,7 +9474,7 @@ class HeatpumpFlowCard extends HTMLElement {
         const w = Number.isFinite(this._w('power')) ? this._energySplit()?.[key] : NaN;
         return Number.isFinite(w) ? `≈${f(w, 0, 'W')}` : '–';
       }
-      case 'hc_volume': case 'source_volume': return this._flowText(this._lh(key)) || '–';
+      case 'hc_volume': case 'hc_volume_after': case 'source_volume': return this._flowText(this._lh(key)) || '–';
       case 'energy_today': return this._st(key).attributes?.unit_of_measurement ? this._fmtState(key) : f(this._n(key), 1, 'kWh');
       case 'hc_mixer': return f(this._n(key), 0, '%');
       case 'hc_mixer_opening': return onOff(this._on(key) || parseFloat(this._s(key)) > 0);
@@ -10265,8 +10299,18 @@ class HeatpumpFlowCard extends HTMLElement {
 
   // Fresh-water station (dhw_type: fresh_water): a plate heat exchanger that heats the tap water from the storage; the tap side is not drawn.
   _stationArt(x, y, w, h) {
-    const plates = Array.from({ length: Math.floor((w - 12) / 10) + 1 }, (_, n) => `M${x + 6 + n * 10} ${y + 8} V${y + h - 8}`).join(' ');
+    // One plate every 10 units, at least 6 from each side, the set centred in the box.
+    const count = Math.floor((w - 12) / 10) + 1; const left = x + (w - (count - 1) * 10) / 2;
+    const plates = Array.from({ length: count }, (_, n) => `M${left + n * 10} ${y + 8} V${y + h - 8}`).join(' ');
     return `<rect class="fws" id="fws" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><path class="fws-plates" d="${plates}"/>`;
+  }
+
+  // Fresh-water station on the separate hot-water tank (dhw_type: fresh_water_tank, #414): the tank holds heating water, charged through
+  // the diverter valve like a tank with a coil, and the station beside its right wall heats the tap water from it. 40 units wide, it
+  // keeps the room up to the house, whose room list reaches its left wall at 720. The tap side is not drawn.
+  _tankStationSvg() {
+    const { flow, return: back } = HFC_TANK_STATION_PORTS;
+    return this._stationArt(652, flow - 10, 40, back - flow + 20);
   }
 
   // Without a hot-water tank: the fresh-water station stands on the parallel buffer and draws from its top. There is no diverter
@@ -10375,7 +10419,7 @@ class HeatpumpFlowCard extends HTMLElement {
   _risersSvg() {
     const pp = (id, d) => `<path class="pipe" id="p-${id}" d="${d}"/><path class="flow" id="f-${id}" d="${d}"/>`;
     const segs = Array.from({ length: this._hcCount - 1 }, (_, x) => {
-      const n = x + 2; const top = (n - 2) * 250; const bottom = (n - 1) * 250;
+      const n = x + 2; const top = this._circuitOffset(n - 1); const bottom = this._circuitOffset(n);
       return pp(`hc-up${n}`, `M660 ${360 + top} V${360 + bottom}`) + pp(`hc-down${n}`, `M676 ${495 + bottom} V${495 + top}`);
     });
     return `<path class="hop" d="M660 483 V507"/>${segs.join('')}`;
@@ -10384,7 +10428,7 @@ class HeatpumpFlowCard extends HTMLElement {
   _circuitSvg(n) {
     const i = this._i; const e = this._e;
     const s = n === 1 ? '' : String(n);
-    const dy = (n - 1) * HFC_CIRCUIT_PITCH;
+    const dy = this._circuitOffset(n);
     const k = (key) => this._hk(n, key);
     const entity = (key) => e[key] || (n === 1 && !this._parts.buffer && key === k('flow') ? e.flow : '');
     const de = (key) => (entity(key) ? `data-entity="${this._esc(entity(key))}"` : '');
@@ -10394,11 +10438,29 @@ class HeatpumpFlowCard extends HTMLElement {
     let { vl, rl } = em;
     if (n > 1) { vl = vl.replace('M640 ', 'M660 '); rl = rl.replace(/H640$/, 'H676'); }
     const pp = (id, d) => `<path class="pipe" id="p-${id}" d="${d}"/><path class="flow" id="f-${id}" d="${d}"/>`;
+    const mixed = this._mixedCircuit(n);
+    const afterPump = this._pumpAfterMixer(n);
+    const mixerX = afterPump ? 735 : 760;
+    const pumpX = afterPump ? 785 : 720;
+    const side = mixed;
+    let feed = '';
+    if (mixed) {
+      feed = pp(`hc-feed${s}`, `M${n > 1 ? 660 : 640} 360 H${mixerX}`) + pp(`hc-feed-rl${s}`, `M${mixerX} 495 H${n > 1 ? 676 : 640}`);
+      vl = vl.replace(/^M\d+ 360/, `M${mixerX} 360`);
+      rl = rl.replace(/H\d+$/, `H${mixerX}`);
+    }
+    const volumeLabel = (other = false) => {
+      const after = side && other;
+      const key = other ? 'volume_after' : 'volume';
+      const nearPump = after && afterPump;
+      const layout = nearPump ? ` data-home-fit="70" data-avoid="p-hc-mix${s} t-hc-now${s} hc-mix-dir${s} pump-name${s} p-hc-body${s}" data-alt="880 middle 546"` : '';
+      return `<g class="tap" ${de(k(key))}><text class="vol-label" id="t-hc-vol${other ? '-other' : ''}${s}" data-prio="room" data-rank="3" x="${nearPump ? pumpX : after ? 880 : 720}" y="${nearPump ? 394 : mixed ? 546 : e[k('curve_offset')] ? 414 : 394}" text-anchor="middle"${mixed ? ` data-fit="${after ? 200 : 76}"` : ''}${layout}></text></g>`;
+    };
     const gy = this._hcTypes[n - 1] === 'underfloor' ? [360, 480] : this._hcTypes[n - 1] === 'column' ? [365, 455] : [360, 455];
     return `<g transform="translate(0 ${dy})">
       <defs><linearGradient id="g-rad${s}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" id="g-rad${s}-top"/><stop offset="100%" id="g-rad${s}-bottom"/></linearGradient>
       <linearGradient id="g-hcb${s}" gradientUnits="userSpaceOnUse" x1="0" y1="${gy[0]}" x2="0" y2="${gy[1]}"><stop offset="0" id="g-hcb${s}-a"/><stop offset="0.5" id="g-hcb${s}-m"/><stop offset="1" id="g-hcb${s}-b"/></linearGradient></defs>
-      ${em.art.split('__S__').join(s)}${pp(`hc-vl${s}`, vl)}${pp(`hc-body${s}`, em.body)}${pp(`hc-rl${s}`, rl)}
+      ${em.art.split('__S__').join(s)}${feed}${pp(`hc-vl${s}`, vl)}${pp(`hc-body${s}`, em.body)}${pp(`hc-rl${s}`, rl)}
       ${this._mixerSvg(n)}
       ${e[k('curve_offset')]
     // With a heating curve shift the target and its parts stand above the pump, ending at the pump; the flow temperature goes below it.
@@ -10408,11 +10470,11 @@ class HeatpumpFlowCard extends HTMLElement {
     ? `<g class="tap" ${de(k('curve_offset'))}>${this._parts.buffer || this._hcCount > 1
       ? `<text class="pipe-label" id="t-hc${s}" x="${this._hcCount > 1 ? 688 : 648}" y="316" text-anchor="start" data-lines="2"></text>`
       : `<text class="pipe-label" id="t-hc${s}" x="736" y="334" text-anchor="end"></text>`}</g>
-      <g class="tap" ${de(k('flow'))}><text class="pipe-label" id="t-hc-now${s}" x="720" y="396" text-anchor="middle"${this._mixerSvg(n) ? ` data-avoid="p-hc-mix${s}" data-alt="753 end"` : ''}></text></g>`
+      <g class="tap" ${de(k('flow'))}><text class="pipe-label" id="t-hc-now${s}" x="720" y="396" text-anchor="middle"${afterPump ? ` data-fit="150" data-home-fit="55" data-avoid="p-hc-mix${s} p-hc-up2 p-hc-down2 t-hc-vol-other${s} pump-name${s}" data-alt="880 middle 570"` : this._mixerSvg(n) ? ` data-avoid="p-hc-mix${s}" data-alt="${mixerX - 7} end"` : ''}></text></g>`
     : `<g class="tap" ${de(k('flow'))}>${this._hcCount > 1
       ? `<text class="pipe-label" id="t-hc${s}" x="688" y="334" text-anchor="start"></text>`
       : `<text class="pipe-label" id="t-hc${s}" x="740" y="334" text-anchor="middle"></text>`}</g>`}
-      <g class="tap" ${de(k('volume'))}><text class="vol-label" id="t-hc-vol${s}" data-prio="room" data-rank="3" x="720" y="${e[k('curve_offset')] ? 414 : 394}" text-anchor="middle"></text></g>
+      ${volumeLabel()}${side && e[k('volume_after')] ? volumeLabel(true) : ''}
       ${this._config.hc_return_label ? `<g class="tap" ${de(k('return'))}><text class="vol-label" id="t-hc-rl${s}" data-prio="room" data-rank="4" x="690" y="515" text-anchor="start"></text></g>` : ''}
       ${n === 1 && this._circuitPressureKey()
     // Starts right of the storage column (and right of the risers of further circuits), so a long text such as
@@ -10421,13 +10483,14 @@ class HeatpumpFlowCard extends HTMLElement {
     // text shows the value alone even in English (data-fit-pre="optional"), and so does a narrow card, where the type is larger (#425).
     ? (() => {
       const x = this._hcCount > 1 ? 684 : 650;
-      const end = this._mixerSvg(n) ? 752 : this._hcTypes[0] === 'underfloor' ? 860 : 778;
-      return `<g class="tap pressure" id="pressure-hc" ${de(this._circuitPressureKey())}><text class="pressure-label" id="t-hc-pressure" x="${x}" y="458" text-anchor="start" data-fit="${end - x}" data-fit-pre="optional"></text></g>`;
+      const end = this._mixerSvg(n) ? mixerX - 8 : this._hcTypes[0] === 'underfloor' ? 860 : 778;
+      return `<g class="tap pressure" id="pressure-hc" ${de(this._circuitPressureKey())}><text class="pressure-label" id="t-hc-pressure" x="${x}" y="458" text-anchor="start" data-fit="${afterPump ? 100 : end - x}"${afterPump ? ` data-home-fit="${end - x - 5}" data-avoid="p-hc-mix p-hc-up2 p-hc-down2 t-hc-now" data-alt="720 middle 570"` : ''} data-fit-pre="optional"></text></g>`;
     })() : ''}
       <g class="tap" ${de(e[k('pump')] ? k('pump') : k('mode'))}>
-        ${this._circuitPump(n) ? `<circle class="pump" cx="720" cy="360" r="16"/>
-        <g class="impeller" id="impeller${s}"><path d="M720 348 L726 360 L714 360Z M720 372 L714 360 L726 360Z" class="imp"/></g>
-        ${this._pumpName(n === 1 ? 'hc_pump_name' : `hc${n}_pump_name`, 688, this._mixerSvg(n) ? 411.5 : 416, 'start', this._mixerSvg(n) ? 66 : 100)}` : ''}
+        ${this._circuitPump(n) ? `<circle class="pump" cx="${pumpX}" cy="360" r="16"/>
+        <g class="impeller" id="impeller${s}"${afterPump ? ` style="transform-origin:${pumpX}px 360px"` : ''}><path d="M${pumpX} 348 L${pumpX + 6} 360 L${pumpX - 6} 360Z M${pumpX} 372 L${pumpX - 6} 360 L${pumpX + 6} 360Z" class="imp"/></g>
+        ${afterPump ? this._pumpName(n === 1 ? 'hc_pump_name' : `hc${n}_pump_name`, 792, 416, 'end', 42, ` id="pump-name${s}"`)
+    : this._pumpName(n === 1 ? 'hc_pump_name' : `hc${n}_pump_name`, 688, this._mixerSvg(n) ? 411.5 : 416, 'start', this._mixerSvg(n) ? 66 : 100)}` : ''}
         <text class="tank-title" id="t-hc-title${s}" x="880" y="302" text-anchor="middle" data-fit="230" data-avoid="t-hc${s}" data-alt="990 end; 990 end fit">${title}</text>
         <text class="small" id="t-hc-mode${s}" x="880" y="524" text-anchor="middle"></text>
       </g>
@@ -10466,7 +10529,8 @@ class HeatpumpFlowCard extends HTMLElement {
   // own then. A circuit pump set in the card configuration stays a circuit pump.
   _sharedPump(buffer = this._parts?.buffer) {
     const own = this._config.entities?.hc_pump;
-    return !!this._preset?.shared_pump && this._hcCount === 1 && !buffer && this._has('hc_pump') && (own === undefined || own === null);
+    return !!this._preset?.shared_pump && this._hcCount === 1 && !buffer && !this._pumpAfterMixer(1)
+      && this._has('hc_pump') && (own === undefined || own === null);
   }
   // narrow_focus (#4): below 500 px the key values grow and the secondary ones move to one line under the schematic. Only CSS
   // inside the narrow container query uses it, so wider schematics look the same with and without the option. It is the default
@@ -10556,16 +10620,42 @@ class HeatpumpFlowCard extends HTMLElement {
   // Three-way mixer of circuit n (#214): drawn as soon as one of its keys is mapped. Most controllers drive a three-point motor
   // without position feedback, so opening and closing are motor pulses and hc_mixer is shown as reported, not read as a position.
   _hasMixer(n) { return ['mixer', 'mixer_opening', 'mixer_closing'].some((key) => this._has(this._hk(n, key))); }
+  _pumpAfterMixer(n) { return this._hasMixer(n) && this._config[this._hk(n, 'pump_position')] === 'after_mixer'; }
+  _mixedCircuit(n) { return this._hasMixer(n) && (this._pumpAfterMixer(n) || !!this._e[this._hk(n, 'volume_after')]); }
+  _circuitOffset(n) {
+    return (n - 1) * HFC_CIRCUIT_PITCH + Array.from({ length: n - 1 }, (_, x) => this._mixedCircuit(x + 1) ? (this._pumpAfterMixer(x + 1) ? 48 : 24) : 0).reduce((a, b) => a + b, 0);
+  }
+
+  // Animation inputs only: never used as displayed measurements or for heat/energy calculations. Missing is not zero.
+  _mixerFlows(n, supplyBlocked) {
+    if (!this._hasMixer(n)) return null;
+    const read = (key) => this._lh(this._hk(n, key));
+    let before = read('volume');
+    let after = read('volume_after');
+    const raw = Number(String(this._s(this._hk(n, 'mixer')) ?? '').trim() || NaN);
+    const share = Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw / 100 : NaN;
+    // At and near a closed valve the inverse estimate is unbounded. Keep a neutral speed instead of dividing by zero.
+    if (supplyBlocked) before = 0;
+    else {
+      if (!Number.isFinite(before) && Number.isFinite(after) && Number.isFinite(share)) before = after * share;
+      if (!Number.isFinite(after) && Number.isFinite(before) && share >= 0.01) after = before / share;
+    }
+    const recirculation = Number.isFinite(before) && Number.isFinite(after) && after >= before ? after - before : NaN;
+    return { before, after, recirculation, share };
+  }
   _mixerSvg(n) {
     if (!this._hasMixer(n)) return '';
     const s = n === 1 ? '' : String(n);
     const k = (key) => this._hk(n, key);
     const key = ['mixer', 'mixer_opening', 'mixer_closing'].map(k).find((x) => this._has(x));
+    const dx = this._pumpAfterMixer(n) ? -25 : 0;
+    const x = 760 + dx;
     // Bypass from the circuit return up into the bottom port of the valve, which sits on the flow between pump and emitter.
-    return `<path class="pipe mix-bypass" id="p-hc-mix${s}" d="M760 495 V374"/>
+    return `<path class="pipe mix-bypass" id="p-hc-mix${s}" d="M${x} 495 V374"/>
+      ${this._mixedCircuit(n) ? `<path class="flow" id="f-hc-mix${s}" d="M${x} 495 V374"/>` : ''}
       <g class="tap mixer" id="mixer${s}" data-entity="${this._esc(this._e[key])}">
-        <path class="valve mix-body" d="M748 352 L760 360 L748 368 Z M772 352 L760 360 L772 368 Z M752 374 L760 360 L768 374 Z"/>
-        <text class="mix-label" id="t-hc-mix${s}" x="752" y="432" text-anchor="end"></text>
+        <path class="valve mix-body" d="M${x - 12} 352 L${x} 360 L${x - 12} 368 Z M${x + 12} 352 L${x} 360 L${x + 12} 368 Z M${x - 8} 374 L${x} 360 L${x + 8} 374 Z"/>
+        <text class="mix-label" id="t-hc-mix${s}" x="${x - 8}" y="432" text-anchor="end"></text>
         <path class="mix-dir" id="hc-mix-dir${s}" d=""/>
       </g>`;
   }
@@ -10586,7 +10676,9 @@ class HeatpumpFlowCard extends HTMLElement {
     // The arrow stands right of the bypass: up while the motor opens, down while it closes, nothing at rest.
     const dir = this._$(`hc-mix-dir${s}`);
     if (dir) {
-      dir.setAttribute('d', opening ? 'M771 434 V420 M765 426 L771 420 L777 426' : closing ? 'M771 420 V434 M765 428 L771 434 L777 428' : '');
+      const x = (this._pumpAfterMixer(n) ? 735 : 760) + 11;
+      dir.setAttribute('d', opening ? `M${x} 434 V420 M${x - 6} 426 L${x} 420 L${x + 6} 426`
+        : closing ? `M${x} 420 V434 M${x - 6} 428 L${x} 434 L${x + 6} 428` : '');
       dir.classList.toggle('on', opening || closing);
     }
     const group = this._$(`mixer${s}`);
@@ -10609,7 +10701,7 @@ class HeatpumpFlowCard extends HTMLElement {
   }
   // The house lists one row per circuit and per further room; it reaches down to y 262 instead of 240.
   _houseRows() { return this._hcCount > 1 || this._rooms().length > 0; }
-  _circuitPump(n) { return !(n === 1 && this._hcCount === 1 && this._primaryPump() && !this._parts.buffer && (!this._e.hc_pump || this._sharedPump())); }
+  _circuitPump(n) { return this._pumpAfterMixer(n) || !(n === 1 && this._hcCount === 1 && this._primaryPump() && !this._parts.buffer && (!this._e.hc_pump || this._sharedPump())); }
 
   // Drawing of the outdoor unit inside the heat pump block (air source only; brine and water keep the loop symbol).
   // Manufacturer-inspired, logo-free outdoor units. `auto` takes the style of the preset.
@@ -12255,10 +12347,15 @@ class HeatpumpFlowCard extends HTMLElement {
   _dhwRods(P, zone) {
     const cy = zone ? zone.y : (v) => v;
     const GAP = 34;
-    const y = { '': cy(186), top: cy(74), middle: P.solar ? HFC_SOLAR_PORTS.return + 18 : cy(162),
+    // Below the solar ports and a station on the tank there is room for one rod: with a bottom rod the middle one goes above the solar
+    // flow, and the top one up a little where the plain rod stands between them.
+    const tight = P.solar && P.dhwType === 'fresh_water_tank' && ['middle', 'bottom'].every((pos) => this._has(`dhw_heater_${pos}`));
+    const y = { '': cy(186), top: tight && this._has('dhw_heater') ? 60 : cy(74), middle: tight ? HFC_SOLAR_PORTS.flow - 22 : P.solar ? HFC_SOLAR_PORTS.return + 18 : cy(162),
       bottom: P.dhwType === 'fresh_water' ? HFC_STATION_PORTS.return + 18 : cy(218) };
-    // A pipe entering the right wall keeps the 18 units of the flange free, as the middle rod below the solar return does.
-    const ports = P.solar ? Object.values(HFC_SOLAR_PORTS) : P.dhwType === 'fresh_water' ? Object.values(HFC_STATION_PORTS) : [];
+    // A pipe entering the right wall keeps the 18 units of the flange free, as the middle rod below the solar return does. The station
+    // on the separate tank sits below the solar ports, so both keep their room.
+    const ports = [...(P.solar ? Object.values(HFC_SOLAR_PORTS) : P.dhwType === 'fresh_water' ? Object.values(HFC_STATION_PORTS) : []),
+      ...(P.dhwType === 'fresh_water_tank' ? Object.values(HFC_TANK_STATION_PORTS) : [])];
     const clear = (h) => ports.every((p) => Math.abs(p - h) >= 18);
     const occupied = ['top', 'middle', 'bottom'].filter((pos) => this._has(`dhw_heater_${pos}`));
     occupied.reduce((above, pos) => {
@@ -12733,23 +12830,27 @@ class HeatpumpFlowCard extends HTMLElement {
     // Without a bypass valve (series_bypass: false) the circuits keep running in defrost.
     const bypass = !!P.series && !this._noBypass() && (this._has('bypass_valve') ? this._on('bypass_valve') : defrost);
 
-    // Circuits: own pump, else own mode, else they run whenever the heating side flows; a bypassed series buffer stops them all.
+    const shared = !P.buffer && !P.separator;
+    const heatClosed = flowDhw || (!!P.dhw && valveDhw);
+    const supplyBlocked = bypass || ((shared || P.separator) && heatClosed);
+    // Circuits follow their own pump or mode when available, otherwise the heating side.
     const showHc = P.hc || this._hcCount > 1;
     const demand = showHc ? Array.from({ length: this._hcCount }, (_, x) => {
       const k = (key) => this._hk(x + 1, key);
       const mode = this._norm(this._maps.hc, this._s(k('mode')));
       // A shared pump is the primary pump, not the circuit's: the circuit then follows its mode or the heating side.
       const pump = this._has(k('pump')) && !(x === 0 && sharedPump);
-      return { mode, own: pump ? this._pumpOn(k('pump')) : (this._has(k('mode')) ? ['heating', 'cooling'].includes(mode) : null) };
+      const mix = this._mixedCircuit(x + 1) ? this._mixerFlows(x + 1, supplyBlocked) : null;
+      return { mode, mix, own: pump ? this._pumpOn(k('pump')) : (this._has(k('mode')) ? ['heating', 'cooling'].includes(mode) : null) };
     }) : [];
     // Without a parallel buffer the circuits and the heat pump are one water loop (#124). A running circuit pump moves the water
     // through the heat pump as well, unless the diverter valve stands on hot water and closes the heating side (also after a
     // charge, while the compressor is off). When the heat pump or its primary pump moves the water and no circuit pump runs, it
     // passes the circuits with their pumps standing still.
-    // A hydraulic separator decouples the consumers from the generators, as a parallel buffer does (#493).
-    const shared = !P.buffer && !P.separator;
-    const heatClosed = flowDhw || (!!P.dhw && valveDhw);
-    const pumped = shared && !heatClosed && !bypass && demand.some((c) => c.own === true);
+    const pumped = shared && !supplyBlocked && demand.some(({ own, mix }) => {
+      if (!mix) return own === true;
+      return Number.isFinite(mix.before) ? mix.before > 0 : own === true && mix.share !== 0;
+    });
     const heatLoop = flowHeat || pumped;
     const passive = shared && !demand.some((c) => c.own !== false);
 
@@ -12783,23 +12884,36 @@ class HeatpumpFlowCard extends HTMLElement {
     // Per circuit: `pump` turns the impeller, `on` moves the water through it (the two differ only in the shared loop).
     // A unit at the buffer heats it on its own pipes (#173); circuits without a pump or mode of their own run with it too.
     if (bufUnit) { pipes['ub-vl'] = bufferUnit; pipes['ub-rl'] = bufferUnit; }
-    const circuits = demand.map(({ mode, own }, x) => {
+    const circuits = demand.map(({ mode, own, mix }, x) => {
       const n = x + 1; const s = n === 1 ? '' : String(n);
-      const pump = !bypass && (own ?? (heatLoop || bufferUnit));
-      // Behind a separator the diverter valve still closes the heating side while it stands on hot water.
-      const on = !shared ? pump && !(P.separator && heatClosed) : !bypass && heatLoop && (own !== false || passive);
+      const afterPump = this._pumpAfterMixer(n);
+      const pump = (!bypass || (!!mix && afterPump)) && (own ?? (heatLoop || bufferUnit));
+      let on = !shared ? pump && !(P.separator && heatClosed) : !bypass && heatLoop && (own !== false || passive);
+      let feedOn = on;
+      if (mix) {
+        // A downstream circulator can recirculate while the supply is closed. Its impeller follows the pump state.
+        if (Number.isFinite(mix.after)) on = mix.after > 0;
+        else if (afterPump) on = pump && (!supplyBlocked || mix.share !== 1);
+        else if (mix.share === 0 || supplyBlocked) on = false;
+        feedOn = !supplyBlocked && (Number.isFinite(mix.before) ? mix.before > 0 : mix.share !== 0 && on);
+        pipes[`hc-mix${s}`] = on && (Number.isFinite(mix.recirculation) ? mix.recirculation > 0 : mix.share !== 1);
+      }
+      if (this._mixedCircuit(n)) {
+        pipes[`hc-feed${s}`] = feedOn; pipes[`hc-feed-rl${s}`] = feedOn;
+        if (!mix) pipes[`hc-mix${s}`] = on;
+      }
       [`hc-vl${s}`, `hc-body${s}`, `hc-rl${s}`].forEach((id) => { pipes[id] = on; });
-      return { n, mode, on, pump };
+      return { n, mode, on, pump, feedOn, mix };
     });
     // Behind a separator the consumer side flows while a circuit draws from it (#493).
     if (P.separator && circuits.length) {
-      const sec = circuits.some((c) => c.on);
+      const sec = circuits.some((c) => c.feedOn);
       Object.assign(pipes, { vl: flowDhw || sec, 'rl-sec': flowDhw || sec, 'vl-buf': sec, 'rl-buf': sec, 'byp-vl': sec, 'byp-rl': sec });
     }
     // Riser segment n feeds circuit n and every circuit below it, so it flows when any of them flows (#302).
-    circuits.slice(1).forEach(({ n }) => { pipes[`hc-up${n}`] = pipes[`hc-down${n}`] = circuits.slice(n - 1).some((c) => c.on); });
+    circuits.slice(1).forEach(({ n }) => { pipes[`hc-up${n}`] = pipes[`hc-down${n}`] = circuits.slice(n - 1).some((c) => c.feedOn); });
     // With several circuits the first metres of flow and return feed all of them: they flow when any circuit flows.
-    if (circuits.length > 1) { const trunk = circuits.some((c) => c.on); pipes['hc-trunk-vl'] = trunk; pipes['hc-trunk-rl'] = trunk; }
+    if (circuits.length > 1) { const trunk = circuits.some((c) => c.feedOn); pipes['hc-trunk-vl'] = trunk; pipes['hc-trunk-rl'] = trunk; }
     // Ground and water sources: the source loop runs with the compressor.
     if (this._sourceType !== 'air') ['src', 'src-in', 'src-out'].forEach((id) => { pipes[id] = running; });
     // Condenser in the storage: the refrigerant circulates with the compressor.
@@ -12905,17 +13019,22 @@ class HeatpumpFlowCard extends HTMLElement {
     const hcVol = (n) => { const v = this._lh(this._hk(n, 'volume')); return Number.isFinite(v) && v > 0 ? v : NaN; };
     const ownLoop = !!this._parts.buffer || !!this._parts.separator;
     const groupDur = (list) => {
-      const flowing = list.filter((c) => c.on);
-      const vols = flowing.map((c) => hcVol(c.n));
+      const flowing = list.filter((c) => c.feedOn);
+      const vols = flowing.map((c) => c.mix ? c.mix.before : hcVol(c.n));
       if (flowing.length && vols.every(Number.isFinite)) return byFlow(vols.reduce((a, v) => a + v, 0));
-      return ownLoop ? 2 : dur;
+      return ownLoop || list.some((c) => c.mix) ? 2 : dur;
     };
     const paths = {};
     const hcs = F.circuits || [];
     hcs.forEach((c) => {
       const s = c.n === 1 ? '' : String(c.n);
-      const d = groupDur([{ ...c, on: true }]) / speed;
+      const mixedDur = (v) => (Number.isFinite(v) && v > 0 ? byFlow(v) : 2) / speed;
+      const d = c.mix ? mixedDur(c.mix.after) : groupDur([{ ...c, feedOn: true }]) / speed;
       [`hc-vl${s}`, `hc-body${s}`, `hc-rl${s}`].forEach((id) => { paths[`f-${id}`] = d; });
+      if (this._mixedCircuit(c.n)) {
+        paths[`f-hc-feed${s}`] = paths[`f-hc-feed-rl${s}`] = c.mix ? mixedDur(c.mix.before) : d;
+        paths[`f-hc-mix${s}`] = c.mix ? mixedDur(c.mix.recirculation) : d;
+      }
     });
     hcs.slice(1).forEach(({ n }) => { paths[`f-hc-up${n}`] = paths[`f-hc-down${n}`] = groupDur(hcs.slice(n - 1)) / speed; });
     if (hcs.length > 1) paths['f-hc-trunk-vl'] = paths['f-hc-trunk-rl'] = groupDur(hcs) / speed;
@@ -13014,7 +13133,7 @@ class HeatpumpFlowCard extends HTMLElement {
     }
     this._cls('coil', F.coil); this._cls('coil-cond', running);
     // Fresh-water station: hot from the top of the storage, cooled back.
-    if (P.dhwType === 'fresh_water') {
+    if (P.dhwType === 'fresh_water' || P.dhwType === 'fresh_water_tank') {
       const top = P.station ? 'buffer_top' : 'dhw_top'; const bottom = P.station ? 'buffer_bottom' : 'dhw_bottom';
       stroke('fws-a', this._vlColor(this._n(top))); stroke('fws-b', this._rlColor(this._n(bottom)));
     }
@@ -13026,11 +13145,21 @@ class HeatpumpFlowCard extends HTMLElement {
       // The shared trunk carries the water before it splits. An explicitly drawn, unmeasured buffer decouples the circuits, so
       // heat-pump temperatures are not copied to its circuit side; own circuit sensors still colour that side below.
       const measuredBuffer = !P.configuredBuffer || ['buffer_top', 'buffer_middle', 'buffer_bottom'].some((k) => this._has(k));
+      // A direct circuit samples the shared supply without a mixer. Use the first available one when the buffer has no top reading.
+      // The heat pump's own temperature is not a measurement of the secondary side of a parallel buffer.
+      const directFlow = F.circuits.map(({ n }) => {
+        const mixerMapped = ['mixer', 'mixer_opening', 'mixer_closing'].some((key) => this._e[this._hk(n, key)]);
+        return mixerMapped ? NaN : this._n(this._hk(n, 'flow'));
+      });
+      const splitCircuits = F.circuits.some(({ n }) => this._mixedCircuit(n) ||
+        (['mixer', 'mixer_opening', 'mixer_closing'].some((key) => this._e[this._hk(n, key)]) &&
+          (this._config[this._hk(n, 'pump_position')] === 'after_mixer' || this._e[this._hk(n, 'volume_after')])));
+      const sharedFlow = P.buffer && splitCircuits ? pick(this._n('buffer_top'), ...directFlow) : measuredBuffer ? pick(this._n('buffer_top'), tCommonFlow) : NaN;
       // Without a buffer the circuits carry the heat pump's water: while it defrosts, the trunk and a circuit without a mixer keep the
       // colour of the flow instead of jumping back to the temperature of their sensor (#524). A buffer or a mixer can still deliver
       // warmer water, so they keep their own colour.
       const thawing = defrost && !P.buffer;
-      stroke('hc-trunk-vl', thawing ? cFlow : this._vlColor(measuredBuffer ? pick(this._n('buffer_top'), tCommonFlow) : NaN)); stroke('hc-trunk-rl', this._rlColor(measuredBuffer ? pick(this._n('buffer_bottom'), tRet) : NaN));
+      stroke('hc-trunk-vl', thawing ? cFlow : this._vlColor(sharedFlow)); stroke('hc-trunk-rl', this._rlColor(measuredBuffer ? pick(this._n('buffer_bottom'), tRet) : NaN));
       for (const { n, mode: cMode, on: hcOn, pump: hcPump } of F.circuits) {
         const k = (key) => this._hk(n, key);
         const s = n === 1 ? '' : String(n);
@@ -13039,8 +13168,14 @@ class HeatpumpFlowCard extends HTMLElement {
         const tHcR = pick(this._n(k('return')), ...(measuredBuffer ? [this._n('buffer_bottom'), tRet] : []));
         const cHc = cMode === 'cooling' ? hfcVar('defrost') : thawing && !this._hasMixer(n) ? cFlow : this._vlColor(tHc);
         stroke(`hc-vl${s}`, cHc); stroke(`hc-body${s}`, cHc); stroke(`hc-rl${s}`, this._rlColor(tHcR));
-        if (n > 1) { stroke(`hc-up${s}`, cHc); stroke(`hc-down${s}`, this._rlColor(tHcR)); }
-        if (this._hasMixer(n)) this._updateMixer(n, hcOn, this._rlColor(tHcR));
+        const split = this._mixedCircuit(n);
+        const cFeed = thawing ? cFlow : P.buffer ? this._vlColor(sharedFlow) : split ? this._vlColor(tCommonFlow) : cHc;
+        if (n > 1) { stroke(`hc-up${s}`, splitCircuits ? cFeed : cHc); stroke(`hc-down${s}`, this._rlColor(tHcR)); }
+        if (split) {
+          stroke(`hc-feed${s}`, cFeed);
+          stroke(`hc-feed-rl${s}`, this._rlColor(tHcR));
+        }
+        if (this._hasMixer(n)) this._updateMixer(n, split ? F.pipes[`hc-mix${s}`] : hcOn, this._rlColor(tHcR));
         const rt = this._$(`g-rad${s}-top`); const rb = this._$(`g-rad${s}-bottom`);
         if (rt) { rt.setAttribute('stop-color', hcOn ? cHc : 'var(--disabled-text-color, #9e9e9e)'); rb.setAttribute('stop-color', hcOn ? this._rlColor(tHcR) : 'var(--disabled-text-color, #9e9e9e)'); }
         // The heating surface fades from the flow colour to the return colour; one colour when the temperatures do not differ.
@@ -13069,6 +13204,8 @@ class HeatpumpFlowCard extends HTMLElement {
         const minimumDewMargin = configuredDewMargin === undefined || configuredDewMargin === null || configuredDewMargin === '' ? 2 : +configuredDewMargin;
         const dewWarning = dewKnown && dewMargin < minimumDewMargin;
         this._txt(`t-hc-vol${s}`, this._has(k('volume')) && Number.isFinite(hcVol) ? this._flowText(hcVol) : '');
+        const otherVol = this._lh(k('volume_after'));
+        this._txt(`t-hc-vol-other${s}`, this._has(k('volume_after')) && Number.isFinite(otherVol) ? this._flowText(otherVol) : '');
         if (this._$(`t-hc-now${s}`)) {
           // Heating curve shift: "Target 36 °C (curve 34 °C + 2 K shift)" above the pump, the flow temperature below it.
           // Only the circuit's own flow sensor: the heat pump's flow already stands at the VL label.
@@ -14505,6 +14642,10 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     // The price stands with the building and costs, whichever tiles are chosen.
     this._priceShown = true;
     { const p = this._config.price; data.price_fixed = typeof p === 'number' ? p : undefined; data.price_entity = typeof p === 'string' ? p : undefined; }
+    for (let n = 1; n <= hfcHcCount(this._config); n++) {
+      const prefix = n === 1 ? 'hc' : `hc${n}`;
+      data.entities[`${prefix}_pump_position`] = this._config[`${prefix}_pump_position`] || 'before_mixer';
+    }
     this._form.data = data;
   }
 
@@ -14636,6 +14777,13 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     if (!value.flow_rate_unit || value.flow_rate_unit === 'l/h') delete config.flow_rate_unit;
     if (!value.spread_unit || value.spread_unit === 'K') delete config.spread_unit;
     if (value.hc_flow_label !== false) delete config.hc_flow_label;
+    for (let n = 1; n <= HFC_MAX_HC; n++) {
+      const prefix = n === 1 ? 'hc' : `hc${n}`;
+      const position = next[`${prefix}_pump_position`];
+      if (position === 'after_mixer') config[`${prefix}_pump_position`] = position;
+      else if (position === 'before_mixer') delete config[`${prefix}_pump_position`];
+      delete ents[`${prefix}_pump_position`];
+    }
     // Storage defaults stay out of the configuration. An option that does not go with the chosen storage is cleared, because the
     // editor hides its field and the card would reject the combination.
     const found = this._storedDefaults || {};
@@ -14669,7 +14817,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     if (!value.hydraulic_separator || stored.storage === 'combined' || config.buffer || config.series_buffer) delete config.hydraulic_separator;
     if (!value.boiler_parallel) delete config.boiler_parallel;
     if (!value.dhw_type || value.dhw_type === HeatpumpFlowCard._storageOf({ ...config, dhw_type: undefined }, found).dhw || (value.dhw_type === storedBefore.dhw && this._config.dhw_type === undefined)
-      || (value.dhw_type === 'tank_in_tank' && stored.storage !== 'combined')) delete config.dhw_type;
+      || (value.dhw_type === 'tank_in_tank' && stored.storage !== 'combined') || (value.dhw_type === 'fresh_water_tank' && stored.storage === 'combined')) delete config.dhw_type;
     const errorOk = String(value.error_ok_text || '').split(',').map((state) => state.trim()).filter(Boolean);
     if (JSON.stringify(errorOk) !== JSON.stringify(this._presetErrorOk || [])) config.error_ok = errorOk; else delete config.error_ok;
     const errors = Array.isArray(value.errors) ? value.errors.filter(Boolean) : [];

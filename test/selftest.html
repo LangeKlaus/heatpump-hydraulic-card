@@ -12488,9 +12488,10 @@
     check(mode[2] === 'dhw' && mode[1] === 'heating' && mode[5] === 'blocked',
       `Solarfocus vampair_state 2/1/5 = hot water/heating/blocked (${mode[2]}/${mode[1]}/${mode[5]})`);
 
-    // #653 point 1: a VampAir on an eco manager-touch reports 0-7/0-13 (confirmed live); the integration's enum also declares
-    // 200-208/200-212 for other Solarfocus controller generations, at the same position with the same meaning at most codes -
-    // buffer 207 is the exception ("RLA-Pump test run active", not drinking-water charging) and stays unmapped.
+    // #653 point 1: a VampAir on an eco manager-touch reports 0-7/0-13 (confirmed live); Solarfocus's Modbus TCP register
+    // manual (DR-0180-DE) confirms 200-208/200-212 for other Solarfocus controller generations, at the same position with
+    // the same meaning at most codes - buffer 207 is the exception (manual: "Testlauf RLA-Pumpe ist aktiv", not
+    // drinking-water charging) and stays unmapped.
     const buf = HFC_PRESETS.solarfocus.buffer_mode_map; const dhw = HFC_PRESETS.solarfocus.dhw_mode_map;
     check(buf[2] === 'heating' && buf[202] === 'heating' && buf[1] === 'idle' && buf[201] === 'idle' && buf[207] === undefined,
       `Solarfocus buffer_mode_map: the 0-based and +200 codes agree except 207, which is left out (2=${buf[2]}/202=${buf[202]}, 1=${buf[1]}/201=${buf[201]}, 207=${buf[207]})`);

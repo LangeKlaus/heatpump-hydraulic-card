@@ -740,8 +740,9 @@ const HFC_PRESETS = {
         // schedule setting and does not fit this role.
         buffer_mode: s('bu_state'),
         solar_collector: s('so_collector_temperature_1'),
-        // hc_thermostat has no flow sensor of its own, but its current_temperature attribute reports the circuit's supply
-        // temperature - confirmed against a live installation.
+        // Register 1100 "Vorlauftemperatur" (DR-0180-DE) is the circuit's own flow sensor; the integration exposes it as
+        // hc_supply_temperature, but disabled by default. hc_thermostat reads the same value as its current_temperature
+        // attribute and is always available, so it is used here instead - confirmed against a live installation.
         hc_flow: one(ctx.key('solarfocus', 'climate', 'hc_thermostat')),
         // hc_state is the circuit's live state; hc_heating_mode is only the configured scope (which modes it may run) and
         // keeps reporting "heating" even while the circuit's pump is off.
@@ -761,26 +762,30 @@ const HFC_PRESETS = {
       0: 'idle', 1: 'heating', 2: 'dhw', 3: 'cooling', 4: 'heating', 5: 'blocked', 6: 'off', 7: 'off',
       8: 'heating', 9: 'off', 10: 'cooling', 11: 'heating', 12: 'off',
     },
-    // bu_state (the integration's translations/en.json): the buffer's operating state. Chimney-sweeper, heat-dissipation
-    // and pump-test-run states are left unmapped (rare/maintenance, no clear card equivalent). A VampAir on the eco
-    // manager-touch reports 0-7 (confirmed live: 2 while the buffer charges); the integration's enum also declares 200-208
-    // for other controller generations, offset by +200 with the same meaning at most positions - 207 is the exception
-    // ("RLA-Pump test run active", not drinking-water charging) and is left out. This preset only ever detects a VampAir
-    // (see the file header), so the 200+ side is mapped defensively rather than from a tested installation.
+    // bu_state ("Pufferstatus", Solarfocus's Modbus TCP register manual DR-0180-DE): the buffer's operating state.
+    // Chimney-sweeper, heat-dissipation and pump-test-run states are left unmapped (rare/maintenance, no clear card
+    // equivalent). A VampAir on the eco manager-touch reports 0-7 (confirmed live: 2 while the buffer charges); the manual
+    // also lists 200-208 for the Therminator/Pellet Elegance/Ecotop controllers the same integration supports, offset by
+    // +200 with the same meaning at most positions - except 207, confirmed in the manual as "Testlauf RLA-Pumpe ist aktiv"
+    // (pump test run), not drinking-water charging like its 0-based counterpart 7, and left out. This preset only ever
+    // detects a VampAir (see the file header); the 200+ side is mapped from the manual rather than a tested installation.
     buffer_mode_map: {
       1: 'idle', 2: 'heating', 3: 'frost', 7: 'dhw',
       201: 'idle', 202: 'heating', 203: 'frost',
     },
-    // bo_state; sensor-fault codes and rare maintenance states (chimney sweeper, block protection, disconnection) are left
-    // unmapped. Same +200 split as buffer_mode_map above, confirmed live on an eco manager-touch: state 1 "Bereitschaft"
-    // while idle.
+    // bo_state ("Boiler Status", DR-0180-DE); sensor-fault codes and rare maintenance states (chimney sweeper, block
+    // protection, disconnection) are left unmapped. Same +200 split as buffer_mode_map above, confirmed both live (state 1
+    // "Bereitschaft" on an eco manager-touch while idle) and against the manual.
     dhw_mode_map: {
       1: 'idle', 2: 'dhw', 3: 'frost', 5: 'legionella', 9: 'dhw',
       201: 'idle', 202: 'dhw', 203: 'frost', 205: 'legionella', 209: 'dhw',
     },
-    // hc_state (the integration's translations/en.json; HEATING_CIRCUIT_STATE in aiosolarfocus). State 2 "Heizbetrieb" is
-    // confirmed live while the circuit actively heats; the others follow the controller's own wording for off/reduced,
-    // limit-reached, frost-protection, party and cooling states. Fault/diagnostic-only states are left unmapped.
+    // hc_state ("Status Heizkreis", DR-0180-DE; HEATING_CIRCUIT_STATE in aiosolarfocus). State 2 "Heizbetrieb" is confirmed
+    // live while the circuit actively heats; the others follow the manual's wording for off/reduced, limit-reached,
+    // frost-protection, party and cooling states. Fault/diagnostic-only states are left unmapped. The manual also lists
+    // codes 32-36 (cooling edge cases) and a 200+ "therminator" range that is not a simple +200 shift of this table (its
+    // codes do not line up with the 0-based ones by position) - neither this installation nor aiosolarfocus reports them,
+    // so they are left out rather than guessed.
     hc_mode_map: {
       0: 'off', 1: 'heating', 2: 'heating', 5: 'frost', 7: 'off', 9: 'off', 10: 'off', 11: 'idle', 12: 'heating', 13: 'heating',
       17: 'frost', 19: 'heating', 23: 'cooling', 27: 'off', 28: 'off', 30: 'off', 31: 'idle',

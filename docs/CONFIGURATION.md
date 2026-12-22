@@ -50,7 +50,7 @@ Editor section **Heating circuits**; the sensors of each circuit are under [Enti
 
 | Option | Description |
 |---|---|
-| `circuits` | The heating circuits as a list, one entry per circuit (#682): `name`, `type`, `pump_name` and `entities` (the entity keys of the circuit without its prefix: `flow` for `hc_flow` or `hc2_flow`, `room` for `room` or `hc2_room`, `heating_limit` …). The order is the circuit number; `number` (1 to 6) says it explicitly. The list replaces `hc_count` and the keys below, which stay valid; an entry wins over the same flat key. Example: `circuits: [{ name: Ground floor, type: underfloor, pump_name: UP1, entities: { flow: sensor.hc1_flow } }, { name: Attic, type: radiator }]`. The flat entity keys `hc2_flow` … stay a normal way to map the sensors. Version 0.23 and older do not know `circuits`. |
+| `circuits` | The heating circuits as a list, one entry per circuit (#682): `name`, `type`, `pump_name`, `pump_position` (= `hc_pump_position`, see [Mixed heating circuits](#mixed-heating-circuits)) and `entities` (the entity keys of the circuit without its prefix: `flow` for `hc_flow` or `hc2_flow`, `room` for `room` or `hc2_room`, `heating_limit` …). The order is the circuit number; `number` (1 to 6) says it explicitly. The list replaces `hc_count` and the keys below, which stay valid; an entry wins over the same flat key. Example: `circuits: [{ name: Ground floor, type: underfloor, pump_name: UP1, entities: { flow: sensor.hc1_flow } }, { name: Attic, type: radiator }]`. The flat entity keys `hc2_flow` … stay a normal way to map the sensors. Version 0.23 and older do not know `circuits`. |
 | `hc_type` | Circuit 1: `underfloor` (default), `radiator` (panel radiator) or `column` (column radiator). |
 | `hc2_type` to `hc6_type` | Emitter of circuits 2 to 6 (default `underfloor`). |
 | `hc_name`, `hc2_name` to `hc6_name` | Circuit titles (default "Heating circuit 1", "Heating circuit 2", …). |
@@ -161,7 +161,7 @@ Editor section **Expert settings**: needed only when a preset does not find the 
 - **Boiler / second heat generator:** `boiler_state` (binary, a numeric level/power, or a common running state such as `running`, `heating` or `burner`), optional `boiler_power` (W or kW) and optional `boiler_flow` (°C). Setting any of these keys draws a separate boiler in series in the common flow before the existing diverter valve. With `boiler_parallel` or `hydraulic_separator` and an air heat pump it is drawn in parallel instead, as its own block below the heat pump. The card distinguishes heat-pump-only, boiler-only and simultaneous operation; the valve still decides whether the common flow goes to heating or hot water. If `boiler_state` is omitted, `boiler_power > 0` is the running signal. This is separate from `heater`, the heat pump's backup/inline heater. Presets do not map boiler entities automatically.
 - **Storage:** `dhw_top`, `dhw_middle`, `dhw_bottom`, `dhw_target`, `dhw_mode`, `dhw_pump_state` (binary: the charging pump's own state, see `dhw_pump`), `circulation`, `circulation_start`, `circulation_end`, `circulation_schedule`, `dhw_enabled` (the text `off` = hot water switched off, for presets that read hot water from the flow temperature: ViCare), `dhw_once` (one-time charge, on/off), `dhw_loss_sensor` (optional plain sensor used only to fit the standby-loss slope), `dhw_heater` (or `dhw_heater_top`, `dhw_heater_middle`, `dhw_heater_bottom` for rods at three heights), `buffer_top`, `buffer_middle`, `buffer_bottom`, `buffer_mode`, `buffer_heater` (or `buffer_heater_top`, `buffer_heater_middle`, `buffer_heater_bottom`), `bypass_valve` (series buffer: on = bypass, see `series_buffer`), `series_buffer_top`, `series_buffer_middle`, `series_buffer_bottom` (temperatures of the series buffer; they do not turn it into a parallel buffer), `solar_collector`, `solar_pump` (needs the DHW tank). Without any hot-water key the card draws no tank: when the operating mode reports hot water, the heat pump shows "Hot water" and runs, but no pipe flows, because the card cannot show where the heat goes.
 - A tank sensor colours the storage only from its measured height. If `dhw_top` is missing, the unmeasured upper zone stays neutral instead of copying a cooler middle or bottom sensor; this avoids suggesting that the whole tank is cold when useful hot water may remain above the highest sensor.
-- **Heating circuit and house:** `hc_flow`, `hc_return`, `hc_setpoint`, `hc_mode`, `hc_pump`, `hc_volume`, `hc_curve_offset` (shift of the heating curve in K, see HeishaMon; also `hc2_` to `hc6_`), `hc_mixer`, `hc_mixer_opening`, `hc_mixer_closing` (three-way mixer of a mixed circuit, also `hc2_` to `hc6_`: any of them draws the valve on the circuit flow and the bypass from the return; `hc_mixer` is a position or share in % and is shown as reported, `hc_mixer_opening` / `hc_mixer_closing` are the motor outputs and show an arrow while on; `hc_mixer_opening` may instead carry a signed movement, above 0 opening and below 0 closing, as ebusd reports it for a VR 71), `hc_pressure` (bar, kPa, Pa, hPa, MPa or psi: a pressure drawn at circuit 1, for example behind a heat exchanger; setting it, also to `null`, replaces the `system_pressure` of a preset unless you set that too), `room`, `room_target`, `room_humidity`, `dew_point`, `program` (eco, night, party, holiday)
+- **Heating circuit and house:** `hc_flow`, `hc_return`, `hc_setpoint`, `hc_mode`, `hc_pump`, `hc_volume`, `hc_volume_after` (flow after the mixer), `hc_curve_offset` (shift of the heating curve in K, see HeishaMon; also `hc2_` to `hc6_`), `hc_mixer`, `hc_mixer_opening`, `hc_mixer_closing` (three-way mixer of a mixed circuit, also `hc2_` to `hc6_`: any of them draws the valve on the circuit flow and the bypass from the return; `hc_mixer` is a position or share in % and is shown as reported, `hc_mixer_opening` / `hc_mixer_closing` are the motor outputs and show an arrow while on; `hc_mixer_opening` may instead carry a signed movement, above 0 opening and below 0 closing, as ebusd reports it for a VR 71), `hc_pressure` (bar, kPa, Pa, hPa, MPa or psi: a pressure drawn at circuit 1, for example behind a heat exchanger; setting it, also to `null`, replaces the `system_pressure` of a preset unless you set that too), `room`, `room_target`, `room_humidity`, `dew_point`, `program` (eco, night, party, holiday)
 - **Direct systems:** without a buffer and without circuit-specific temperature sensors, circuit 1 uses the heat pump's `flow` and `return` and remains connected in the schematic.
 - **Thermostats as temperature sources:** a temperature key also takes a `climate` or `water_heater` entity. The card reads its `current_temperature`, and its target `temperature` for `dhw_target`, `room_target` and the `_setpoint` keys. One DHW thermostat can serve as `dhw_top` and `dhw_target`.
 - **Circuits 2 to 6:** the same keys with `hc2_` to `hc6_` (`hc2_flow`, `hc6_pump`, …)
@@ -227,6 +227,30 @@ entities:
   room: sensor.living_room_temperature   # circuit 1, shown in the house
   hc2_room: sensor.attic_temperature     # circuit 2, shown under its emitter
   hc2_room_target: sensor.attic_target   # optional
+```
+
+## Mixed heating circuits
+
+The circuit pump and the volume flow meter can be on different sides of a three-way mixer. The options apply to a circuit with a mixer entity and are also available in the visual editor. Use the prefix `hc2_` through `hc6_` for the other circuits.
+
+| Option | Meaning |
+|---|---|
+| `hc_pump_position` | `before_mixer` (default) or `after_mixer`. The pump still uses the optional `hc_pump` entity for its state. |
+| `entities.hc_volume` | Flow sensor before the mixer. Existing configurations retain this entity. |
+| `entities.hc_volume_after` | Optional flow sensor after the mixer. |
+
+When the pump is after the mixer or a downstream flow sensor is configured, the drawing separates the supply, mixed circuit and return bypass, and animates each separately. Otherwise the existing drawing and label positions stay in place. Two measured flows take precedence. With one measured flow and a usable `hc_mixer` reading, the animation treats the percentage as the approximate share of supply water in the mixed flow, with 100% meaning the supply is fully open. Actual flow depends on the valve and the installation. For example, a measured 400 l/h in the mixed circuit at 50% animates the supply and bypass at an estimated 200 l/h each. The card displays 400 l/h. It displays flow numbers only where there is a measured value. A circuit with neither option keeps its flow as before, also with a mixer reading of 0%.
+
+Missing readings, position outside 0–100%, and opening or closing pulses cannot establish a mixing share. The animation uses a neutral speed where flow is expected but cannot be estimated. A supply reading cannot estimate the mixed flow below 1% opening. With the inlet closed, a running pump after the mixer can still circulate water through the mixed circuit.
+
+With the separate mixed-circuit drawing, the shared flow from a parallel buffer takes its colour from the buffer top temperature. If that reading is unavailable, the first unmixed heating circuit with a valid flow temperature supplies the colour. Without either reading it keeps the unknown colour. Each mixed circuit uses its own flow temperature after its mixer.
+
+```yaml
+hc2_pump_position: after_mixer
+entities:
+  hc2_pump: binary_sensor.floor_pump
+  hc2_volume_after: sensor.floor_flow_rate
+  hc2_mixer: sensor.floor_mixer_position
 ```
 
 ### Further rooms

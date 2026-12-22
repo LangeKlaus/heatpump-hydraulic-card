@@ -12706,6 +12706,37 @@
     check(/mode-idle/.test(o.mode) && o.hp === 'blocked', `Solarfocus vampair_state 5 is blocked (${JSON.stringify(o)})`);
   }
 
+  // 84. #748: on a phone the room pass and the minimum-size pass agree. Updates with unchanged states leave the same labels shown,
+  // left out and counted (a label left out as too small used to measure 0 wide on the next room pass, so the "N values hidden" line
+  // came and went on every update), and the closed list of left-out values is not displayed.
+  {
+    const look = (card) => {
+      const sr = card.shadowRoot; const line = sr.getElementById('nf-hidden');
+      const marked = [...sr.querySelectorAll('#svg text.room, #svg .nf-small, #svg .nf-drop')].map((el) => `${el.id || el.getAttribute('class')}`);
+      return `${line && !line.hidden ? line.firstElementChild?.textContent : '-'} :: ${marked.join(' ')}`;
+    };
+    // A group whose values are all left out is no keyboard stop (the minimum-size pass refreshes it, as the room pass does).
+    const reachableHidden = (card) => [...card.shadowRoot.querySelectorAll('#svg [data-entity][tabindex]')].filter((g) => {
+      const texts = [...g.querySelectorAll('text')].filter((t) => t.textContent.trim());
+      return texts.length && texts.every((t) => t.matches('.nf-small, .nf-drop')) && !g.querySelector(':not(text):not(tspan)');
+    }).map((g) => g.dataset.entity);
+    const unstable = []; const stops = []; let listShown = 0; let withList = 0;
+    for (const [n, setup] of setups.entries()) {
+      const card = mountPhone(setup.config, hassOf(toStates(setup.states('heat')), setup.registry || {}));
+      card.style.display = 'block'; card.style.width = '390px'; await wait(30);
+      const seen = [];
+      for (let k = 0; k < 3; k++) { card.hass = { ...card._hass }; await wait(30); seen.push(look(card)); }
+      if (seen.some((s) => s !== seen[0])) unstable.push(`demo ${n}: ${seen.join(' / ')}`);
+      reachableHidden(card).forEach((id) => stops.push(`demo ${n} ${id}`));
+      const list = card.shadowRoot.getElementById('nf-hidden-list');
+      if (list) { withList++; if (list.hidden && getComputedStyle(list).display !== 'none') listShown++; }
+      card.remove();
+    }
+    check(!unstable.length, `#748: at 390 px repeated updates with the same states keep every demo's labels and hidden count (${unstable.length} unstable; ${unstable.slice(0, 3).join(' | ')})`);
+    check(!stops.length, `#748: a group whose values are all left out is no keyboard stop (${stops.slice(0, 4).join(' | ')})`);
+    check(withList > 0 && !listShown, `#748: the closed list of left-out values is not displayed (${listShown} of ${withList} shown)`);
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

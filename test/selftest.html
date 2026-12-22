@@ -5282,7 +5282,7 @@
     // Automatic drawing per preset, as listed under "Outdoor-unit style coverage" in docs/CONFIGURATION.md (#151). A new preset needs an entry here.
     const unitOf = { lambda: 'lambda', vicare: 'viessmann', open3e: 'viessmann', vaillant: 'vaillant', ebusd: 'vaillant', emsesp: 'bosch', bosch_buderus_heating: 'bosch',
       heishamon: 'panasonic', samsung: 'samsung', wolf: 'wolf', kronoterm: 'kronoterm', luxtronik: 'alpha_innotec', stiebel_isg: 'stiebel', espaltherma: 'generic', ehs_sentinel: 'samsung', airahome: 'generic', nibe: 'generic', thz: 'generic',
-      lg_thermav: 'generic', arotherm_ebusd: 'vaillant', vaillant_ebus: 'vaillant', daikin_altherma4: 'generic' };
+      lg_thermav: 'generic', arotherm_ebusd: 'vaillant', vaillant_ebus: 'vaillant', daikin_altherma4: 'generic', solarfocus: 'generic' };
     const unitWrong = Object.keys(HFC_PRESETS).filter((p) => (HFC_PRESETS[p].unit_style || 'generic') !== unitOf[p]);
     check(!unitWrong.length, `every preset selects the outdoor-unit drawing the docs list (${unitWrong.join(', ') || 'all match'})`);
     check(Object.values(unitOf).every((s) => HFC_UNIT_STYLES.includes(s)), 'the expected drawings are valid unit_style values');
@@ -12650,6 +12650,97 @@
       '#414: dhw_type: fresh_water_tank needs separate storages');
     check(HFC_I18N.de.dhw_type_fresh_water_tank === undefined && HFC_EDITOR.de.dhw_type_fresh_water_tank === 'Frischwasserstation am Warmwasserspeicher',
       '#414: the editor names the option');
+  }
+
+  // 83. Solarfocus VampAir (home-assistant-solarfocus, translation keys), review of #653: detection, the buffer/boiler
+  // state-code ranges (a VampAir reports 0-based, other Solarfocus controller generations +200 at most positions),
+  // a second heating circuit left unmapped rather than repeating the first, and the diverter valve from hp_boiler_charge
+  // rather than from the mode alone.
+  {
+    const s = setups.find((x) => x.config.preset === 'solarfocus');
+    const hass = (scen, extra = {}) => hassOf(toStates({ ...s.states(scen), ...extra }), s.registry);
+    const r = C._resolve(s.config, hass('heat')); const e = r.entities;
+    check(HFC_PRESETS.solarfocus.tested === true && r.ready && r.prefix === '', 'Solarfocus is detected through translation keys and marked tested');
+    check(e.mode === 'sensor.solarfocus_hp_vampair_state' && e.status === 'sensor.solarfocus_hp_vampair_state'
+      && e.valve === 'binary_sensor.solarfocus_hp_boiler_charge', 'Solarfocus mode and status share vampair_state, valve is hp_boiler_charge');
+    check(e.dhw_mode === 'sensor.solarfocus_bo_state' && e.buffer_mode === 'sensor.solarfocus_bu_state'
+      && e.dhw_top === 'water_heater.solarfocus_bo_domestic_hot_water' && e.dhw_target === 'water_heater.solarfocus_bo_domestic_hot_water',
+      'Solarfocus boiler and buffer state, DHW top and target share the water_heater entity');
+    check(e.hc_mode === 'sensor.solarfocus_hc_state' && e.hc_flow === 'climate.solarfocus_hc_thermostat'
+      && e.room_target === 'number.solarfocus_hc_target_room_temperature',
+      'Solarfocus heating-circuit live state, flow temperature (from the climate entity) and room target');
+    check(e.solar_collector === undefined, 'Solarfocus: no solar collector without the entity (the verification installation has none)');
+
+    // #653 point 2: a second heating circuit shares the first one's translation keys, so it is left unmapped rather than
+    // repeating circuit 1's entities.
+    const two = C._resolve({ ...s.config, hc_count: 2 }, hass('heat')).entities;
+    check(two.hc2_mode === undefined && two.hc2_pump === undefined && two.hc2_mixer === undefined && two.hc2_room === undefined
+      && two.hc2_room_target === undefined && two.hc2_flow === undefined,
+      `Solarfocus: a second heating circuit is left unmapped, not a repeat of the first (${JSON.stringify({
+        mode: two.hc2_mode, pump: two.hc2_pump, mixer: two.hc2_mixer, flow: two.hc2_flow,
+      })})`);
+
+    // #653 point 2: hp_vampair_state 2 gives hot water, 1 heating, 5 blocked.
+    const mode = HFC_PRESETS.solarfocus.mode_map;
+    check(mode[2] === 'dhw' && mode[1] === 'heating' && mode[5] === 'blocked',
+      `Solarfocus vampair_state 2/1/5 = hot water/heating/blocked (${mode[2]}/${mode[1]}/${mode[5]})`);
+
+    // #653 point 1: a VampAir on an eco manager-touch reports 0-7/0-13 (confirmed live); Solarfocus's Modbus TCP register
+    // manual (DR-0180-DE) confirms 200-208/200-212 for other Solarfocus controller generations, at the same position with
+    // the same meaning at most codes - buffer 207 is the exception (manual: "Testlauf RLA-Pumpe ist aktiv", not
+    // drinking-water charging) and stays unmapped.
+    const buf = HFC_PRESETS.solarfocus.buffer_mode_map; const dhw = HFC_PRESETS.solarfocus.dhw_mode_map;
+    check(buf[2] === 'heating' && buf[202] === 'heating' && buf[1] === 'idle' && buf[201] === 'idle' && buf[207] === undefined,
+      `Solarfocus buffer_mode_map: the 0-based and +200 codes agree except 207, which is left out (2=${buf[2]}/202=${buf[202]}, 1=${buf[1]}/201=${buf[201]}, 207=${buf[207]})`);
+    check(dhw[5] === 'legionella' && dhw[205] === 'legionella' && dhw[9] === 'dhw' && dhw[209] === 'dhw',
+      `Solarfocus dhw_mode_map: the 0-based and +200 codes agree (5=${dhw[5]}/205=${dhw[205]}, 9=${dhw[9]}/209=${dhw[209]})`);
+
+    // #653 point 2: the boiler charge switches the valve, read end to end through a mounted card.
+    const flow = async (scen, extra = {}) => {
+      const card = mount(s.config, hass(scen, extra)); await wait(20);
+      const out = { mode: card.shadowRoot.getElementById('chip-mode').className, valve: card.shadowRoot.getElementById('t-valve')?.textContent,
+        hp: card._flowModel().hp };
+      card.remove(); return out;
+    };
+    let o = await flow('dhw');
+    check(/mode-dhw/.test(o.mode) && o.valve === 'DHW', `Solarfocus vampair_state 2 with hp_boiler_charge on: hot water, valve to DHW (${JSON.stringify(o)})`);
+    o = await flow('heat');
+    check(/mode-heat/.test(o.mode) && o.valve === 'Heating', `Solarfocus vampair_state 1 with hp_boiler_charge off: heating, valve to heating (${JSON.stringify(o)})`);
+    // vampair_state 5 (EVU lock) on the idle scene, not the defrost one: hp_defrost_active is on in the defrost scene, which
+    // would show defrost regardless of vampair_state. The lock has no chip class of its own; it shows as mode-idle.
+    o = await flow('idle', { 'sensor.solarfocus_hp_vampair_state': '5' });
+    check(/mode-idle/.test(o.mode) && o.hp === 'blocked', `Solarfocus vampair_state 5 is blocked (${JSON.stringify(o)})`);
+  }
+
+  // 84. #748: on a phone the room pass and the minimum-size pass agree. Updates with unchanged states leave the same labels shown,
+  // left out and counted (a label left out as too small used to measure 0 wide on the next room pass, so the "N values hidden" line
+  // came and went on every update), and the closed list of left-out values is not displayed.
+  {
+    const look = (card) => {
+      const sr = card.shadowRoot; const line = sr.getElementById('nf-hidden');
+      const marked = [...sr.querySelectorAll('#svg text.room, #svg .nf-small, #svg .nf-drop')].map((el) => `${el.id || el.getAttribute('class')}`);
+      return `${line && !line.hidden ? line.firstElementChild?.textContent : '-'} :: ${marked.join(' ')}`;
+    };
+    // A group whose values are all left out is no keyboard stop (the minimum-size pass refreshes it, as the room pass does).
+    const reachableHidden = (card) => [...card.shadowRoot.querySelectorAll('#svg [data-entity][tabindex]')].filter((g) => {
+      const texts = [...g.querySelectorAll('text')].filter((t) => t.textContent.trim());
+      return texts.length && texts.every((t) => t.matches('.nf-small, .nf-drop')) && !g.querySelector(':not(text):not(tspan)');
+    }).map((g) => g.dataset.entity);
+    const unstable = []; const stops = []; let listShown = 0; let withList = 0;
+    for (const [n, setup] of setups.entries()) {
+      const card = mountPhone(setup.config, hassOf(toStates(setup.states('heat')), setup.registry || {}));
+      card.style.display = 'block'; card.style.width = '390px'; await wait(30);
+      const seen = [];
+      for (let k = 0; k < 3; k++) { card.hass = { ...card._hass }; await wait(30); seen.push(look(card)); }
+      if (seen.some((s) => s !== seen[0])) unstable.push(`demo ${n}: ${seen.join(' / ')}`);
+      reachableHidden(card).forEach((id) => stops.push(`demo ${n} ${id}`));
+      const list = card.shadowRoot.getElementById('nf-hidden-list');
+      if (list) { withList++; if (list.hidden && getComputedStyle(list).display !== 'none') listShown++; }
+      card.remove();
+    }
+    check(!unstable.length, `#748: at 390 px repeated updates with the same states keep every demo's labels and hidden count (${unstable.length} unstable; ${unstable.slice(0, 3).join(' | ')})`);
+    check(!stops.length, `#748: a group whose values are all left out is no keyboard stop (${stops.slice(0, 4).join(' | ')})`);
+    check(withList > 0 && !listShown, `#748: the closed list of left-out values is not displayed (${listShown} of ${withList} shown)`);
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

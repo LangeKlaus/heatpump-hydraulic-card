@@ -532,7 +532,7 @@ Each preset page in [docs/presets](presets) lists the entities it uses.
 
 Each `unit_style`, the unit its drawing is based on, the brands it covers and when it is selected automatically:
 
-- `generic`: neutral fan symbol for any air-source heat pump. Fallback without a known style, and the drawing of `preset: espaltherma` and `preset: daikin_altherma4` (Daikin Altherma has no drawing of its own yet), `preset: nibe` (the F370 and F470 draw the exhaust air ducts instead), `preset: airahome`, `preset: lg_thermav` and `preset: thz` (integral units); ground and groundwater sources show their loop symbol instead.
+- `generic`: neutral fan symbol for any air-source heat pump. Fallback without a known style, and the drawing of `preset: espaltherma` and `preset: daikin_altherma4` (Daikin Altherma has no drawing of its own yet), `preset: nibe` (the F370 and F470 draw the exhaust air ducts instead), `preset: airahome`, `preset: lg_thermav`, `preset: thz` (integral units) and `preset: solarfocus` (VampAir has no drawing of its own yet); ground and groundwater sources show their loop symbol instead.
 - `lambda`: Lambda EU-L. With `preset: lambda`.
 - `viessmann`: Viessmann Vitocal 250-A / 252-A outdoor unit on its design floor console: a black front of fine vertical ribs with the fan on the left and a small badge plate at the top centre; with `unit_size: large` the tall unit with two fans one above the other on the left. With `preset: vicare` and `preset: open3e`.
 - `vaillant`: Vaillant aroTHERM plus, for Vaillant and as the default for the other myPyllant brands. With `preset: vaillant`, `preset: ebusd`, `preset: arotherm_ebusd` and `preset: vaillant_ebus`.

@@ -694,6 +694,104 @@ const HFC_PRESETS = {
     hc_mode_map: { heat: 'heating', cool: 'cooling', off: 'off', auto: 'idle' },
   },
 
+  // Solarfocus VampAir via the home-assistant-solarfocus integration (HACS). Detection needs hp_vampair_state, a heat-pump
+  // register the library only has on a VampAir system - a Therminator, Pellet Elegance or Ecotop (biomass/pellet systems the
+  // same integration also supports) is never detected by this preset. Entities are found by translation_key, so entity ids
+  // and the Home Assistant language do not matter. The integration builds translation keys as "<prefix>_<key>" without a
+  // component index (hp = heat pump, bu = buffer, bo = boiler, hc = heating circuit, see entity.py's create_description) -
+  // a second heating circuit or boiler would share the first one's keys, so this preset only resolves the first of each
+  // (auto_circuits: false); a multi-circuit installation needs the device-id based resolution bosch_buderus_heating has
+  // (hfcPointT).
+  solarfocus: {
+    name: 'Solarfocus (home-assistant-solarfocus)',
+    tested: true,
+    auto_circuits: false,
+    detect: (ctx) => (ctx.key('solarfocus', 'sensor', 'hp_vampair_state') ? '' : undefined),
+    entities: (p, i, ctx) => {
+      const s = (tk) => ctx.key('solarfocus', 'sensor', tk);
+      const b = (tk) => ctx.key('solarfocus', 'binary_sensor', tk);
+      // The integration's translation keys carry no component index, so a second heating circuit would resolve to the same
+      // entities as the first one instead of being left unmapped; only circuit 1's keys are returned.
+      const one = (id) => (i.hc === 1 ? id : undefined);
+      return {
+        // vampair_state is the controller's single combined status register; mode drives the animation, status the text.
+        mode: s('hp_vampair_state'),
+        status: s('hp_vampair_state'),
+        power: s('hp_electrical_power'),
+        heat: s('hp_thermal_power_heating'),
+        flow: s('hp_supply_temperature'),
+        return: s('hp_return_temperature'),
+        volume: s('hp_flow_rate'),
+        outdoor: s('hp_outdoor_temperature'),
+        defrost: b('hp_defrost_active'),
+        // On while the heat pump charges the boiler (vampair_state 2, "Heating mode, Drinking water buffer") - confirmed
+        // against a live installation (hp_boiler_charge "on" coincides with vampair_state "2").
+        valve: b('hp_boiler_charge'),
+        compressor_speed: s('hp_compressor_speed'),
+        energy_total: s('hp_electrical_energy_total'),
+        heat_total: s('hp_thermal_energy_total'),
+        dhw_top: ctx.key('solarfocus', 'water_heater', 'bo_domestic_hot_water'),
+        dhw_target: ctx.key('solarfocus', 'water_heater', 'bo_domestic_hot_water'),
+        dhw_mode: s('bo_state'),
+        circulation: s('bo_circulation'),
+        buffer_top: s('bu_top_temperature'),
+        buffer_bottom: s('bu_bottom_temperature'),
+        // bu_state is the buffer's operating state (charging/standby/...); bu_mode is only the Always-On/Off/Time-trigger
+        // schedule setting and does not fit this role.
+        buffer_mode: s('bu_state'),
+        solar_collector: s('so_collector_temperature_1'),
+        // Register 1100 "Vorlauftemperatur" (DR-0180-DE) is the circuit's own flow sensor; the integration exposes it as
+        // hc_supply_temperature, but disabled by default. hc_thermostat reads the same value as its current_temperature
+        // attribute and is always available, so it is used here instead - confirmed against a live installation.
+        hc_flow: one(ctx.key('solarfocus', 'climate', 'hc_thermostat')),
+        // hc_state is the circuit's live state; hc_heating_mode is only the configured scope (which modes it may run) and
+        // keeps reporting "heating" even while the circuit's pump is off.
+        hc_mode: one(s('hc_state')),
+        hc_pump: one(b('hc_circulator_pump')),
+        hc_mixer: one(s('hc_mixer_valve')),
+        room: one(s('hc_room_temperature')),
+        room_target: one(ctx.key('solarfocus', 'number', 'hc_target_room_temperature')),
+      };
+    },
+    // hp_vampair_state (the integration's translations/en.json): 0 standby, 1 heating, 2 heating mode / drinking water
+    // buffer, 3 cooling, 4 manual operation, 5 EVU lock active, 6 outside time window (off), 7 outdoor temperature lock
+    // (off), 8 electrical booster heater active, 9 external boiler active (heat pump off), 10 cooling demand, 11
+    // performance set manually, 12 heat pump off. Confirmed against a live installation: state 2 coincides with
+    // hp_boiler_charge "on".
+    mode_map: {
+      0: 'idle', 1: 'heating', 2: 'dhw', 3: 'cooling', 4: 'heating', 5: 'blocked', 6: 'off', 7: 'off',
+      8: 'heating', 9: 'off', 10: 'cooling', 11: 'heating', 12: 'off',
+    },
+    // bu_state ("Pufferstatus", Solarfocus's Modbus TCP register manual DR-0180-DE): the buffer's operating state.
+    // Chimney-sweeper, heat-dissipation and pump-test-run states are left unmapped (rare/maintenance, no clear card
+    // equivalent). A VampAir on the eco manager-touch reports 0-7 (confirmed live: 2 while the buffer charges); the manual
+    // also lists 200-208 for the Therminator/Pellet Elegance/Ecotop controllers the same integration supports, offset by
+    // +200 with the same meaning at most positions - except 207, confirmed in the manual as "Testlauf RLA-Pumpe ist aktiv"
+    // (pump test run), not drinking-water charging like its 0-based counterpart 7, and left out. This preset only ever
+    // detects a VampAir (see the file header); the 200+ side is mapped from the manual rather than a tested installation.
+    buffer_mode_map: {
+      1: 'idle', 2: 'heating', 3: 'frost', 7: 'dhw',
+      201: 'idle', 202: 'heating', 203: 'frost',
+    },
+    // bo_state ("Boiler Status", DR-0180-DE); sensor-fault codes and rare maintenance states (chimney sweeper, block
+    // protection, disconnection) are left unmapped. Same +200 split as buffer_mode_map above, confirmed both live (state 1
+    // "Bereitschaft" on an eco manager-touch while idle) and against the manual.
+    dhw_mode_map: {
+      1: 'idle', 2: 'dhw', 3: 'frost', 5: 'legionella', 9: 'dhw',
+      201: 'idle', 202: 'dhw', 203: 'frost', 205: 'legionella', 209: 'dhw',
+    },
+    // hc_state ("Status Heizkreis", DR-0180-DE; HEATING_CIRCUIT_STATE in aiosolarfocus). State 2 "Heizbetrieb" is confirmed
+    // live while the circuit actively heats; the others follow the manual's wording for off/reduced, limit-reached,
+    // frost-protection, party and cooling states. Fault/diagnostic-only states are left unmapped. The manual also lists
+    // codes 32-36 (cooling edge cases) and a 200+ "therminator" range that is not a simple +200 shift of this table (its
+    // codes do not line up with the 0-based ones by position) - neither this installation nor aiosolarfocus reports them,
+    // so they are left out rather than guessed.
+    hc_mode_map: {
+      0: 'off', 1: 'heating', 2: 'heating', 5: 'frost', 7: 'off', 9: 'off', 10: 'off', 11: 'idle', 12: 'heating', 13: 'heating',
+      17: 'frost', 19: 'heating', 23: 'cooling', 27: 'off', 28: 'off', 30: 'off', 31: 'idle',
+    },
+  },
+
   // Vaillant aroTHERM via myPyllant (HACS). Names are fixed English strings prefixed with the
   // home name, so entity ids follow sensor.<home>_…; indices start at 0 (circuit_0, domestic_hot_water_0).
   vaillant: {
@@ -8053,6 +8151,10 @@ class HeatpumpFlowCard extends HTMLElement {
     const key = `${svg.clientWidth}|${narrow}|${own}|${font}|${shown.map((el) => el.textContent).join('|')}`;
     if (this._roomKey0 === key && this._roomSvg === svg) return;
     this._roomKey0 = key; this._roomSvg = svg;
+    // A label that the last minimum-size pass left out (display: none) has no width and would never find room again. Measure with
+    // every label shown, as on the first pass, and let that pass decide afresh afterwards; otherwise the two passes undo each other
+    // and the "N values hidden" line comes and goes on every update (#748).
+    this._minKey = null; svg.querySelectorAll('.nf-small, .nf-drop').forEach((el) => el.classList.remove('nf-small', 'nf-drop'));
     let root; try { root = svg.getScreenCTM().inverse(); } catch (err) { return; }
     const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
     const map = (el, b) => {
@@ -10587,6 +10689,9 @@ class HeatpumpFlowCard extends HTMLElement {
       && parseFloat(getComputedStyle(el).fontSize) < min - 0.01 && !el.matches(HFC_MIN_KEEP));
     const small = below.filter((el) => !el.matches(HFC_MIN_DROP));
     below.forEach((el) => el.classList.add(el.matches(HFC_MIN_DROP) ? 'nf-drop' : 'nf-small'));
+    // As in the room pass, a value that is left out or comes back changes what the keyboard can reach (#748).
+    const sig = below.map((el) => texts.indexOf(el)).join(',');
+    if (sig !== this._minSig || svg !== this._minSigSvg) { this._minSig = sig; this._minSigSvg = svg; this._a11y(true); }
     // A unit at the buffer whose values are all left out shows only its name, in the larger phone size: in the middle of the box, not
     // over its upper edge (#731).
     const ub = this._$('t-ub-name');
@@ -14162,6 +14267,7 @@ HeatpumpFlowCard.styles = `
   .nf-hidden { margin: 0 4px; text-align: center; font-size: .8em; line-height: 1.6; color: var(--hfc-muted); }
   .nf-hidden-btn { font: inherit; color: var(--primary-color, #03a9f4); background: none; border: 0; padding: 2px 4px; cursor: pointer; }
   .nf-hidden-list { list-style: none; margin: 2px 0 4px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
+  .nf-hidden-list[hidden] { display: none; }
   .nf-hidden-item { font: inherit; color: var(--primary-text-color); background: none; border: 0; padding: 2px 4px; cursor: pointer; }
   .nf-hidden-name { color: var(--hfc-muted); }
   .focus-line .fl-circuit { white-space: normal; }

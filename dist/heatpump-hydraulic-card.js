@@ -8146,6 +8146,10 @@ class HeatpumpFlowCard extends HTMLElement {
     const key = `${svg.clientWidth}|${narrow}|${own}|${font}|${shown.map((el) => el.textContent).join('|')}`;
     if (this._roomKey0 === key && this._roomSvg === svg) return;
     this._roomKey0 = key; this._roomSvg = svg;
+    // A label that the last minimum-size pass left out (display: none) has no width and would never find room again. Measure with
+    // every label shown, as on the first pass, and let that pass decide afresh afterwards; otherwise the two passes undo each other
+    // and the "N values hidden" line comes and goes on every update (#748).
+    this._minKey = null; svg.querySelectorAll('.nf-small, .nf-drop').forEach((el) => el.classList.remove('nf-small', 'nf-drop'));
     let root; try { root = svg.getScreenCTM().inverse(); } catch (err) { return; }
     const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
     const map = (el, b) => {
@@ -10680,6 +10684,9 @@ class HeatpumpFlowCard extends HTMLElement {
       && parseFloat(getComputedStyle(el).fontSize) < min - 0.01 && !el.matches(HFC_MIN_KEEP));
     const small = below.filter((el) => !el.matches(HFC_MIN_DROP));
     below.forEach((el) => el.classList.add(el.matches(HFC_MIN_DROP) ? 'nf-drop' : 'nf-small'));
+    // As in the room pass, a value that is left out or comes back changes what the keyboard can reach (#748).
+    const sig = below.map((el) => texts.indexOf(el)).join(',');
+    if (sig !== this._minSig || svg !== this._minSigSvg) { this._minSig = sig; this._minSigSvg = svg; this._a11y(true); }
     // A unit at the buffer whose values are all left out shows only its name, in the larger phone size: in the middle of the box, not
     // over its upper edge (#731).
     const ub = this._$('t-ub-name');
@@ -14235,6 +14242,7 @@ HeatpumpFlowCard.styles = `
   .nf-hidden { margin: 0 4px; text-align: center; font-size: .8em; line-height: 1.6; color: var(--hfc-muted); }
   .nf-hidden-btn { font: inherit; color: var(--primary-color, #03a9f4); background: none; border: 0; padding: 2px 4px; cursor: pointer; }
   .nf-hidden-list { list-style: none; margin: 2px 0 4px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
+  .nf-hidden-list[hidden] { display: none; }
   .nf-hidden-item { font: inherit; color: var(--primary-text-color); background: none; border: 0; padding: 2px 4px; cursor: pointer; }
   .nf-hidden-name { color: var(--hfc-muted); }
   .focus-line .fl-circuit { white-space: normal; }

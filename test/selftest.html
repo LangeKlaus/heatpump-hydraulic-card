@@ -5307,9 +5307,9 @@
     check(o.pana === 1 && o.fans === 1, 'a 5 kW J-generation monobloc keeps one fan');
     o = await draw(withModel('WH-MXC09J3E8 9 3ph T-CAP'), 'heat', { unit_size: 'medium' });
     check(o.fans === 1, 'unit_size medium wins over the model');
-    o = await draw(withModel('WH-WDG09LE5 9 1ph HP'), 'heat');
+    o = await draw(withModel('WH-SDC0509L3E5 9 1 ph HP - split L-series 3kW elec heating'), 'heat');
     check(o.panal === 1 && o.pana === 0 && o.ring === 0 && o.fans === 1 && o.ok, `an L-generation model draws the anthracite Aquarea L unit (${JSON.stringify(o)})`);
-    o = await draw(withModel('WH-WDG09LE5 9 1ph HP'), 'heat', { unit_style: 'panasonic' });
+    o = await draw(withModel('WH-SDC0509L3E5 9 1 ph HP - split L-series 3kW elec heating'), 'heat', { unit_style: 'panasonic' });
     check(o.pana === 1 && o.panal === 0, 'explicit unit_style panasonic overrides the L-generation default');
     o = await draw(setups[7], 'defrost', { unit_style: 'panasonic_l' });
     check(o.panal === 1 && o.snows === 1, 'unit_style panasonic_l gets one snowflake while defrosting');

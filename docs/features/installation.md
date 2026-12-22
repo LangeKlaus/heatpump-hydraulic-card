@@ -10,7 +10,7 @@ The drawing follows how the installation is built: the heat source, the storage,
 |---|---|
 | **Heat source** | Ground loop (`brine`), groundwater wells (`water`) or exhaust air instead of outside air. |
 | **Storage and hydraulic separation** | One choice for how the heat pump reaches the circuits: **Automatic** (from the sensors and the preset; the field says what it finds), **No buffer** (also hides a buffer whose sensors the preset maps), **Parallel buffer** (also without sensors), **Series buffer in the return** with or without bypass valve, **Hydraulic separator**, or **Combined storage** (one layered tank); with the combined storage also **Hot-water share of the combined storage** and **Condenser**. |
-| **Hot-water preparation** | Coil, fresh-water station, or tank in tank in the combined storage. |
+| **Hot-water preparation** | Coil, fresh-water station, or tank in tank in the combined storage. With separate storages it also offers a fresh-water station on the hot-water tank. |
 | **Pumps that do not exist** | Lists every pump the card finds an entity for (circuit pumps up to the number of circuits, primary, hot-water charging and circulation pump). A ticked pump is not drawn (`pumps: { hide: [...] }`, or its entities `null` on a card in the flat form). Untick it to get it back. |
 | **Boiler beside the heat pump with its own flow and return** | The boiler with its own flow and return instead of in series on the flow; then the switch points (bivalence, alternative point). Shown once a boiler entity is mapped. |
 | **Primary pump**, **Charging pump on the hot-water flow** | Pumps the drawing should show, with optional names. |

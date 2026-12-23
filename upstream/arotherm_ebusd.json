@@ -1,8 +1,9 @@
 {
   "preset": "arotherm_ebusd",
   "reviewed": {
-    "date": "2026-12-06",
-    "version": "v1.4.1",
+    "date": "2026-12-23",
+    "at": "2026-12-23T11:02:04Z",
+    "version": "v1.5.3",
     "note": "Built from arotherm-genia-ebusd main at 214bb3e (after v1.4.1): translation keys from sensor_descriptions.py, binary_sensor.py, number.py, select.py, water_heater.py and calendar.py, states from const.py (HMU_STATUS_CODES, SYSTEM_OPERATING_STATES, SG_READY_STATUS_OPTIONS); checked against the entity list of the installation in #547."
   },
   "unmapped": {

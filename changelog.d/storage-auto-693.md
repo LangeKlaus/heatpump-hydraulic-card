@@ -1,0 +1,1 @@
+- Storage set to Automatic: a series buffer whose temperature sensors are mapped is now drawn without `series_buffer: true`, and a new card from the card picker shows flow rates in the unit of its flow sensor (#693).

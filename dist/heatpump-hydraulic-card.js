@@ -2109,6 +2109,10 @@ const HFC_PRESETS = {
       const one = i.hc === 1;
       const outdoorPower = s('electric_power_consumption');
       const stationPower = s('vwzio_electric_power');
+      // The controller's own storage probes (HcStorageTempTop/Bottom, HwcStorageTempBottom, integration v1.5.0): off by default,
+      // the integration enables each one once it reads a temperature, and an unconnected probe reports none. Mapped only while
+      // they read, so a probe without a value draws no buffer (storage: auto takes buffer_top as a parallel buffer).
+      const probe = (tk) => { const id = s(tk); return Number.isFinite(parseFloat(ctx.state(id))) ? id : undefined; };
       return {
         // The outdoor unit's status code (the ebusd RunDataStatuscode texts) first; the controller's coarse state as fallback.
         mode: [s('hmu_status_code'), s('system_operating_state')].filter(Boolean),
@@ -2133,6 +2137,9 @@ const HFC_PRESETS = {
         // The backup heater's own power (diagnostic, off by default). The station's power reads its standby all the time (#547).
         heater: s('backup_heater_power'),
         dhw_top: s('hwc_storage_temp'),
+        dhw_bottom: probe('hwc_storage_temp_bottom'),
+        buffer_top: probe('hc_storage_temp_top'),
+        buffer_bottom: probe('hc_storage_temp_bottom'),
         dhw_target: [ctx.key('arotherm_genia_ebusd', 'number', 'hwc_temp_desired'), ctx.key('arotherm_genia_ebusd', 'water_heater', 'dhw_water_heater')]
           .filter(Boolean),
         dhw_mode: ctx.key('arotherm_genia_ebusd', 'select', 'hwc_op_mode'),
@@ -2476,6 +2483,7 @@ const HFC_PRESETS = {
       const main = i.hc === 1; const add = i.hc === 2;
       // A tank only where its sensor reads a temperature.
       const tank = reads(s('input_43')) || reads(s('input_76'));
+      const totals = !!(s('electrical_power_total') && s('thermal_heat_output_total'));
       return {
         // Unit operation mode: stop, tank_heat_up, space_heating, space_cooling, actuator. "Operation mode" (input_38) knows
         // only none, heating and cooling and never shows hot water. During a defrost it stays on space_heating (#622).
@@ -2485,9 +2493,11 @@ const HFC_PRESETS = {
         // "DHW running" (discrete input 19). The 3-way valve register (input_37) reports an external valve: on a unit with
         // an integrated tank it does not move (#622).
         valve: b('discrete_19'),
-        power: s('input_51'),
-        // The integration's heat from flow rate and spread.
-        heat: s('thermal_heat_output'),
+        // From the integration's 0.8.0 on, the totals with the backup heater, the pair its system CoP is made of: the electricity
+        // follows the configured scope of the power reading, the heat adds the backup heater's. Before that, the heat pump's
+        // power reading and its heat from flow rate and spread. Always as a pair, so the COP never mixes the two.
+        power: totals ? s('electrical_power_total') : s('input_51'),
+        heat: totals ? s('thermal_heat_output_total') : s('thermal_heat_output'),
         // The water leaving the outdoor unit, as the installation of #622 maps it; else after the backup heater or the plate heat exchanger.
         flow: [s('input_74'), s('input_41'), s('input_40')].find(reads) ?? s('input_74'),
         return: s('input_42'),
@@ -3326,7 +3336,7 @@ const HFC_EDITOR = {
     bc_no_stats: '{id} keeps no statistics: it needs state_class measurement',
     bc_heat_total_dhw: '{id} less the hot-water counter · ok',
     bc_heat_total: '{id} · includes the hot water; a heat counter for heating makes it exact',
-    bc_heat_no_counter: '{id} keeps no statistics of a total: it needs state_class total_increasing',
+    bc_heat_no_counter: '{id} keeps no statistics of a total: it needs state_class total or total_increasing',
     bc_heat_missing: 'no heat counter with statistics: give one in YAML (tile_sources: heat_heating)',
     bc_outdoor_missing: 'not mapped: map the outdoor temperature in the heat pump section',
     bc_room_missing: 'not mapped: the line takes 20 °C for the room',
@@ -3348,7 +3358,7 @@ const HFC_EDITOR = {
     bc_line_scatter_start: 'R² {r2}, {need} needed. From {date} on the days follow one line: set "Energy signature from" to {date}',
     fc_timeline: 'Timeline', fc_months: 'COP per month', fc_brine: 'Lowest brine', fc_cost: 'Cost', fc_units: 'Units of the cascade',
     fc_error: 'Check', fc_failed: 'could not be checked', fc_ok: '{id} · ok', fc_missing: 'not mapped', fc_not_found: '{id} not found',
-    fc_loading: 'loading…', fc_no_counter: '{id} keeps no statistics of a total: it needs state_class total_increasing',
+    fc_loading: 'loading…', fc_no_counter: '{id} keeps no statistics of a total: it needs state_class total or total_increasing',
     fc_attr: '{id} keeps its temperature in an attribute, without statistics: map a temperature sensor',
     fc_no_stats: '{id} keeps no statistics: it needs state_class measurement',
     fc_timeline_source: 'Mode or compressor', fc_timeline_history: 'History',
@@ -3518,7 +3528,7 @@ const HFC_EDITOR = {
     bc_no_stats: '{id} hat keine Statistik: es braucht state_class measurement',
     bc_heat_total_dhw: '{id} abzüglich des Warmwasserzählers · ok',
     bc_heat_total: '{id} · enthält das Warmwasser; ein Wärmezähler fürs Heizen macht es genau',
-    bc_heat_no_counter: '{id} hat keine Statistik als Zähler: es braucht state_class total_increasing',
+    bc_heat_no_counter: '{id} hat keine Statistik als Zähler: es braucht state_class total oder total_increasing',
     bc_heat_missing: 'kein Wärmezähler mit Statistik: einen in YAML angeben (tile_sources: heat_heating)',
     bc_outdoor_missing: 'nicht zugeordnet: die Außentemperatur im Abschnitt der Wärmepumpe zuordnen',
     bc_room_missing: 'nicht zugeordnet: die Gerade nimmt 20 °C für den Raum',
@@ -3540,7 +3550,7 @@ const HFC_EDITOR = {
     bc_line_scatter_start: 'R² {r2}, {need} nötig. Ab {date} liegen die Tage auf einer Geraden: „Energiesignatur ab“ auf {date} setzen',
     fc_timeline: 'Zeitleiste', fc_months: 'COP je Monat', fc_brine: 'Tiefste Sole', fc_cost: 'Kosten', fc_units: 'Einheiten der Kaskade',
     fc_error: 'Prüfung', fc_failed: 'konnte nicht geprüft werden', fc_ok: '{id} · ok', fc_missing: 'nicht zugeordnet', fc_not_found: '{id} nicht gefunden',
-    fc_loading: 'wird geladen…', fc_no_counter: '{id} führt keine Statistik einer Summe: nötig ist state_class total_increasing',
+    fc_loading: 'wird geladen…', fc_no_counter: '{id} führt keine Statistik einer Summe: nötig ist state_class total oder total_increasing',
     fc_attr: '{id} führt die Temperatur in einem Attribut, ohne Statistik: einen Temperatursensor zuordnen',
     fc_no_stats: '{id} führt keine Statistik: nötig ist state_class measurement',
     fc_timeline_source: 'Betriebsart oder Verdichter', fc_timeline_history: 'Verlauf',
@@ -4865,7 +4875,7 @@ const HFC_EDITOR = {
     bc_no_stats: 'A {id} nem tárol statisztikákat: state_class measurement beállítás szükséges hozzá',
     bc_heat_total_dhw: '{id} a melegvíz-mérő levonásával · rendben',
     bc_heat_total: '{id} · a meleg vizet is tartalmazza; a fűtési hőmennyiségmérő pontos elszámolást tesz lehetővé',
-    bc_heat_no_counter: 'A(z) {id} nem vezet statisztikát a végösszegről: ehhez a state_class total_increasing beállítás szükséges.',
+    bc_heat_no_counter: 'A(z) {id} nem vezet statisztikát a végösszegről: ehhez a state_class total vagy total_increasing beállítás szükséges.',
     bc_heat_missing: 'nem statisztikával ellátott hőalapú mérő: adj meg egyet YAML formátumban (tile_sources: heat_heating)',
     bc_outdoor_missing: 'nincs hozzárendelve: rendelje hozzá a külső hőmérsékletet a hőszivattyú részlegben',
     bc_room_missing: 'nincs leképezve: a vonal 20 °C-os szobahőmérsékletet vesz alapul.',

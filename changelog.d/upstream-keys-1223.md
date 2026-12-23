@@ -1,0 +1,1 @@
+- Presets: `arotherm_ebusd` maps the controller's own buffer and lower tank probes once they read a temperature (integration 1.5.0), `daikin_altherma4` takes power and heat with the backup heater from integration 0.8.0 on, and the hint for a counter without statistics names state class `total` as well as `total_increasing`.

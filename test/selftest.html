@@ -12743,6 +12743,55 @@
     check(withList > 0 && !listShown, `#748: the closed list of left-out values is not displayed (${listShown} of ${withList} shown)`);
   }
 
+  // 85. #693 (sprint 4): storage: auto reads a series buffer from its own sensors, as it reads a parallel buffer from buffer_top. A
+  // parallel buffer wins, and every storage choice of the configuration (direct, buffer, series_buffer: false …) decides instead. A new
+  // card from the card picker shows flow rates in the unit of its flow sensor; an existing card keeps l/h.
+  {
+    const st = (extra = {}) => toStates({ 'sensor.f': ['38', '°C'], 'sensor.r': ['33', '°C'], 'sensor.c': ['30', 'Hz'], 'binary_sensor.d': 'off',
+      'sensor.sbt': ['36.5', '°C'], 'sensor.sbb': ['31.5', '°C'], 'sensor.bt': ['40', '°C'], ...extra });
+    const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', defrost: 'binary_sensor.d', series_buffer_top: 'sensor.sbt', series_buffer_bottom: 'sensor.sbb' };
+    const q = (c, id) => c.shadowRoot.getElementById(id);
+    const drawn = async (config) => {
+      const card = mount(config, hassOf(st())); await wait(20);
+      const out = { series: !!q(card, 'sb-tank'), valve: !!q(card, 'sb-arrow'), parallel: !!q(card, 't-buf-top'), top: q(card, 't-series-buffer-top')?.textContent };
+      card.remove(); return out;
+    };
+    const auto = await drawn({ entities: ents });
+    check(auto.series && auto.valve && !auto.parallel && auto.top === '36.5 °C', `#693: its sensors draw a series buffer with a bypass valve (${JSON.stringify(auto)})`);
+    const set = await drawn({ entities: ents, series_buffer: true });
+    check(JSON.stringify(set) === JSON.stringify(auto), '#693: the same drawing as series_buffer: true');
+    for (const [label, extra] of [['series_buffer: false', { series_buffer: false }], ['storage: direct', { storage: 'direct' }],
+      ['storage: buffer', { storage: 'buffer' }], ['storage: separator', { storage: 'separator' }], ['storage: combined', { storage: 'combined' }]]) {
+      const d = await drawn({ entities: ents, ...extra });
+      check(!d.series, `#693: ${label} decides instead of the sensors (${JSON.stringify(d)})`);
+    }
+    const noBypass = await drawn({ entities: ents, storage: 'series_buffer_direct' });
+    check(noBypass.series && !noBypass.valve, '#693: a series buffer without bypass valve stays one when its sensors are mapped');
+    const withParallel = await drawn({ entities: { ...ents, buffer_top: 'sensor.bt' } });
+    check(withParallel.parallel && !withParallel.series, `#693: a parallel buffer with its own sensor wins (${JSON.stringify(withParallel)})`);
+    const none = await drawn({ entities: { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', defrost: 'binary_sensor.d' } });
+    check(!none.series && !none.parallel, '#693: without storage sensors nothing is drawn, as before');
+    // A sensor that is mapped but does not exist draws nothing, as for the parallel buffer (#502).
+    const missing = await drawn({ entities: { ...ents, series_buffer_top: 'sensor.none', series_buffer_bottom: 'sensor.none2' } });
+    check(!missing.series, '#693: a mapped series sensor that does not exist draws no series buffer');
+    // The diagnostic report and the editor say where the series buffer comes from.
+    const report = C._diagnosticReport({ entities: ents }, hassOf(st()));
+    check(/series buffer: yes, from entities/.test(report), `#693: the report names a series buffer from entities (${(report.match(/series buffer: [^·\n]*/) || [])[0]})`);
+    check(/series buffer: no/.test(C._diagnosticReport({ entities: { ...ents, buffer_top: 'sensor.bt' } }, hassOf(st()))), '#693: with a parallel buffer the report has no series buffer');
+    const ed = document.createElement('heatpump-flow-card-editor'); ed.setConfig({ entities: ents }); ed.hass = hassOf(st()); await wait(10);
+    const help = ed._form.computeHelper({ name: 'storage' });
+    check(ed._form.data.storage === 'auto' && /Series buffer/.test(help), `#693: the editor shows Automatic and what it finds (${help})`);
+    // Flow-rate unit of a new card.
+    const lam = setups.find((s) => s.config.preset === 'lambda');
+    const lamStates = toStates(lam.states('heat'));
+    const volume = C._resolve({ preset: 'lambda' }, hassOf(lamStates, lam.registry)).entities.volume;
+    const withUnit = (unit) => C.getStubConfig(hassOf({ ...lamStates, [volume]: { ...lamStates[volume], attributes: { ...lamStates[volume].attributes, unit_of_measurement: unit } } }, lam.registry));
+    check(!!volume && withUnit('l/min').flow_rate_unit === 'l/min' && withUnit('m³/h').flow_rate_unit === 'm³/h' && withUnit('m3/h').flow_rate_unit === 'm³/h' && withUnit('L/min').flow_rate_unit === 'l/min',
+      `#693: a new card takes the unit of its flow sensor (${volume}: ${withUnit('l/min').flow_rate_unit})`);
+    check(withUnit('l/h').flow_rate_unit === undefined && withUnit('l/s').flow_rate_unit === undefined && withUnit('l/h').preset === 'lambda',
+      '#693: l/h (the default) and a unit the card does not offer are not written');
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

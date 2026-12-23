@@ -4993,6 +4993,10 @@ const hfcStorageChoice = (c, combined = c?.storage === 'combined') => (combined 
   : c?.series_buffer ? (c.series_bypass === false ? 'series_buffer_direct' : 'series_buffer') : c?.buffer === true ? 'buffer'
     // buffer: false only turns off a buffer the preset assumes; a mapped buffer sensor still draws one, so it is not "No buffer".
     : c?.hydraulic_separator ? 'separator' : 'auto');
+// storage: auto (#693): a series buffer is read from its own sensors, as a parallel buffer is from buffer_top. Only while nothing in the
+// configuration decides the storage; a parallel buffer (configured, from the preset or from its sensors) wins, as it does over series_buffer.
+const HFC_SERIES_KEYS = ['series_buffer_top', 'series_buffer_middle', 'series_buffer_bottom'];
+const hfcSeriesAuto = (c, combined, seriesMapped) => !!seriesMapped && c?.series_buffer !== false && hfcStorageChoice(c, combined) === 'auto';
 const hfcNarrowChoice = (c) => (c?.narrow_focus === true ? 'focus' : c?.narrow_values === true ? 'all' : c?.narrow_values === false ? 'minimal' : 'auto');
 // Options given twice, in the merged or block form and as the flat key: the merged form wins (hfcFlatConfig), the editor says so and
 // leaves the flat key out when it saves. [{ key, old: [flat keys] }]
@@ -5765,6 +5769,13 @@ class HeatpumpFlowCard extends HTMLElement {
     return new Set(Object.values(map || {}).flat().filter(live)).size;
   }
 
+  // The flow_rate_unit a flow sensor reports in, if the card offers it (l/h, l/min, m³/h); the first member of a list that has a unit.
+  static _flowUnitOf(hass, ids) {
+    const unit = [].concat(ids || []).map((id) => String(hass?.states?.[id]?.attributes?.unit_of_measurement || '').trim().toLowerCase())
+      .find(Boolean);
+    return unit ? HFC_FLOW_UNITS.find((u) => u === unit.replace('m3/h', 'm³/h')) : undefined;
+  }
+
   static _presetMatches(hass) {
     if (!hass) return [];
     const live = (id) => id && hass.states[id] && !['unknown', 'unavailable'].includes(hass.states[id].state);
@@ -5779,6 +5790,9 @@ class HeatpumpFlowCard extends HTMLElement {
       while (n < HFC_MAX_HC && preset.auto_circuits !== false && ['flow', 'mode', 'pump'].some((k) => live(base[`hc${n + 1}_${k}`]) && base[`hc${n + 1}_${k}`] !== base[`hc_${k}`])) n++;
       if (n > 1) stub.hc_count = n;
       if (preset.source_type) { const st = preset.source_type(base, hass); if (st && st !== 'air') stub.source_type = st; }
+      // A new card shows flow rates in the unit its flow sensor reports (#693); l/h stays the default, so it is only written otherwise.
+      const flowUnit = HeatpumpFlowCard._flowUnitOf(hass, base.volume);
+      if (flowUnit && flowUnit !== 'l/h') stub.flow_rate_unit = flowUnit;
       const score = HFC_CORE_KEYS.filter((k) => [].concat(base[k] || []).some(live)).length;
       // The live entities the preset maps, each counted once (the editor shows them next to the preset, #145).
       const found = HeatpumpFlowCard._liveCount(base, hass);
@@ -6773,7 +6787,8 @@ class HeatpumpFlowCard extends HTMLElement {
     let found = {};
     try { found = typeof r.preset?.defaults === 'function' ? r.preset.defaults(r.entities, hass) || {} : {}; } catch (err) { found = {}; }
     const out = [];
-    const storageFixed = HeatpumpFlowCard._storageOf(config, found).storage === 'combined' || !!config.series_buffer;
+    const combinedStorage = HeatpumpFlowCard._storageOf(config, found).storage === 'combined';
+    const storageFixed = combinedStorage || !!config.series_buffer || hfcSeriesAuto(config, combinedStorage, HFC_SERIES_KEYS.some(has));
     const bufferSensors = ['buffer_top', 'buffer_middle', 'buffer_bottom', 'buffer_mode'].some(has);
     const direct = config.storage === 'direct';
     const bufferKnown = storageFixed || direct || bufferSensors || typeof found.buffer === 'boolean';
@@ -6908,6 +6923,9 @@ class HeatpumpFlowCard extends HTMLElement {
     const foundBuffer = typeof config.buffer !== 'boolean' && stored.storage !== 'combined' && config.storage !== 'direct' && !config.series_buffer && found.buffer === true;
     // A buffer from entities, as the card draws it: only an entity that exists counts, not a mapped id that is not found (#502).
     const bufferEntities = ['buffer_top', 'buffer_mode'].some((k) => r.entities[k] && hass.states[r.entities[k]]);
+    // A series buffer from its sensors (storage: auto, #693), as the card draws it: a parallel buffer wins.
+    const seriesEntities = !foundBuffer && !bufferEntities && hfcSeriesAuto(config, stored.storage === 'combined',
+      HFC_SERIES_KEYS.some((k) => r.entities[k] && hass.states[r.entities[k]]));
     const sharedPump = !!r.preset?.shared_pump && hfcHcCount(config) === 1 && !!r.entities.hc_pump && (ownPump === undefined || ownPump === null)
       && stored.storage !== 'combined' && config.buffer !== true && !foundBuffer && !bufferEntities;
     // Power sources (#357): each PV, battery and grid source of the Energy dashboard with its power sensor and value. A source
@@ -6962,7 +6980,7 @@ class HeatpumpFlowCard extends HTMLElement {
       `Source type: ${config.source_type || (found.source_type ? `${found.source_type}, read from the installation` : 'air')}`,
       `Heating circuits: ${hfcHcCount(config)}`,
       // The hydraulic options decide what the schematic draws, so a report of a storage or flow problem needs them.
-      `Storage: ${stored.storage} · hot water: ${stored.dhw}${stored.condenser === 'tank' ? ` · condenser: tank${config.condenser ? '' : ', read from the installation'}` : ''} · parallel buffer: ${stored.storage === 'combined' ? 'combined storage' : config.storage === 'direct' ? 'no, storage: direct' : config.buffer ? 'yes, configured' : foundBuffer ? 'yes, from the heat generator' : bufferEntities ? 'yes, from entities' : 'no'} · series buffer: ${config.series_buffer ? (config.series_bypass === false ? 'yes, no bypass valve' : 'yes') : 'no'} · primary pump: ${sharedPump && config.primary_pump !== false ? 'yes, the circuit pump of the preset (one circuit, no buffer)' : stored.condenser !== 'tank' && (config.primary_pump ?? ((!!r.preset?.primary_pump && found.primary_pump !== false) || found.primary_pump === true)) ? 'yes' : 'no'}`,
+      `Storage: ${stored.storage} · hot water: ${stored.dhw}${stored.condenser === 'tank' ? ` · condenser: tank${config.condenser ? '' : ', read from the installation'}` : ''} · parallel buffer: ${stored.storage === 'combined' ? 'combined storage' : config.storage === 'direct' ? 'no, storage: direct' : config.buffer ? 'yes, configured' : foundBuffer ? 'yes, from the heat generator' : bufferEntities ? 'yes, from entities' : 'no'} · series buffer: ${config.series_buffer ? (config.series_bypass === false ? 'yes, no bypass valve' : 'yes') : seriesEntities ? 'yes, from entities' : 'no'} · primary pump: ${sharedPump && config.primary_pump !== false ? 'yes, the circuit pump of the preset (one circuit, no buffer)' : stored.condenser !== 'tank' && (config.primary_pump ?? ((!!r.preset?.primary_pump && found.primary_pump !== false) || found.primary_pump === true)) ? 'yes' : 'no'}`,
       `Layout: ${config.layout || 'default'}`,
       // Where runs and the running state come from (#365).
       `Runs from: ${(() => {
@@ -8262,7 +8280,7 @@ class HeatpumpFlowCard extends HTMLElement {
       dhw,
       buffer,
       // A series buffer sits in the return; a parallel buffer (explicit or with its own sensors) wins.
-      series: !!this._config.series_buffer && !buffer && (this._noBypass() ? 'fixed' : 'valve'),
+      series: this._seriesBuffer() && !buffer && (this._noBypass() ? 'fixed' : 'valve'),
       // Circuit 1 exists wherever the heat loop is drawn, without a sensor of its own: it hangs on the buffer (whose temperature
       // it shows as its flow), or on the heat pump's flow and return in a direct system.
       hc: this._has('hc_flow') || this._has('hc_mode') || this._has('hc_pump') || buffer || this._has('flow') || this._has('return'),
@@ -8301,7 +8319,7 @@ class HeatpumpFlowCard extends HTMLElement {
       // The building section and the series buffer's own sensors change the markup when their entities appear after the first
       // render (Codex review of #666, #668); only when present, so the signature of every other card stays as it was.
       ...(this._buildingIds() ? { building: true } : {}),
-      ...(this._config.series_buffer && this._seriesKeys().length ? { seriesSensors: this._seriesKeys().join() } : {}),
+      ...(this._seriesBuffer() && this._seriesKeys().length ? { seriesSensors: this._seriesKeys().join() } : {}),
       lang: this._lang,
     };
     this._parts = parts;
@@ -10432,7 +10450,11 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   // The temperature sensors of the series buffer (#630), top to bottom, with the height of their value in the tank.
-  _seriesKeys() { return ['series_buffer_top', 'series_buffer_middle', 'series_buffer_bottom'].filter((key) => this._has(key)); }
+  _seriesKeys() { return HFC_SERIES_KEYS.filter((key) => this._has(key)); }
+  // A series buffer in the return: set in the configuration, or read from its sensors while the storage is automatic (#693).
+  _seriesBuffer() {
+    return !!this._config.series_buffer || hfcSeriesAuto(this._config, this._stored().storage === 'combined', this._seriesKeys().length > 0);
+  }
 
   _seriesSvg() {
     const e = this._e; const i = this._i;
@@ -14603,9 +14625,12 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     this._narrowShown = hfcNarrowChoice(this._config);
     const { pumps, hidden: pumpsHidden } = HeatpumpFlowCard._pumpChoices(this._config, this._hass, r);
     this._pumpsAbsent = pumpsHidden;
-    // What "Automatic" finds now: the combined storage, a buffer from the sensors or the heat generator, or none.
+    // What "Automatic" finds now: the combined storage, a buffer from the sensors or the heat generator, a series buffer from its
+    // sensors (a parallel buffer wins, as in the drawing), or none.
+    const live = (k) => !!(r.entities[k] && this._hass.states[r.entities[k]]);
     this._storageFound = stored.storage === 'combined' ? 'combined'
-      : ['buffer_top', 'buffer_mode'].some((k) => r.entities[k] && this._hass.states[r.entities[k]]) || (defaults.buffer === true && this._config.buffer !== false) ? 'buffer' : 'direct';
+      : ['buffer_top', 'buffer_mode'].some(live) || (defaults.buffer === true && this._config.buffer !== false) ? 'buffer'
+        : hfcSeriesAuto(this._config, false, HFC_SERIES_KEYS.some(live)) ? 'series_buffer' : 'direct';
     const ctlChoices = HeatpumpFlowCard._controlChoices(this._config, this._hass, this._config.controls ?? this._presetControls);
     this._ctlChoices = ctlChoices;
     const derived = HeatpumpFlowCard._derivedValues(r, this._hass);

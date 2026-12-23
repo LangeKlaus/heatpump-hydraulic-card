@@ -2055,6 +2055,7 @@
     check(JSON.stringify(r.sums.power) === JSON.stringify([`sensor.${ou}_elektrische_leistungsaufnahme`, `sensor.${st}_momentane_elektrische_leistung_hydraulikstation`])
       && e.heater === `sensor.${st}_leistung_zusatzheizung`,
     `aroTHERM: power is outdoor unit plus hydraulic station, the heater is its own power sensor (${JSON.stringify(r.sums.power)} / ${e.heater})`);
+    check(e.indoor_unit_power === `sensor.${st}_momentane_elektrische_leistung_hydraulikstation`, `#173: the hydraulic station's own power is indoor_unit_power (${e.indoor_unit_power})`);
     check(e.dhw_top === `sensor.${ctl}_warmwasserspeicher_temperatur_fuhler_sp1` && e.dhw_target === `number.${ctl}_warmwasser_solltemperatur`
       && e.dhw_mode === `select.${ctl}_warmwasserbetriebsart` && e.circulation === `calendar.${ctl}_zirkulation`
       && e.hc_flow === `sensor.${ctl}_vorlauftemperatur_heizkreis_1` && e.hc_setpoint === `sensor.${ctl}_effektive_vorlauf_solltemperatur_heizkreis_1`
@@ -12790,6 +12791,66 @@
       `#693: a new card takes the unit of its flow sensor (${volume}: ${withUnit('l/min').flow_rate_unit})`);
     check(withUnit('l/h').flow_rate_unit === undefined && withUnit('l/s').flow_rate_unit === undefined && withUnit('l/h').preset === 'lambda',
       '#693: l/h (the default) and a unit the card does not offer are not written');
+  }
+
+  // 86. #173: indoor_unit: true draws an indoor unit or hydraulic station as a frame around the diverter valve, between the heat pump
+  // and the storage. The backup heater moves from the heat pump block into its top left, under the title and the unit's own power.
+  // A boiler, a hydraulic separator or the condenser in the storage takes that stretch, so the frame is left out with them.
+  {
+    const st = (extra = {}) => toStates({ 'sensor.f': ['38', '°C'], 'sensor.r': ['33', '°C'], 'sensor.c': ['30', 'Hz'], 'sensor.p': ['1400', 'W'],
+      'binary_sensor.v': 'off', 'sensor.dhw': ['48', '°C'], 'sensor.bt': ['36', '°C'], 'sensor.heater': ['2200', 'W'], 'sensor.iu': ['850', 'W'],
+      'binary_sensor.boiler': 'off', ...extra });
+    const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', power: 'sensor.p', valve: 'binary_sensor.v', dhw_top: 'sensor.dhw',
+      buffer_top: 'sensor.bt', heater: 'sensor.heater', indoor_unit_power: 'sensor.iu' };
+    const without = (key) => Object.fromEntries(Object.entries(ents).filter(([k]) => k !== key));
+    const q = (c, id) => c.shadowRoot.getElementById(id);
+    const drawn = async (config, extra) => {
+      const card = mount(config, hassOf(st(extra))); await wait(20);
+      const box = (id) => { const el = q(card, id); if (!el) return null; const b = el.getBBox(); return { x: b.x, y: b.y, r: b.x + b.width, b: b.y + b.height }; };
+      const out = { frame: box('indoor-unit') && q(card, 'indoor-unit').querySelector('.indoor-frame') ? box('indoor-unit') : null,
+        heaterX: +q(card, 'heater-inline')?.querySelector('.heater-box')?.getAttribute('x'), heater: box('heater-inline'),
+        title: box('t-indoor-title'), power: q(card, 't-indoor-unit-power')?.textContent ?? null, heaterVal: q(card, 't-heater-inline')?.textContent,
+        vl: box('t-vl'), valve: !!card.shadowRoot.querySelector('.valve') };
+      card.remove(); return out;
+    };
+    const on = await drawn({ entities: ents, indoor_unit: true });
+    check(!!on.frame && on.valve && on.heaterX === 306 && on.power === '850 W' && on.heaterVal === '2.2 kW',
+      `#173: the frame with the heater in it, the unit's power and the heater's value (${JSON.stringify(on)})`);
+    check(on.heater.x >= on.frame.x && on.heater.r <= on.frame.r && on.heater.y >= on.frame.y && on.title.r <= 410 && on.heater.b < on.vl.y,
+      `#173: heater and title inside the frame, left of the hot-water flow and above the flow label (${JSON.stringify({ heater: on.heater, title: on.title, vl: on.vl })})`);
+    const kw = await drawn({ entities: ents, indoor_unit: true }, { 'sensor.iu': ['5540', 'W'] });
+    check(kw.power === '5.5 kW', `#173: a power from 1 kW on is written in kW (${kw.power})`);
+    const off = await drawn({ entities: ents });
+    check(!off.frame && off.heaterX === 230, `#173: without the option the heater stays in the heat pump block (${JSON.stringify(off)})`);
+    const noPower = await drawn({ entities: without('indoor_unit_power'), indoor_unit: true });
+    check(!!noPower.frame && noPower.power === null && noPower.heaterX === 306, '#173: without its power entity the frame shows its title and the heater');
+    for (const [label, config] of [['a boiler', { entities: { ...ents, boiler_state: 'binary_sensor.boiler' }, indoor_unit: true }],
+      ['a hydraulic separator', { entities: without('buffer_top'), hydraulic_separator: true, indoor_unit: true }],
+      ['the condenser in the storage', { entities: ents, storage: 'combined', condenser: 'tank', indoor_unit: true }]]) {
+      const d = await drawn(config);
+      check(!d.frame && d.heaterX !== 306, `#173: no frame with ${label} (${JSON.stringify(d)})`);
+    }
+    let threw = '';
+    try { C.prototype.setConfig.call(document.createElement('heatpump-flow-card'), { entities: ents, indoor_unit: 'yes' }); } catch (err) { threw = err.message; }
+    check(/indoor_unit must be true or false/.test(threw), `#173: indoor_unit takes true or false (${threw})`);
+    // The editor offers it under Installation and drawing with a helper, and leaves false out of the configuration.
+    const ed = document.createElement('heatpump-flow-card-editor'); ed.setConfig({ entities: ents, indoor_unit: true }); ed.hass = hassOf(st()); await wait(10);
+    check(/frame around the diverter valve/.test(ed._form.computeHelper({ name: 'indoor_unit' })), '#173: the editor explains the indoor unit');
+    let saved = null; ed.addEventListener('config-changed', (ev) => { saved = ev.detail.config; });
+    ed._changed({ ...ed._form.data, indoor_unit: false }); await wait(10);
+    check(saved && !('indoor_unit' in saved), `#173: switched off, indoor_unit is left out (${saved && saved.indoor_unit})`);
+    check(/indoor_unit=true/.test(C._diagnosticReport({ entities: ents, indoor_unit: true }, hassOf(st()))), '#173: the report lists indoor_unit with the drawing options');
+    // On a phone the title is left out without a word, the power is listed with the other left-out values, and the heater moves up
+    // into their place, out of the way of the large flow label.
+    const place = async (card, px) => { card.style.display = 'block'; card.style.width = `${px}px`; await wait(30); card.hass = { ...card._hass }; await wait(30); };
+    const phone = mountPhone({ entities: ents, indoor_unit: true }, hassOf(st())); await place(phone, 360);
+    const pq = (id) => phone.shadowRoot.getElementById(id);
+    const items = [...phone.shadowRoot.querySelectorAll('.nf-hidden-item')].map((x) => x.textContent);
+    const heaterBox = pq('heater-inline').getBoundingClientRect(); const vlBox = pq('t-vl').getBoundingClientRect();
+    check(pq('t-indoor-title').classList.contains('nf-drop') && pq('t-indoor-unit-power').classList.contains('nf-small')
+      && items.some((x) => /indoor unit/i.test(x) && x.includes('850 W')) && heaterBox.bottom <= vlBox.top + 1,
+      `#173: on a phone the title is dropped, the power listed and the heater above the flow label (${items.join(' | ')}; ${Math.round(heaterBox.bottom)} / ${Math.round(vlBox.top)})`);
+    phone.remove();
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

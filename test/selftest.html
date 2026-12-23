@@ -5283,7 +5283,7 @@
     // Automatic drawing per preset, as listed under "Outdoor-unit style coverage" in docs/CONFIGURATION.md (#151). A new preset needs an entry here.
     const unitOf = { lambda: 'lambda', vicare: 'viessmann', open3e: 'viessmann', vaillant: 'vaillant', ebusd: 'vaillant', emsesp: 'bosch', bosch_buderus_heating: 'bosch',
       heishamon: 'panasonic', samsung: 'samsung', wolf: 'wolf', kronoterm: 'kronoterm', luxtronik: 'alpha_innotec', stiebel_isg: 'stiebel', espaltherma: 'generic', ehs_sentinel: 'samsung', airahome: 'generic', nibe: 'generic', thz: 'generic',
-      lg_thermav: 'generic', arotherm_ebusd: 'vaillant', vaillant_ebus: 'vaillant', daikin_altherma4: 'generic', solarfocus: 'generic' };
+      lg_thermav: 'generic', arotherm_ebusd: 'vaillant', vaillant_ebus: 'vaillant', daikin_altherma4: 'generic', solarfocus: 'generic', hbs_bridge: 'generic' };
     const unitWrong = Object.keys(HFC_PRESETS).filter((p) => (HFC_PRESETS[p].unit_style || 'generic') !== unitOf[p]);
     check(!unitWrong.length, `every preset selects the outdoor-unit drawing the docs list (${unitWrong.join(', ') || 'all match'})`);
     check(Object.values(unitOf).every((s) => HFC_UNIT_STYLES.includes(s)), 'the expected drawings are valid unit_style values');
@@ -6986,7 +6986,7 @@
     card = await mountSetup('Kronoterm ADAPT');
     check(!!q(card, 'circle.pump[cx="720"]'), 'Kronoterm: the loop pump stays in the circuit next to the primary pump');
     card.remove();
-    check(Object.entries(HFC_PRESETS).filter(([, p]) => p.primary_pump).map(([k]) => k).sort().join() === 'airahome,daikin_altherma4,ehs_sentinel,espaltherma,heishamon,kronoterm,lg_thermav,nibe,samsung', 'presets with a primary pump: Aira, Daikin Altherma 4, EHS Sentinel, ESPAltherma, HeishaMon, Kronoterm, LG Therma V, NIBE, Samsung');
+    check(Object.entries(HFC_PRESETS).filter(([, p]) => p.primary_pump).map(([k]) => k).sort().join() === 'airahome,daikin_altherma4,ehs_sentinel,espaltherma,hbs_bridge,heishamon,kronoterm,lg_thermav,nibe,samsung', 'presets with a primary pump: Aira, Daikin Altherma 4, EHS Sentinel, ESPAltherma, HBS Bridge, HeishaMon, Kronoterm, LG Therma V, NIBE, Samsung');
   }
 
   // 18p. hot-water standby loss (#32): cool-down in K/h only in verified standby windows, charging and draw-off excluded
@@ -12851,6 +12851,83 @@
       && items.some((x) => /indoor unit/i.test(x) && x.includes('850 W')) && heaterBox.bottom <= vlBox.top + 1,
       `#173: on a phone the title is dropped, the power listed and the heater above the flow label (${items.join(' | ')}; ${Math.round(heaterBox.bottom)} / ${Math.round(vlBox.top)})`);
     phone.remove();
+  }
+
+  // 87. #607: preset hbs_bridge for Hisense Hi-Therma and Hitachi airH2O 400 through HBS Bridge (MQTT discovery). The signals are
+  // found by their unique_id hbs_controller_<bridge MAC>_HP<unit>_<key> within one bridge and unit, so renamed entities still map.
+  // The compact registry has no unique_id: a new card is offered the preset from the default entity names, and the full registry,
+  // loaded once, keeps only the bridge's entries.
+  {
+    const s = setups.find((x) => x.config.preset === 'hbs_bridge');
+    const id = (key) => Object.keys(s.registry).find((x) => s.registry[x].unique_id.endsWith(`_HP8_${key}`));
+    const hass = (scen, extra = {}, registry = s.registry) => hassOf(toStates({ ...s.states(scen), ...extra }), registry);
+    const r = C._resolve(s.config, hass('heat')); const e = r.entities;
+    check(r.ready && r.prefix === '' && !HFC_PRESETS.hbs_bridge.tested, 'HBS Bridge resolves from the unique ids and does not claim a real installation test');
+    check(e.compressor === id('frequency') && e.compressor_speed === id('frequency') && e.defrost === id('defrost')
+      && e.flow === id('water_temp') && e.return === id('water_inlet_temp') && e.volume === id('water_flow_smh')
+      && e.power === id('electric_power') && e.heat === id('thermal_power') && e.outdoor === id('ambient_temp')
+      && e.heater === id('heating_auxiliary_heater') && e.dhw_top === id('dhw_temp') && e.dhw_heater === id('dhw_tank_heater')
+      && e.primary_pump_state === id('water_pump_speed') && e.hc_mode === id('hvac_mode'), `HBS Bridge maps the signals of #607 (${JSON.stringify(e)})`);
+    check(e.valve === id('dhw_3way_valve') && !e.mode, 'HBS Bridge: the valve output is the valve; the selected hvac_mode is no operating mode');
+    check(JSON.stringify(r.controls) === JSON.stringify([id('hvac_mode')]) && r.details.includes(id('cop')) && r.details.includes(id('heating_auxiliary_heater_load')),
+      'HBS Bridge offers the mode as a control and the COP and heater load as details');
+    check(C._flowUnitOf(hass('heat'), e.volume) === 'm³/h', 'HBS Bridge flow rate reports m³/h');
+
+    // Renamed entities: the unique ids still find them.
+    const renamed = Object.fromEntries(Object.entries(s.registry).map(([x, entry], n) => [`${x.split('.')[0]}.renamed_${n}`, entry]));
+    const renamedStates = Object.fromEntries(Object.entries(s.states('heat')).map(([x, v]) => [Object.keys(renamed)[Object.keys(s.registry).indexOf(x)], v]));
+    const rr = C._resolve(s.config, hassOf(toStates(renamedStates), renamed));
+    check(rr.ready && rr.entities.flow === Object.keys(renamed)[Object.keys(s.registry).indexOf(id('water_temp'))], 'HBS Bridge maps renamed entities by their unique id');
+
+    // The compact registry offers the preset; the signals wait for the unique ids.
+    const compact = Object.fromEntries(Object.entries(s.registry).map(([x, { unique_id, ...entry }]) => [x, entry]));
+    check(C.getStubConfig(hass('heat', {}, compact)).preset === 'hbs_bridge' && !C._resolve(s.config, hass('heat', {}, compact)).ready,
+      'HBS Bridge is offered from the compact registry and resolves only with the unique ids');
+    const otherMqtt = Object.fromEntries(Object.keys(compact).filter((x) => !x.endsWith('_heating_auxiliary_heater')).map((x) => [x, compact[x]]));
+    check(!detects('hbs_bridge', s.states('heat'), otherMqtt), 'HBS Bridge is not offered without the backup heater on the same MQTT device');
+    const otherPlatform = Object.fromEntries(Object.keys(compact).map((x) => [x, { ...compact[x], platform: 'esphome' }]));
+    check(!detects('hbs_bridge', s.states('heat'), otherPlatform), 'HBS Bridge names on another platform are not the bridge');
+
+    // Two units: the card's device picks one; without it nothing is guessed.
+    const two = { ...s.registry }; const twoStates = { ...s.states('heat') };
+    for (const [x, entry] of Object.entries(s.registry)) {
+      two[`${x}_2`] = { ...entry, unique_id: entry.unique_id.replace('_HP8_', '_HP9_'), device_id: 'hbs-second' }; twoStates[`${x}_2`] = s.states('heat')[x];
+    }
+    check(!C._resolve(s.config, hassOf(toStates(twoStates), two)).ready, 'HBS Bridge with two units needs the device');
+    const picked = C._resolve({ ...s.config, device: 'hbs-second' }, hassOf(toStates(twoStates), two));
+    check(picked.ready && picked.entities.flow === `${id('water_temp')}_2`, 'HBS Bridge: the device picks its own unit');
+
+    // -127 °C is a tank sensor that is not connected; without the valve output the DHW production state is the valve.
+    const noTank = C._resolve(s.config, hass('heat', { [id('dhw_temp')]: ['-127', '°C'] })).entities;
+    check(!noTank.dhw_top && !noTank.dhw_heater, 'HBS Bridge: a DHW temperature of -127 °C draws no tank');
+    const noValve = { ...s.registry }; delete noValve[id('dhw_3way_valve')];
+    check(C._resolve(s.config, hass('heat', {}, noValve)).entities.valve === id('dhw_active'), 'HBS Bridge without the valve output takes dhw_active');
+
+    // The full registry is loaded once and only the bridge's entries are kept.
+    const entries = [...Object.entries(s.registry).map(([entity_id, entry]) => ({ entity_id, ...entry, options: { secret: 1 } })),
+      { entity_id: 'sensor.zigbee_plug', platform: 'mqtt', unique_id: '0x00158d_power', device_id: 'plug', options: { secret: 1 } }];
+    let requests = 0;
+    const live = { ...hass('heat', { 'sensor.zigbee_plug': '5' }, { ...compact, 'sensor.zigbee_plug': { platform: 'mqtt', device_id: 'plug' } }), connection: {},
+      callWS: (m) => { if (m.type !== 'config/entity_registry/list') return Promise.reject(new Error('n/a')); requests++; return Promise.resolve(entries); } };
+    const card = mount({ ...s.config, power_sources: 'manual' }, live); await wait(30);
+    const kept = C._registry(live);
+    check(requests === 1 && card._e.flow === id('water_temp'), `HBS Bridge card loads the registry once and resolves (${requests}, ${card._e.flow})`);
+    check(!kept['sensor.zigbee_plug']?.unique_id && !JSON.stringify(kept).includes('secret'), 'HBS Bridge keeps no other MQTT entries and no options');
+    card.remove();
+
+    // Operating state from the compressor, the defrost and the valve.
+    const chip = async (scen, extra = {}) => {
+      const c = mount(s.config, hass(scen, extra)); await wait(20);
+      const out = { mode: c.shadowRoot.getElementById('chip-mode').className, hp: c._flowModel().hp, ok: ok(c) }; c.remove(); return out;
+    };
+    let o = await chip('heat');
+    check(o.hp === 'heating' && /mode-heat/.test(o.mode) && o.ok, `HBS Bridge heating (${JSON.stringify(o)})`);
+    o = await chip('dhw');
+    check(o.hp === 'dhw' && /mode-dhw/.test(o.mode), `HBS Bridge hot water from the valve output (${JSON.stringify(o)})`);
+    o = await chip('defrost');
+    check(o.hp === 'defrost', `HBS Bridge defrost (${JSON.stringify(o)})`);
+    o = await chip('idle');
+    check(o.hp === 'idle', `HBS Bridge compressor at 0 Hz is idle (${JSON.stringify(o)})`);
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

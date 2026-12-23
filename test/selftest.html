@@ -13063,6 +13063,61 @@
     }
   }
 
+  // 89. #173: the primary pump outside the indoor unit. On a Vaillant aroTHERM the hydraulic station holds the diverter valve and the
+  // backup heater, but the building circuit pump is in the outdoor unit: with indoor_unit_pump: false (the default of the Vaillant
+  // presets) the frame leaves out its lower left, so the pump, its labels and the gauge stand between the heat pump and the frame.
+  {
+    const st = toStates({ 'sensor.f': ['38', '°C'], 'sensor.r': ['33', '°C'], 'sensor.c': ['30', 'Hz'], 'sensor.p': ['1400', 'W'], 'sensor.vol': ['1180', 'L/h'],
+      'binary_sensor.v': 'off', 'sensor.dhw': ['48', '°C'], 'sensor.bt': ['36', '°C'], 'sensor.heater': ['2200', 'W'], 'sensor.iu': ['850', 'W'], 'sensor.sp': ['1.5', 'bar'] });
+    const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', power: 'sensor.p', volume: 'sensor.vol', valve: 'binary_sensor.v', dhw_top: 'sensor.dhw',
+      buffer_top: 'sensor.bt', heater: 'sensor.heater', indoor_unit_power: 'sensor.iu', system_pressure: 'sensor.sp' };
+    const base = { entities: ents, indoor_unit: true, primary_pump: true, primary_pump_name: 'Yonos PARA' };
+    const frameOf = async (config) => {
+      const card = mount(config, hassOf(st)); await wait(20); const sr = card.shadowRoot;
+      const f = sr.querySelector('.indoor-frame'); const svg = f?.ownerSVGElement;
+      const inside = (x, y) => { if (!f) return null; const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; return f.isPointInFill(pt); };
+      const box = (id) => { const el = sr.getElementById(id); if (!el) return null; const b = el.getBBox(); return { x: b.x, y: b.y, r: b.x + b.width, b: b.y + b.height }; };
+      const out = { tag: f?.tagName, pump: inside(340, 250), valve: inside(420, 250), title: inside(320, 140), heater: inside(329, 185),
+        boxes: Object.fromEntries(['t-vl', 't-vol', 't-rl', 'pressure-system', 'impeller-primary', 't-heater-inline'].map((id) => [id, box(id)])),
+        name: [...sr.querySelectorAll('.pump-name')].map((x) => { const b = x.getBBox(); return b.x + b.width; }) };
+      card.remove(); return out;
+    };
+    const out = await frameOf({ ...base, indoor_unit_pump: false });
+    const left = ['t-vl', 't-vol', 't-rl', 'pressure-system', 'impeller-primary'].every((id) => !out.boxes[id] || out.boxes[id].r <= HFC_INDOOR.notch.x - 2);
+    check(out.tag === 'path' && out.pump === false && out.valve === true && out.title === true && out.heater === true && left && out.name.every((r) => r <= HFC_INDOOR.notch.x),
+      `#173: with the pump outside, the frame leaves out the pump and its labels and keeps the valve, the title and the heater (${JSON.stringify(out)})`);
+    const inUnit = await frameOf(base);
+    check(inUnit.tag === 'rect' && inUnit.pump === true && inUnit.valve === true, `#173: by default the pump stands in the frame (${JSON.stringify({ tag: inUnit.tag, pump: inUnit.pump })})`);
+    const noPump = await frameOf({ ...base, primary_pump: false, indoor_unit_pump: false });
+    check(noPump.tag === 'rect', `#173: without a drawn primary pump the frame stays whole (${noPump.tag})`);
+    // The Vaillant presets start with the pump outside; the configuration decides over the preset.
+    const pumpIn = (config, preset) => C.prototype._indoorUnitPump.call({ _config: config, _preset: HFC_PRESETS[preset] });
+    check(['vaillant', 'ebusd', 'arotherm_ebusd', 'vaillant_ebus'].every((p) => pumpIn({}, p) === false) && pumpIn({ indoor_unit_pump: true }, 'ebusd') === true
+      && pumpIn({}, 'daikin_altherma4') === true && pumpIn({}, undefined) === true, '#173: the Vaillant presets draw the pump outside the station, the others inside');
+    let threw = '';
+    try { C.prototype.setConfig.call(document.createElement('heatpump-flow-card'), { entities: ents, indoor_unit_pump: 'no' }); } catch (err) { threw = err.message; }
+    check(/indoor_unit_pump must be true or false/.test(threw), `#173: indoor_unit_pump takes true or false (${threw})`);
+    // The editor offers it next to the indoor unit, with the preset's default, and writes it only where it differs from that default.
+    const ed = document.createElement('heatpump-flow-card-editor'); ed.setConfig({ preset: 'ebusd', entities: ents, indoor_unit: true }); ed.hass = hassOf(st); await wait(10);
+    const names = JSON.stringify(ed._form.schema);
+    check(names.includes('"indoor_unit_pump"') && ed._form.data.indoor_unit_pump === false && /outdoor unit/.test(ed._form.computeHelper({ name: 'indoor_unit_pump' })),
+      `#173: the editor shows the pump switch with the preset's default (${ed._form.data.indoor_unit_pump})`);
+    let saved = null; ed.addEventListener('config-changed', (ev) => { saved = ev.detail.config; });
+    ed._changed({ ...ed._form.data, indoor_unit_pump: false }); await wait(10);
+    const same = saved && !('indoor_unit_pump' in saved);
+    ed._changed({ ...ed._form.data, indoor_unit_pump: true }); await wait(10);
+    check(same && saved?.indoor_unit_pump === true, `#173: the switch is written only where it differs from the preset (${JSON.stringify(saved && saved.indoor_unit_pump)})`);
+    const ed2 = document.createElement('heatpump-flow-card-editor'); ed2.setConfig({ preset: 'ebusd', entities: ents }); ed2.hass = hassOf(st); await wait(10);
+    check(!JSON.stringify(ed2._form.schema).includes('"indoor_unit_pump"'), '#173: without the indoor unit the editor has no pump switch');
+    check(/indoor_unit_pump=false/.test(C._diagnosticReport({ ...base, indoor_unit_pump: false }, hassOf(st))), '#173: the report lists indoor_unit_pump with the drawing options');
+    // On a phone the pump stays outside the frame and the heater above the large flow label.
+    const phone = mountPhone({ ...base, indoor_unit_pump: false }, hassOf(st)); phone.style.display = 'block'; phone.style.width = '360px'; await wait(30); phone.hass = { ...phone._hass }; await wait(30);
+    const pf = phone.shadowRoot.querySelector('.indoor-frame'); const pt = pf.ownerSVGElement.createSVGPoint(); pt.x = 340; pt.y = 250;
+    const hb = phone.shadowRoot.getElementById('heater-inline').getBoundingClientRect(); const vb = phone.shadowRoot.getElementById('t-vl').getBoundingClientRect();
+    check(pf.tagName === 'path' && !pf.isPointInFill(pt) && hb.bottom <= vb.top + 1, `#173: on a phone the pump stays outside the frame (${Math.round(hb.bottom)} / ${Math.round(vb.top)})`);
+    phone.remove();
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

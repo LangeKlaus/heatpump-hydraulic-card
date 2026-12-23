@@ -1,0 +1,1 @@
+- Indoor unit or hydraulic station: `indoor_unit_pump: false` draws the primary pump between the heat pump and the frame, which then leaves out the pump and its labels. The Vaillant presets start with it, since the hydraulic station of an aroTHERM holds the valve and the backup heater but not the pump (#173, buliwyf42).

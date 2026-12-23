@@ -46,6 +46,6 @@ The preset finds each entity by its MQTT discovery `unique_id`, `hbs_controller_
 - The signal keys, domains and discovery names come from the bridge's developer in [#607](https://github.com/Sturmi77/heatpump-hydraulic-card/issues/607): HBS Bridge 2.0.9 on a Hisense AHW-080HCDS1. That post also gave the `unique_id` pattern and the example entity ids of the backup and DHW signals. The [demo](../../demo/setups.js) uses those ids and derives the others from the discovery names the same way.
 - The bridge firmware is not public. [`upstream/hbs_bridge.json`](../../upstream/hbs_bridge.json) watches the developer's public [H-NET protocol documentation](https://github.com/alex89rm/Hisense-H-NET-Protocol) as the nearest public source.
 - **Not yet checked against a real installation.** A diagnostic report of a unit with HBS Bridge would confirm the mapping.
-- **No tank:** a DHW temperature of -127 °C means that no tank sensor is connected. The preset then leaves out the tank and its heater rod.
+- **No tank:** a DHW temperature of -127 °C means that no tank sensor is connected. The preset maps the tank and its heater rod only once the sensor reads a real temperature; a sensor that is still unknown when the card starts adds the tank within a minute of its first reading.
 - **Cooling:** without an operating-mode signal a running compressor counts as heating, also while the unit cools. A signal for the actual cooling operation would let the card show it.
 - Which signals a unit publishes depends on the installation. Missing ones are left out.

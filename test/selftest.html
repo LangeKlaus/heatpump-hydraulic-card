@@ -12900,6 +12900,15 @@
     // -127 °C is a tank sensor that is not connected; without the valve output the DHW production state is the valve.
     const noTank = C._resolve(s.config, hass('heat', { [id('dhw_temp')]: ['-127', '°C'] })).entities;
     check(!noTank.dhw_top && !noTank.dhw_heater, 'HBS Bridge: a DHW temperature of -127 °C draws no tank');
+    // Codex review of #759: a tank sensor still unknown at the build draws no tank yet; a -127 °C that follows keeps it away, a
+    // temperature adds it within a minute (dynamic).
+    const late = mount(s.config, hass('heat', { [id('dhw_temp')]: 'unknown' })); await wait(20);
+    check(!late._e.dhw_top && !late._e.dhw_heater, 'HBS Bridge: an unknown DHW reading draws no tank yet');
+    late._checkedAt = 0; late.hass = hass('heat', { [id('dhw_temp')]: ['-127', '°C'] }); await wait(20);
+    check(!late._e.dhw_top, 'HBS Bridge: -127 °C after an unknown reading still draws no tank');
+    late._checkedAt = 0; late.hass = hass('heat'); await wait(20);
+    check(late._e.dhw_top === id('dhw_temp') && late._e.dhw_heater === id('dhw_tank_heater'), 'HBS Bridge: the tank appears once its sensor reads');
+    late.remove();
     const noValve = { ...s.registry }; delete noValve[id('dhw_3way_valve')];
     check(C._resolve(s.config, hass('heat', {}, noValve)).entities.valve === id('dhw_active'), 'HBS Bridge without the valve output takes dhw_active');
 

@@ -1,0 +1,1 @@
+- Documentation: the configuration page starts with the everyday options, each with the editor view that offers it, and the FAQ answers how to hide a part the preset draws, why values are missing on a phone, which theme follows the dashboard and which way round `mode_map` is written (#693).

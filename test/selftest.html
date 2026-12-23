@@ -1767,6 +1767,17 @@
     delete states[`sensor.${ir}_domestic_hot_water_upper_temperature`]; states[`sensor.${ir}_domestic_hot_water_temperature`].state = 'unavailable';
     const noTank = C._resolve({ preset: 'daikin_altherma4' }, hass()).entities;
     check(!noTank.dhw_top && !noTank.dhw_target && !noTank.dhw_once, 'Daikin: no tank while its sensors read nothing');
+    // Integration 0.8.0 (joklee/ha_daikin_altherma4_modbus#129): the totals with the backup heater, the pair of its system CoP. Only
+    // both together replace the heat pump's power and heat, so the COP never divides one scope by the other.
+    const en = 'sensor.hwr_daikin_altherma_4_enhanced';
+    add(`${en}_electrical_power_total`, 'electrical_power_total', '2315', 'W');
+    const half = C._resolve({ preset: 'daikin_altherma4' }, hass()).entities;
+    check(half.power === `sensor.${ir}_heat_pump_power_consumption` && half.heat === `${en}_thermal_heat_output`,
+      `Daikin: one total alone keeps the heat pump's power and heat (${half.power} / ${half.heat})`);
+    add(`${en}_thermal_heat_output_total`, 'thermal_heat_output_total', '3912', 'W');
+    const both = C._resolve({ preset: 'daikin_altherma4' }, hass()).entities;
+    check(both.power === `${en}_electrical_power_total` && both.heat === `${en}_thermal_heat_output_total`,
+      `Daikin 0.8.0: electricity and heat with the backup heater as power and heat (${both.power} / ${both.heat})`);
   }
   {
     // #525: LG Therma V R290 (HM071HF) with ha-lg-thermav-modbus while heating. Fixed English entity names without translation keys:
@@ -2082,6 +2093,21 @@
     set(`sensor.${ou}_drehzahl_lufter_2`, '410'); twoFans.hass = hass(); await wait(5);
     check(fanOn('fan2'), 'aroTHERM: the second fan turns from its own speed');
     twoFans.remove(); delete states[`sensor.${ou}_drehzahl_lufter_2`]; delete registry[`sensor.${ou}_drehzahl_lufter_2`];
+    // Integration 1.5.0 (R91g/arotherm-genia-ebusd 34fe04b): the controller's storage probes, disabled until they read. A probe
+    // without a temperature (an unconnected one reports none) draws no buffer; a reading one is the buffer or the tank bottom.
+    const probes = [[`sensor.${ctl}_pufferspeicher_temperatur_oben`, 'hc_storage_temp_top', 'buffer_top', '41.5'],
+      [`sensor.${ctl}_pufferspeicher_temperatur_unten`, 'hc_storage_temp_bottom', 'buffer_bottom', '33.0'],
+      [`sensor.${ctl}_warmwasserspeicher_temperatur_unten`, 'hwc_storage_temp_bottom', 'dhw_bottom', '39.5']];
+    probes.forEach(([id, tk]) => add(id, tk, 'unknown', '°C'));
+    const silent = C._resolve({ preset: 'arotherm_ebusd' }, hass()).entities;
+    check(probes.every(([, , key]) => !silent[key]), `aroTHERM: storage probes without a temperature draw no buffer and no tank bottom (${silent.buffer_top})`);
+    probes.forEach(([id, , , v]) => set(id, v));
+    const read = C._resolve({ preset: 'arotherm_ebusd' }, hass()).entities;
+    check(probes.every(([id, , key]) => read[key] === id), `aroTHERM: reading storage probes are buffer top and bottom and the tank bottom (${probes.map(([, , key]) => read[key]).join(' / ')})`);
+    const buffered = mount({ preset: 'arotherm_ebusd' }, hass()); await wait(20);
+    const bufTop = buffered.shadowRoot.getElementById('t-buf-top')?.textContent;
+    check(bufTop === '41.5 °C', `aroTHERM: storage auto draws the buffer of a reading probe (${bufTop})`);
+    buffered.remove(); probes.forEach(([id]) => { delete states[id]; delete registry[id]; });
     check(e.liquid_temp === `sensor.${ou}_kondensator_flussigkeitsaustrittstemperatur` && e.dhw_once === `switch.${ctl}_einmalige_warmwasserladung`
       && e.program === `switch.${ctl}_abwesenheitsmodus`
       && r.presetControls.join() === [`select.${ctl}_betriebsart_zone_1`, `select.${ctl}_warmwasserbetriebsart`, `number.${ctl}_warmwasser_solltemperatur`,

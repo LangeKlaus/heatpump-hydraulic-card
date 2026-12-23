@@ -24,6 +24,7 @@ The percentage says how complete a preset is, not how well it was tested: see th
 | [`lambda`](#lambda) | 100 % | – | `hc_pump` | 27 of 49 | 25 of 32 | yes | – | de, en |
 | [`vicare`](#vicare) | 76 % | `power`, `dhw_target`, `hc_flow` | `hc_return`, `room` | 20 of 49 | 18 of 32 | – | – | de, en |
 | [`open3e`](#open3e) | 92 % | `volume` | `hc_return` | 20 of 49 | 15 of 32 | – | – | – |
+| [`solarfocus`](#solarfocus) | 100 % | – | `hc_return` | 14 of 49 | 4 of 32 | – | – | – |
 | [`vaillant`](#vaillant) | 100 % | – | `heat`, `return`, `volume`, `hc_return`, `hc_pump` | 11 of 49 | 5 of 32 | yes | – | de, en |
 | [`emsesp`](#emsesp) | 100 % | – | `hc_return` | 22 of 49 | 20 of 32 | – | – | – |
 | [`heishamon`](#heishamon) | 92 % | `hc_pump` | `hc_return` | 20 of 49 | 17 of 32 | yes | – | – |
@@ -50,15 +51,15 @@ English is the reference. A text without a translation shows in English.
 | Language | Card texts | Editor |
 |---|---|---|
 | Deutsch (`de`) | 100 % | 100 % |
-| Polski (`pl`) | 66 % (101 missing) | 58 % (198 missing) |
-| Slovenčina (`sk`) | 77 % (67 missing) | 69 % (144 missing) |
-| Čeština (`cs`) | 77 % (67 missing) | 69 % (144 missing) |
-| Nederlands (`nl`) | 77 % (67 missing) | 69 % (144 missing) |
-| Lietuvių (`lt`) | 78 % (66 missing) | 69 % (144 missing) |
-| Türkçe (`tr`) | 77 % (68 missing) | 69 % (144 missing) |
-| Slovenščina (`sl`) | 72 % (82 missing) | 64 % (168 missing) |
-| Magyar (`hu`) | 78 % (66 missing) | 69 % (144 missing) |
-| 日本語 (`ja`) | 76 % (70 missing) | 67 % (153 missing) |
+| Polski (`pl`) | 66 % (102 missing) | 56 % (214 missing) |
+| Slovenčina (`sk`) | 77 % (68 missing) | 67 % (160 missing) |
+| Čeština (`cs`) | 77 % (68 missing) | 67 % (160 missing) |
+| Nederlands (`nl`) | 77 % (68 missing) | 67 % (160 missing) |
+| Lietuvių (`lt`) | 77 % (67 missing) | 67 % (160 missing) |
+| Türkçe (`tr`) | 77 % (69 missing) | 67 % (160 missing) |
+| Slovenščina (`sl`) | 72 % (83 missing) | 62 % (184 missing) |
+| Magyar (`hu`) | 91 % (25 missing) | 87 % (63 missing) |
+| 日本語 (`ja`) | 76 % (71 missing) | 65 % (169 missing) |
 
 ## Details per preset
 
@@ -124,6 +125,27 @@ Viessmann (Open3E). Core fields 92 %, stat tiles: `cop_heating`, `cop_dhw`, `cop
 Not mapped:
 
 - `hc_return`: Open3E reads one return temperature, of the heat pump; the circuits report flow temperatures only.
+
+### solarfocus
+
+Solarfocus (home-assistant-solarfocus). Core fields 100 %, stat tiles: `cop_total`, `spf`, `energy`, `heat`.
+
+| Area | Mapped | Shown without its own entity | Not mapped, with reason | Open |
+|---|---|---|---|---|
+| Heat pump | **`mode`**, `status`, `defrost`, **`power`**, **`heat`**, **`flow`**, **`return`**, **`volume`**, **`outdoor`**, **`valve`** | **`compressor`** | `fan_speed` | `source_volume`, `source_in`, `source_out`, `brine_pressure`, `system_pressure`, `heater`, `pv_boost` |
+| Tanks | **`dhw_top`**, **`dhw_target`**, `dhw_mode`, `circulation`, `buffer_top`, `buffer_bottom`, `buffer_mode`, `solar_collector` | – | – | `dhw_middle`, `dhw_bottom`, `dhw_heater`, `buffer_middle`, `buffer_heater`, `solar_pump` |
+| Heating circuit | **`hc_flow`**, `hc_mode`, **`hc_pump`**, `hc_mixer`, **`room`**, `room_target` | – | **`hc_return`**, `hc_setpoint`, `hc_curve_offset` | `hc_volume`, `program` |
+| Details | `energy_total`, `heat_total`, `compressor_speed` | – | `evap_temp`, `cond_temp`, `suction_temp` | `hours`, `starts_total`, `aux_hours`, `env_energy`, `hot_gas`, `liquid_temp`, `low_pressure`, `high_pressure`, `eev`, `superheat`, `subcooling`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` |
+
+Not mapped:
+
+- `hc_return`: No heating-circuit-side return sensor over Modbus; only the heat pump's own return temperature (mapped as return) is exposed.
+- `hc_setpoint`: The override register (hc_target_supply_temperature, register 32600 in DR-0180-DE) reads 0 under heating-curve control without a room sensor - the manual confirms this ('Vorlaufsoll = 0 -> Regelung nach eingestellter Heizkurve am Regler'); the real computed setpoint (confirmed 44 degC on the controller's own heating-curve screen) is not exposed via Modbus.
+- `hc_curve_offset`: The heating curve's night-setback offset ('Absenkung') is a local controller parameter, not exposed via Modbus (confirmed on the controller's heating-curve screen).
+- `fan_speed`: Fan speed and power are shown on the controller's refrigerant-circuit screen but not exposed via Modbus or the integration.
+- `evap_temp`: Evaporator temperature and superheat are shown on the controller's refrigerant-circuit screen but not exposed via Modbus or the integration.
+- `cond_temp`: Condenser temperature is shown on the controller's refrigerant-circuit screen but not exposed via Modbus or the integration.
+- `suction_temp`: Suction-gas and hot-gas temperatures, and the suction/discharge pressures, are not exposed via Modbus or the integration.
 
 ### vaillant
 

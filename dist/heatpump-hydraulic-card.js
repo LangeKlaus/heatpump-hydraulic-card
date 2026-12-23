@@ -8754,21 +8754,14 @@ class HeatpumpFlowCard extends HTMLElement {
     if (drawer) {
       this._actEvents(drawer);
       this._rove(drawer, '.drow', 'drawer');
-      this._$('drawer-toggle').addEventListener('click', () => {
-        this._drawerOpen = !this._drawerOpen;
-        drawer.hidden = !this._drawerOpen;
-        this._$('drawer-toggle').setAttribute('aria-expanded', String(this._drawerOpen));
-        const sig = this._$('d-go-sig'); if (sig) sig.hidden = this._drawerOpen;
-        this._a11y(true);
-        // The monthly table (#480) asks the statistics only while the details are open.
-        if (this._drawerOpen) { this._updateMonths(); this._updateSignature(); }
-      });
-      // The energy signature of the building (#427) asks its year of daily statistics only once it is opened.
+      this._$('drawer-toggle').addEventListener('click', () => this._setDrawer(!this._drawerOpen));
       drawer.addEventListener('click', (ev) => {
-        // A section header on a phone (#694) folds its rows; the rows that are shown again take part in the arrow keys.
+        // A section header on a phone (#694) folds its rows; the rows that are shown again take part in the arrow keys. The header
+        // of the building opens and closes the energy signature, as its button in the row of the details does.
         const fold = ev.target.closest('.dsec-btn');
         if (fold) {
           const sec = fold.closest('.dsec');
+          if (sec.dataset.dsec === 'sig') { this._setSignature(!this._sigOpen); return; }
           const shut = !sec.classList.contains('dsec-shut');
           this._dsecShut[sec.dataset.dsec] = shut;
           sec.classList.toggle('dsec-shut', shut);
@@ -8776,23 +8769,25 @@ class HeatpumpFlowCard extends HTMLElement {
           this._a11y(true);
           return;
         }
-        if (!ev.target.closest('#d-sig-btn')) return;
-        this._sigOpen = !this._sigOpen;
-        this._$('d-sig-btn').setAttribute('aria-pressed', String(this._sigOpen));
-        this._updateSignature();
       });
-      // The shortcuts on a phone (#694): the energy signature opens the details and the signature; the comparison selects the last
-      // complete heating run of the timeline and opens its comparison. The focus moves to the button there, which also scrolls to it.
-      this._$('d-go-sig')?.addEventListener('click', () => {
-        if (!this._drawerOpen) this._$('drawer-toggle').click();
-        if (!this._sigOpen) this._$('d-sig-btn').click();
-        this._$('d-sig-btn').focus();
-      });
-      this._$('d-go-cmp')?.addEventListener('click', () => {
-        const run = this._lastHeatingRun(); if (!run) return;
-        this._tlCmp = true;
-        if (this._selectRun(this._runId(run))) this._$('tl-run-cmp')?.focus({ preventScroll: true });
-        else this._tlCmp = false;
+      // The row of the details (#694, on every width since 0.24.0): Details, Energy signature and Compare runs open and close their
+      // view, and each says whether it is open (aria-expanded). The buttons stay where they are, so a second press closes again.
+      this._$('d-go-sig')?.addEventListener('click', () => this._setSignature(!(this._drawerOpen && this._sigOpen), true));
+      this._$('d-go-cmp')?.addEventListener('click', () => (this._cmpShown() ? this._closeRun() : this._compareLastRun()));
+      // Esc closes the view the focus is in: the signature from its section or its button, the comparison from its button, the
+      // details from their rows or their toggle. The focus goes back to the button that opens it again.
+      (drawer.closest('.drawer') || drawer).addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Escape') return;
+        const t = ev.target;
+        const done = () => { ev.preventDefault(); ev.stopPropagation(); };
+        if (t.id === 'd-go-cmp') { if (this._cmpShown()) { done(); this._closeRun(); } return; }
+        if (this._drawerOpen && this._sigOpen && (t.id === 'd-go-sig' || t.closest?.('.dsec-sig'))) {
+          done(); this._setSignature(false);
+          const head = this._$('d-sig-btn');
+          (t.id !== 'd-go-sig' && head?.offsetParent ? head : this._$('d-go-sig'))?.focus();
+          return;
+        }
+        if (this._drawerOpen && (t.id === 'drawer-toggle' || t.closest?.('#drawer-body'))) { done(); this._setDrawer(false); this._$('drawer-toggle').focus(); }
       });
     }
     const ctl = this._$('controls');
@@ -8802,6 +8797,49 @@ class HeatpumpFlowCard extends HTMLElement {
     }
     this._rendered = true;
     this._a11yAt = 0;
+  }
+
+  /* ---------- the views of the details ---------- */
+  // The details open and close here, from their toggle, a shortcut or Esc. The monthly table (#480) and the energy signature ask
+  // their statistics only while the details are open.
+  _setDrawer(open) {
+    const body = this._$('drawer-body'); if (!body) return;
+    this._drawerOpen = !!open; body.hidden = !open;
+    this._$('drawer-toggle')?.setAttribute('aria-expanded', String(!!open));
+    this._$('d-go-sig')?.setAttribute('aria-expanded', String(!!open && !!this._sigOpen));
+    this._a11y(true);
+    if (open) { this._updateMonths(); this._updateSignature(); }
+  }
+
+  // The energy signature of the building (#427): it opens the details as well, and asks its year of daily statistics only once
+  // it is shown. From a shortcut or a tile (`reveal`) the section scrolls into view, as it stands at the end of the details.
+  _setSignature(open, reveal = false) {
+    const box = this._$('d-sig'); if (!box) return false;
+    this._sigOpen = !!open;
+    if (open && !this._drawerOpen) this._setDrawer(true);
+    const sec = box.closest('.dsec');
+    sec.classList.toggle('dsec-shut', !open);
+    this._$('d-sig-btn')?.setAttribute('aria-expanded', String(!!open));
+    this._$('d-go-sig')?.setAttribute('aria-expanded', String(!!open && this._drawerOpen));
+    this._updateSignature(); this._a11y(true);
+    if (open && reveal) sec.scrollIntoView?.({ block: 'start' });
+    return true;
+  }
+
+  // The comparison of heating runs: shown while a heating run is selected and its comparison is open.
+  _cmpShown() { return !!(this._tlCmp && this._$('tl-cmp')); }
+
+  // The last complete heating run of the timeline, selected with its comparison open (#482); the focus goes to its Compare button.
+  _compareLastRun() {
+    const run = this._lastHeatingRun(); if (!run) return false;
+    this._tlCmp = true;
+    if (this._selectRun(this._runId(run))) { this._$('tl-run-cmp')?.focus({ preventScroll: true }); return true; }
+    this._tlCmp = false; return false;
+  }
+
+  _closeRun() {
+    const box = this._$('timeline'); if (!box) return;
+    this._tlRun = null; this._tlCmp = false; box._k = null; this._updateTimeline();
   }
 
   /* ---------- quick controls ---------- */
@@ -9795,7 +9833,7 @@ class HeatpumpFlowCard extends HTMLElement {
       if (src.building) {
         // What the value rests on stands in the label: its uncertainty, the setting of the controller, the design temperature, or why there is none.
         const note = this._buildingTile(src.building)[1];
-        out.push([note && !spec.name ? `${label} · ${note}` : label, text, this._tileEntity(src, period), spec]);
+        out.push([note && !spec.name ? `${label} · ${note}` : label, text, this._tileEntity(src, period), spec, { sig: true }]);
         return;
       }
       if (src.run) {
@@ -9932,18 +9970,19 @@ class HeatpumpFlowCard extends HTMLElement {
       return `<div class="dsec${shut ? ' dsec-shut' : ''}" data-dsec="${this._esc(key)}"><div class="dsec-title dsec-plain"${extra}>${this._esc(title)}</div>
         <button type="button" class="dsec-btn" aria-expanded="${!shut}" aria-controls="${id}"><span class="dsec-name">${this._esc(title)}</span><span class="dsec-n"${key === 'months' ? ' id="d-months-n"' : ''}>${count}</span>${chevron}</button>${body}</div>`;
     };
-    // Shortcuts on a phone: the energy signature and the comparison of the last heating run, which otherwise stand at the end of the
-    // list and behind a tap on the timeline. The comparison shows once the timeline holds a complete heating run (_updateTimeline);
-    // the signature only while the details are closed, since open details show its button in the section of the building.
+    // The row of the details on every width: the energy signature and the comparison of the last heating run, which otherwise stand
+    // at the end of the list and behind a tap on the timeline. The comparison shows once the timeline holds a complete heating run
+    // (_updateTimeline). The building section folds like the others: open, it is the signature.
     const runs = this._config.timeline && this._config.timeline_details !== false;
-    const go = building || runs ? `<span class="drawer-go">${building ? `<button type="button" class="tl-run-cmp drawer-go-btn" id="d-go-sig" title="${this._esc(i.sig_aria)}"${this._drawerOpen ? ' hidden' : ''}>${this._esc(i.sig_button)}</button>` : ''}${runs
-      ? `<button type="button" class="tl-run-cmp drawer-go-btn" id="d-go-cmp" title="${this._esc(i.run_compare_entry_aria)}" hidden>${this._esc(i.run_compare_entry)}</button>` : ''}</span>` : '';
+    const sigOn = !!(this._drawerOpen && this._sigOpen);
+    const go = building || runs ? `<span class="drawer-go">${building ? `<button type="button" class="tl-run-cmp drawer-go-btn" id="d-go-sig" aria-controls="d-sig" aria-expanded="${sigOn}" title="${this._esc(i.sig_aria)}">${this._esc(i.sig_button)}</button>` : ''}${runs
+      ? `<button type="button" class="tl-run-cmp drawer-go-btn" id="d-go-cmp" aria-expanded="false" title="${this._esc(i.run_compare_entry_aria)}" hidden>${this._esc(i.run_compare_entry)}</button>` : ''}</span>` : '';
     return `<div class="drawer">
       <div class="drawer-head"><button class="drawer-toggle" id="drawer-toggle" aria-expanded="${this._drawerOpen}">${this._esc(i.details)}${chevron}</button>${go}</div>
       <div class="drawer-body" id="drawer-body" ${this._drawerOpen ? '' : 'hidden'}>${sections.map(([title, rows], n) => fold(`s:${title}`, n, title, rows.length, `dsec-${n}`, `
         <div class="dgrid" id="dsec-${n}">${rows.map(([id, label, entity]) => `<div class="drow" data-entity="${this._esc(entity)}"><span>${this._esc(label)}</span><b id="d-${id}"></b></div>`).join('')}</div>`)).join('')}
         ${months ? fold('months', sections.length, i.sec_months, '', 'd-months', '<div class="dmonths" id="d-months" role="region" aria-labelledby="d-months-title" tabindex="0"></div>', ' id="d-months-title"') : ''}
-        ${building ? `<div class="dsec"><div class="dsec-title dsig-head"><span id="d-sig-title">${this._esc(i.sec_building)}</span><button class="tl-run-cmp" id="d-sig-btn" type="button" aria-controls="d-sig" aria-pressed="${this._sigOpen ? 'true' : 'false'}" title="${this._esc(i.sig_aria)}">${this._esc(i.sig_button)}</button></div><div class="dsig" id="d-sig" role="region" aria-labelledby="d-sig-title" aria-live="polite"></div></div>` : ''}</div>
+        ${building ? `<div class="dsec dsec-sig${this._sigOpen ? '' : ' dsec-shut'}" data-dsec="sig"><div class="dsec-title dsec-plain" id="d-sig-title">${this._esc(i.sec_building)}</div><button type="button" class="dsec-btn" id="d-sig-btn" aria-expanded="${!!this._sigOpen}" aria-controls="d-sig" title="${this._esc(i.sig_aria)}"><span class="dsec-name">${this._esc(i.sec_building)}</span><span class="dsec-n"></span>${chevron}</button><div class="dsig" id="d-sig" role="region" aria-labelledby="d-sig-title" aria-live="polite"></div></div>` : ''}</div>
     </div>`;
   }
 
@@ -12120,6 +12159,7 @@ class HeatpumpFlowCard extends HTMLElement {
     const rows = panel ? this._runValues(run) : [];
     // The comparison of heating runs (#482) opens with the button of the panel and stays open from run to run until the panel closes.
     const cmp = panel && run.kind === 'heat' ? (this._tlCmp ? this._runCompare(run, runs, this._runDataEdges(hist, ids, segs)) : '') : undefined;
+    if (go && go.getAttribute('aria-expanded') !== String(!!cmp)) go.setAttribute('aria-expanded', String(!!cmp));
     // To the minute: the first period starts at the window start and the last ends at now, both of which move with every update.
     // Keyed to the millisecond, the timeline was drawn again on every update of Home Assistant (forum, 24 November).
     const minute = Math.floor(now / 60000);
@@ -12438,7 +12478,7 @@ class HeatpumpFlowCard extends HTMLElement {
   // `cmp`: undefined without the comparison (other kinds than heating), '' while it is closed, else its HTML (#482).
   _runPanel(run, rows = [], cmp) {
     const i = this._i;
-    const cmpBtn = cmp === undefined ? '' : `<button class="tl-run-cmp" id="tl-run-cmp" type="button" aria-pressed="${cmp ? 'true' : 'false'}" title="${this._esc(i.run_compare_aria)}">${this._esc(i.run_compare)}</button>`;
+    const cmpBtn = cmp === undefined ? '' : `<button class="tl-run-cmp" id="tl-run-cmp" type="button" aria-expanded="${cmp ? 'true' : 'false'}"${cmp ? ' aria-controls="tl-cmp"' : ''} title="${this._esc(i.run_compare_aria)}">${this._esc(i.run_compare)}</button>`;
     const color = { dhw: hfcVar('hot'), defrost: hfcVar('cool-strong'), cool: hfcVar('cool') }[run.kind] || hfcVar('heat');
     const time = {};
     run.phases.forEach((p) => { const k = ['pv', 'sg-boost', 'sg-forced'].includes(p.kind) ? 'heat' : p.kind; time[k] = (time[k] || 0) + p.to - p.from; });
@@ -12962,7 +13002,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (this.shadowRoot.activeElement && card.querySelector('.controls')?.contains(this.shadowRoot.activeElement)) { this._sleepTimer = setTimeout(() => this._sleep(), 2000); return; }
     this._awake = false; card.classList.remove('awake');
     const drawer = this._$('drawer-body');
-    if (drawer && !drawer.hidden) { this._drawerOpen = false; drawer.hidden = true; this._$('drawer-toggle')?.setAttribute('aria-expanded', 'false'); }
+    if (drawer && !drawer.hidden) this._setDrawer(false);
   }
   // Detached in full screen (a view switch): rebuilt as a normal card, so a reinserted card is neither hidden in a closed popover nor
   // left full screen without a way back.
@@ -13010,7 +13050,15 @@ class HeatpumpFlowCard extends HTMLElement {
   _tileAction(a, action) {
     if (a.why) { if (action === 'tap') this._whyAt(a.why); return; }
     const cfg = a[`${action}_action`];
-    if (!cfg) { if (action === 'tap' && !(a.run && this._selectRun(a.run)) && a.entity) this._moreInfo(a.entity); return; }
+    // Without an own tap action, a tile of the building opens the energy signature and the last heating run its comparison
+    // with the earlier ones (#694); otherwise the more-info dialog of the tile's entity.
+    if (!cfg) {
+      if (action !== 'tap') return;
+      if (a.sig && this._setSignature(true, true)) return;
+      if (a.run) { this._tlCmp = true; if (this._selectRun(a.run)) return; this._tlCmp = false; }
+      if (a.entity) this._moreInfo(a.entity);
+      return;
+    }
     if (cfg.action === 'none') return;
     const e = new Event('hass-action', { bubbles: true, composed: true });
     e.detail = { config: a, action };
@@ -13837,7 +13885,7 @@ class HeatpumpFlowCard extends HTMLElement {
       tiles.push([s.name || this._entityName(s.entity), Number.isFinite(v) ? `${this._fmt(v, s.decimals ?? 1)} ${unit}`.trim() : st.state, s.entity, s]);
     });
     // Actions per tile (default: more-info of the tile's entity).
-    this._tileActs = tiles.map(([, , id, s, extra]) => ({ entity: id, ...(extra?.run ? { run: extra.run } : {}), ...Object.fromEntries(HFC_ACTIONS.filter((a) => s && s[a]).map((a) => [a, s[a]])) }));
+    this._tileActs = tiles.map(([, , id, s, extra]) => ({ entity: id, ...(extra?.run ? { run: extra.run } : {}), ...(extra?.sig ? { sig: true } : {}), ...Object.fromEntries(HFC_ACTIONS.filter((a) => s && s[a]).map((a) => [a, s[a]])) }));
     // A value with a suffix ("5.1 kWh · 24 % PV") keeps both parts whole: a narrow tile breaks at the dot, never inside a part, and on
     // a phone the suffix takes a smaller line under the value (#694). The label carries its full text as a tooltip, as a phone shows
     // at most two lines of it.
@@ -14109,12 +14157,22 @@ HeatpumpFlowCard.styles = `
   .ctl em { font-style: normal; color: var(--hfc-muted); }
   .ctl select option { color: var(--primary-text-color, #000); background: var(--card-background-color, var(--ha-card-background, #fff)); }
   .drawer { margin: 6px 4px 0; }
-  .drawer-toggle { font: inherit; font-size: .9em; color: var(--hfc-muted); background: none; border: none; cursor: pointer; padding: 4px 0; display: inline-flex; align-items: center; gap: 4px; }
+  /* The row of the details: Details, Energy signature and Compare runs as buttons of one kind (0.24.0, #694). */
+  .drawer-toggle { font: inherit; font-size: .85em; color: inherit; background: none; border: 1px solid var(--divider-color, rgba(127,127,127,.4)); border-radius: 999px;
+    cursor: pointer; padding: 5px 8px 5px 10px; display: inline-flex; align-items: center; gap: 4px; }
+  .drawer-toggle[aria-expanded="true"] { background: var(--secondary-background-color, rgba(127,127,127,.15)); }
   .drawer-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .2s; }
   .drawer-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
   /* The header of the details: the toggle, and on a phone the shortcuts and the folding headers of the sections (#694). */
-  .drawer-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
-  .drawer-go, .dsec-btn { display: none; }
+  .drawer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .dsec-btn { display: none; }
+  .drawer-go { display: flex; flex-wrap: wrap; gap: 6px; }
+  .drawer-go-btn { font-size: .85em; padding: 5px 10px; border-radius: 999px; }
+  .drawer-go-btn[hidden] { display: none; }
+  /* The building section is the energy signature: closed, a wider card leaves it out, a phone shows its folded header. */
+  .dsec-sig.dsec-shut { display: none; }
+  .dsec-sig.dsec-shut > .dsec-plain, .dsec-sig.dsec-shut > .dsig { display: none; }
+  .dsec-sig { scroll-margin-top: 64px; }
   .dsec-btn { width: 100%; min-height: 40px; box-sizing: border-box; font: inherit; font-size: .78em; text-transform: uppercase; letter-spacing: .04em; color: var(--hfc-muted);
     background: none; border: 0; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.18)); padding: 6px 0; align-items: center; gap: 8px; cursor: pointer; text-align: start; }
   .dsec-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
@@ -14138,7 +14196,6 @@ HeatpumpFlowCard.styles = `
   .dmonths th[scope="row"], .dmonths thead th:first-child { text-align: left; font-weight: 400; padding-left: 0; }
   .dmonths-note { margin: 2px 0; color: var(--hfc-muted); font-size: .9em; }
   .dmonths:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); }
-  .dsig-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .dsig .sig { display: block; width: 100%; max-width: 560px; height: auto; margin-top: 4px; font-size: 9.5px; }
   .sig .sg-grid { stroke: var(--divider-color, rgba(127,127,127,.18)); stroke-width: .6; }
   .sig .sg-tick, .sig .sg-lab { fill: var(--hfc-muted); }
@@ -14181,18 +14238,16 @@ HeatpumpFlowCard.styles = `
     ha-card:not(.layout-wide):not(.layout-wall) .sv-dot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
     ha-card:not(.layout-wide):not(.layout-wall) .sv-sfx { display: block; font-size: .78em; font-weight: 600; line-height: 1.25; }
     ha-card:not(.layout-wide):not(.layout-wall) .sl { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-    /* Details on a phone (#694): the sections fold under a header with their number of rows, the shortcuts stand beside the toggle. */
-    ha-card:not(.layout-wide):not(.layout-wall) .drawer-go { display: flex; flex-wrap: wrap; gap: 6px; }
+    /* Details on a phone (#694): the sections fold under a header with their number of rows. */
     /* The timeline legend on a phone (#694): one line, the rest behind "+N" (_tlLegend); an entry never breaks inside. */
     ha-card:not(.layout-wide):not(.layout-wall) .tl-legend { --tl-one: 1; }
     ha-card:not(.layout-wide):not(.layout-wall) .tl-key { white-space: nowrap; }
     ha-card:not(.layout-wide):not(.layout-wall) .tl-key.tl-long { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
-    ha-card:not(.layout-wide):not(.layout-wall) .drawer-go-btn { font-size: .85em; padding: 5px 10px; border-radius: 999px; }
-    ha-card:not(.layout-wide):not(.layout-wall) .drawer-go-btn[hidden] { display: none; }
     ha-card:not(.layout-wide):not(.layout-wall) .dsec-plain { display: none; }
     ha-card:not(.layout-wide):not(.layout-wall) .dsec-btn { display: flex; }
     ha-card:not(.layout-wide):not(.layout-wall) .dsec { margin: 0 0 6px; }
     ha-card:not(.layout-wide):not(.layout-wall) .dsec-shut { margin: 0; }
+    ha-card:not(.layout-wide):not(.layout-wall) .dsec-sig.dsec-shut { display: block; }
     ha-card:not(.layout-wide):not(.layout-wall) .dsec-shut > .dgrid, ha-card:not(.layout-wide):not(.layout-wall) .dsec-shut > .dmonths { display: none; }
   }
   .trend { font-size: .8em; font-weight: 600; margin-left: .35em; white-space: nowrap; color: var(--hfc-muted); }
@@ -14394,7 +14449,7 @@ HeatpumpFlowCard.styles = `
   .tl-run-btns { display: flex; align-items: baseline; gap: 6px; flex: none; }
   .tl-run-cmp { border: 1px solid var(--divider-color, rgba(127,127,127,.4)); background: none; color: inherit; font: inherit; font-size: .92em;
     border-radius: 10px; padding: 1px 8px; cursor: pointer; }
-  .tl-run-cmp[aria-pressed="true"] { background: var(--secondary-background-color, rgba(127,127,127,.15)); }
+  .tl-run-cmp[aria-pressed="true"], .tl-run-cmp[aria-expanded="true"] { background: var(--secondary-background-color, rgba(127,127,127,.15)); }
   .tl-run-cmp:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); }
   .tl-cmp { margin-top: 8px; }
   .tl-cmp table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -14521,8 +14576,8 @@ HeatpumpFlowCard.styles = `
   .layout-wall .stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
   .layout-wall .stat { padding: 10px 12px; border-radius: 14px; }
   .layout-wall .sv { font-size: 1.4em; } .layout-wall .sl { font-size: .85em; }
-  .layout-wall .controls, .layout-wall .drawer-toggle { opacity: 0; pointer-events: none; transition: opacity .5s; }
-  .layout-wall.awake .controls, .layout-wall.awake .drawer-toggle { opacity: 1; pointer-events: auto; }
+  .layout-wall .controls, .layout-wall .drawer-head { opacity: 0; pointer-events: none; transition: opacity .5s; }
+  .layout-wall.awake .controls, .layout-wall.awake .drawer-head { opacity: 1; pointer-events: auto; }
   /* Each dash animation moves by whole periods of its own dash pattern, so the end of a cycle matches its start (#135):
      water 3 + 17 = 20, power dots 0.1 + 18 = 18.1, coil 5 + 9 = 14. */
   @keyframes hfc-dash { to { stroke-dashoffset: -40; } }

@@ -5760,7 +5760,7 @@
       check(heatRuns.length === 3, `#482 demo: three complete heating runs (${heatRuns.map((r) => k._timelineDuration(r.to - r.from)).join(', ')})`);
       const last = heatRuns[heatRuns.length - 1];
       k._selectRun(k._runId(last)); await wait(40);
-      check(!!q('#tl-run-cmp') && q('#tl-run-cmp').getAttribute('aria-pressed') === 'false' && !q('#tl-cmp'), '#482: the heating run panel has a closed Compare button');
+      check(!!q('#tl-run-cmp') && q('#tl-run-cmp').getAttribute('aria-expanded') === 'false' && !q('#tl-cmp'), '#482: the heating run panel has a closed Compare button');
       q('#tl-run-cmp').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await wait(80);
       k.shadowRoot.getElementById('timeline')._k = null; k._updateTimeline();
       const cells = (row) => [...(q('#tl-cmp tbody')?.rows[row]?.cells || [])].slice(1).map((x) => x.textContent);
@@ -5771,7 +5771,7 @@
       const dayOf = (t) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).format(t);
       const headOf = (r) => `${dayOf(r.from) === dayOf(Date.now()) ? '' : `${new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: tz }).format(r.from)} `}${k._timelineTime(r.from)}`;
       const cols = [last, heatRuns[1], heatRuns[0]];
-      check(q('#tl-run-cmp').getAttribute('aria-pressed') === 'true' && heads.length === 3 && heads.every((t, n) => t === headOf(cols[n]))
+      check(q('#tl-run-cmp').getAttribute('aria-expanded') === 'true' && q('#tl-run-cmp').getAttribute('aria-controls') === 'tl-cmp' && heads.length === 3 && heads.every((t, n) => t === headOf(cols[n]))
         && q('#tl-cmp thead th.sel') === k.shadowRoot.querySelectorAll('#tl-cmp thead th')[1],
         `#482: two taps open the comparison, the selected run first (${heads.join(' | ')} / expected ${cols.map(headOf).join(' | ')})`);
       check(/^\w{3} \d\d:\d\d$/.test(headOf({ from: Date.now() - 36 * 3600000 })) && /^\d\d:\d\d$/.test(headOf({ from: Date.now() })),
@@ -5790,7 +5790,7 @@
       check(/No earlier complete heating run/.test(q('#tl-cmp')?.textContent || ''), `#482: without an earlier run the comparison says so (${q('#tl-cmp')?.textContent})`);
       q('#tl-run-x').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
       k._selectRun(k._runId(last)); await wait(20);
-      check(q('#tl-run-cmp')?.getAttribute('aria-pressed') === 'false' && !q('#tl-cmp'), '#482: closing the panel closes the comparison');
+      check(q('#tl-run-cmp')?.getAttribute('aria-expanded') === 'false' && !q('#tl-cmp'), '#482: closing the panel closes the comparison');
       // Esc right after pressing Compare: the button keeps the focus, and Esc closes the panel and the comparison from there.
       q('#tl-run-cmp').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await wait(40);
       const focused = k.shadowRoot.activeElement?.id;
@@ -10715,10 +10715,10 @@
     card = mount(sigCfg, { ...hassOf(toStates(sigStates)), callWS: (m) => { queries.push(m); return m.type === 'recorder/statistics_during_period' ? new Promise((res) => { release = () => res(sigRows); }) : Promise.reject(new Error('n/a')); } });
     await wait(30);
     const sr = card.shadowRoot; const btn = sr.getElementById('d-sig-btn'); const box = () => sr.getElementById('d-sig');
-    check(btn && btn.getAttribute('aria-pressed') === 'false' && btn.getAttribute('aria-controls') === 'd-sig' && box().innerHTML === ''
+    check(btn && btn.getAttribute('aria-expanded') === 'false' && btn.getAttribute('aria-controls') === 'd-sig' && box().innerHTML === ''
       && !queries.some((m) => m.type === 'recorder/statistics_during_period'), '#427: the details have the button of the energy signature, and nothing is asked while it is closed');
     btn.click(); await wait(20);
-    check(btn.getAttribute('aria-pressed') === 'true' && /Loading the daily statistics of the last year/.test(box().textContent) && box().querySelector('[role="status"]'),
+    check(btn.getAttribute('aria-expanded') === 'true' && /Loading the daily statistics of the last year/.test(box().textContent) && box().querySelector('[role="status"]'),
       `#427: opened, the signature says in words that it loads (${box().textContent})`);
     release(); await wait(40);
     const svg = box().querySelector('svg.sig');
@@ -10740,7 +10740,7 @@
     card.style.display = 'block'; card.style.width = '320px'; await wait(20);
     check(svg.getBoundingClientRect().width <= box().getBoundingClientRect().width + 1 && svg.getBoundingClientRect().width > 250, `#427: the chart fits a 320 px card (${svg.getBoundingClientRect().width})`);
     btn.click(); await wait(10);
-    check(btn.getAttribute('aria-pressed') === 'false' && box().innerHTML === '', '#427: closed again, the signature is gone');
+    check(btn.getAttribute('aria-expanded') === 'false' && box().innerHTML === '', '#427: closed again, the signature is gone');
     card.remove();
     // Too few days say what is missing; a card without the statistics of the building has no such section.
     card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined } }, tileHass(few10)); await wait(10);
@@ -12013,7 +12013,8 @@
     const luxHass = () => hassOf(toStates(lux.states('heat')), lux.registry || {}, lux.energy, lux);
     let card = mountPhone({ ...lux.config, details_open: true }, luxHass()); await place(card, 390);
     let r = card.shadowRoot;
-    const heads = [...r.querySelectorAll('.dsec-btn')];
+    // The header of the building section is the energy signature (block 88), not a section of rows.
+    const heads = [...r.querySelectorAll('.dsec-btn:not(#d-sig-btn)')];
     const secs = heads.map((b) => b.closest('.dsec'));
     check(heads.length >= 2 && heads.every(vis) && ![...r.querySelectorAll('.dsec-plain')].some(vis), `#694: on a phone each section of the details has a folding header (${heads.length})`);
     check(heads.every((b, n) => b.getAttribute('aria-expanded') === String(n === 0)) && secs.every((s, n) => vis(s.querySelector('.dgrid')) === (n === 0)),
@@ -12028,21 +12029,21 @@
     // The rows of the section are no buttons of their own: a header is no target of the entity actions.
     check(heads.every((b) => !b.closest('[data-entity]')), '#694: a section header carries no entity');
     card.remove();
-    // The shortcut to the energy signature: shown while the details are closed, it opens them and the signature, and its button
-    // in the section of the building takes the focus.
+    // The shortcut to the energy signature: beside the closed details, it opens them and the signature. It stays in its place and
+    // says that the signature is open, and the header of the building section says the same (0.24.0).
     card = mountPhone({ ...lux.config, details_open: false }, luxHass()); await place(card, 390);
     r = card.shadowRoot;
     const go = r.getElementById('d-go-sig');
-    check(vis(go) && r.getElementById('drawer-body').hidden, '#694: the energy signature has a shortcut beside the closed details');
+    check(vis(go) && r.getElementById('drawer-body').hidden && go.getAttribute('aria-expanded') === 'false', '#694: the energy signature has a shortcut beside the closed details');
     go.click(); await wait(20);
-    check(!r.getElementById('drawer-body').hidden && r.getElementById('d-sig-btn').getAttribute('aria-pressed') === 'true' && r.activeElement?.id === 'd-sig-btn' && !vis(go),
-      `#694: the shortcut opens the details and the energy signature and moves the focus there (${r.activeElement?.id})`);
+    check(!r.getElementById('drawer-body').hidden && r.getElementById('d-sig-btn').getAttribute('aria-expanded') === 'true' && vis(go) && go.getAttribute('aria-expanded') === 'true',
+      `#694: the shortcut opens the details and the energy signature, and stays (${go.getAttribute('aria-expanded')})`);
     card.remove();
-    // A card of 500 px: plain titles, every row, no shortcut.
+    // A card of 500 px: plain titles, every row, no folding headers; the row of the details stands on every width (0.24.0).
     card = mountPhone({ ...lux.config, details_open: true }, luxHass()); await place(card, 500);
     r = card.shadowRoot;
-    check(![...r.querySelectorAll('.dsec-btn, .drawer-go-btn')].some(vis) && [...r.querySelectorAll('.dsec-plain')].every(vis) && [...r.querySelectorAll('.drow')].every(vis),
-      '#694: a card of 500 px shows its details as before');
+    check(![...r.querySelectorAll('.dsec-btn')].some(vis) && [...r.querySelectorAll('.dsec:not(.dsec-shut) > .dsec-plain')].every(vis) && [...r.querySelectorAll('.drow')].every(vis)
+      && vis(r.getElementById('d-go-sig')), '#694: a card of 500 px shows its details as before, with the row of the details');
     card.remove();
     // The comparison: the shortcut shows once the timeline holds a complete heating run, selects the last one and opens its comparison.
     // A run cut short by a gap in the compressor data is no complete run (Codex on #721): the shortcut compares the one before.
@@ -12963,6 +12964,87 @@
     check(o.hp === 'defrost', `HBS Bridge defrost (${JSON.stringify(o)})`);
     o = await chip('idle');
     check(o.hp === 'idle', `HBS Bridge compressor at 0 Hz is idle (${JSON.stringify(o)})`);
+  }
+
+  // 88. The views of the details (0.24.0, variant A of the review after #694; one kind of panel is #763). Details, Energy signature
+  // and Compare runs stand in one row on every width, each says whether its view is open (aria-expanded), a second press closes it,
+  // and Esc closes the view the focus is in. The tiles of the building open the signature, the tile of the last heating run its
+  // comparison, unless the tile has an own tap action.
+  {
+    const place = async (card, px) => { card.style.display = 'block'; card.style.width = `${px}px`; await wait(30); card.hass = { ...card._hass }; await wait(30); };
+    const vis = (el) => !!el && el.getClientRects().length > 0;
+    const esc = (el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    const lux = setups.find((x) => x.name === 'Alpha Innotec (Luxtronik)');
+    const luxHass = () => hassOf(toStates(lux.states('heat')), lux.registry || {}, lux.energy, lux);
+    let card = mountPhone({ ...lux.config, details_open: false }, luxHass()); await place(card, 700);
+    let r = card.shadowRoot;
+    const go = r.getElementById('d-go-sig'); const toggle = r.getElementById('drawer-toggle'); const sec = () => r.getElementById('d-sig').closest('.dsec');
+    check(vis(go) && vis(toggle) && go.getAttribute('aria-expanded') === 'false' && toggle.getAttribute('aria-expanded') === 'false',
+      'Views: a card of 700 px shows Details and Energy signature in one row, both closed');
+    go.click(); await wait(40);
+    check(toggle.getAttribute('aria-expanded') === 'true' && go.getAttribute('aria-expanded') === 'true' && vis(r.getElementById('d-sig')) && vis(go),
+      'Views: Energy signature opens the details and the signature; its button stays in the row');
+    go.click(); await wait(20);
+    check(go.getAttribute('aria-expanded') === 'false' && toggle.getAttribute('aria-expanded') === 'true' && !vis(sec()) && r.getElementById('d-sig').innerHTML === '',
+      'Views: a second press closes the signature; on a wider card the building section leaves the details');
+    go.click(); await wait(20); go.focus(); esc(go); await wait(10);
+    check(go.getAttribute('aria-expanded') === 'false' && r.activeElement === go, 'Views: Esc on the button closes the signature and keeps the focus');
+    go.click(); await wait(20); toggle.click(); await wait(10);
+    check(go.getAttribute('aria-expanded') === 'false' && r.getElementById('drawer-body').hidden, 'Views: closing the details says that the signature is closed too');
+    toggle.click(); await wait(20);
+    check(go.getAttribute('aria-expanded') === 'true', 'Views: the details open again with the signature that was open');
+    r.querySelector('#drawer-body .drow').focus(); esc(r.querySelector('#drawer-body .drow')); await wait(10);
+    check(r.getElementById('drawer-body').hidden && r.activeElement === toggle, `Views: Esc in a row closes the details and the focus goes to their toggle (${r.activeElement?.id})`);
+    // The tiles of the building: a tap opens the signature.
+    const tile = [...r.querySelectorAll('.stat')].find((t) => /^Heat loss/.test(t.querySelector('.sl').textContent));
+    tile.click(); await wait(40);
+    check(!!tile && !r.getElementById('drawer-body').hidden && go.getAttribute('aria-expanded') === 'true', 'Views: a tap on the heat loss tile opens the energy signature');
+    card.remove();
+    // An own tap action wins.
+    card = mountPhone({ ...lux.config, details_open: false, tiles: [{ key: 'building_loss', tap_action: { action: 'none' } }] }, luxHass()); await place(card, 700);
+    r = card.shadowRoot; r.querySelector('.stat').click(); await wait(30);
+    check(r.getElementById('drawer-body').hidden && r.getElementById('d-go-sig').getAttribute('aria-expanded') === 'false', 'Views: a tile with its own tap action keeps it');
+    card.remove();
+    // On a phone the header of the building section opens and closes the signature like the button in the row; Esc in the section
+    // closes it and the focus goes to that header.
+    card = mountPhone({ ...lux.config, details_open: true }, luxHass()); await place(card, 390);
+    r = card.shadowRoot;
+    const head = r.getElementById('d-sig-btn');
+    check(vis(head) && head.getAttribute('aria-expanded') === 'false', 'Views: on a phone the building section is a folded header');
+    head.click(); await wait(30);
+    check(head.getAttribute('aria-expanded') === 'true' && r.getElementById('d-go-sig').getAttribute('aria-expanded') === 'true' && vis(r.getElementById('d-sig')),
+      'Views: the header opens the signature, and the button in the row says so');
+    head.focus(); esc(head); await wait(10);
+    check(head.getAttribute('aria-expanded') === 'false' && r.activeElement === head && !r.getElementById('drawer-body').hidden, 'Views: Esc in the building section closes only the signature');
+    card.remove();
+    // Compare runs: the button says whether the comparison is open and closes it on a second press or Esc; the tile of the last
+    // heating run opens the comparison, not only the run.
+    {
+      const H = 3600000; const now = Date.now();
+      const lu = (h, st) => ({ s: st, lu: (now - h * H) / 1000 });
+      const series = {
+        'sensor.m': [lu(20, 'idle'), lu(14, 'heating'), lu(12, 'idle'), lu(9, 'heating'), lu(7, 'idle'), lu(5, 'heating'), lu(3, 'idle')],
+        'sensor.c': [lu(20, 'off'), lu(14, 'on'), lu(12, 'off'), lu(9, 'on'), lu(7, 'off'), lu(5, 'on'), lu(3, 'off')],
+      };
+      const h = { ...hassOf(toStates({ 'sensor.m': 'idle', 'sensor.c': 'off', 'sensor.h': ['1200', 'h'] })), callWS: (m) => (m.type === 'history/history_during_period'
+        ? Promise.resolve(Object.fromEntries(m.entity_ids.map((id) => [id, series[id] || []]))) : Promise.reject(new Error('not simulated'))) };
+      card = mountPhone({ timeline: true, entities: { mode: 'sensor.m', compressor: 'sensor.c', hours: 'sensor.h' }, mode_map: { heating: 'heating', idle: 'idle' },
+        tiles: ['last_heating_run', 'hours:total'] }, h);
+      await place(card, 700); await wait(80);
+      r = card.shadowRoot;
+      const cmp = r.getElementById('d-go-cmp');
+      check(vis(cmp) && cmp.getAttribute('aria-expanded') === 'false', 'Views: Compare runs stands in the row of a wider card');
+      cmp.click(); await wait(60);
+      check(cmp.getAttribute('aria-expanded') === 'true' && !!r.getElementById('tl-cmp'), 'Views: Compare runs opens the comparison and says so');
+      cmp.click(); await wait(30);
+      check(cmp.getAttribute('aria-expanded') === 'false' && card._tlRun === null && !r.getElementById('tl-cmp'), 'Views: a second press closes the run and its comparison');
+      cmp.click(); await wait(60); cmp.focus(); esc(cmp); await wait(30);
+      check(cmp.getAttribute('aria-expanded') === 'false' && card._tlRun === null && r.activeElement === cmp, 'Views: Esc on Compare runs closes the comparison');
+      const runTile = r.querySelector('.stat'); runTile.click(); await wait(60);
+      check(card._tlRun !== null && card._tlCmp && !!r.getElementById('tl-cmp') && cmp.getAttribute('aria-expanded') === 'true',
+        `Views: a tap on the tile of the last heating run opens its comparison (${card._tlRun})`);
+      card.remove();
+    }
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);

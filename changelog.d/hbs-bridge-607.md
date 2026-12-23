@@ -1,0 +1,1 @@
+- Add a `hbs_bridge` preset for Hisense Hi-Therma and Hitachi airH₂O 400 heat pumps through HBS Bridge (MQTT discovery, #607). It finds the bridge's entities by their unique id, so renamed entities still map.

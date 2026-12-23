@@ -68,6 +68,9 @@ const hfcStaleVersion = (hass, url = HeatpumpFlowCard.hfcScriptUrl, running = HF
 //                                only; `heater_map` in the configuration applies to any heater and is merged over it.
 //   defaults(entities, hass)   → { unit_style, unit_size, buffer, primary_pump, source_type, condenser, dhw_type } the installation
 //                                reports; the card configuration wins
+//   entity_registry            → { platform, keep(entry) } for presets that find entities by their unique_id: the card loads the full
+//                                entity registry once per connection and keeps the entries of that platform that keep() accepts
+//                                (all of them without keep), with the fields the resolvers need and nothing else
 // ctx.key(platform, domain, translation_key) finds entities via the entity registry (language-independent),
 // ctx.match(regex, platform) finds the first entity id matching a pattern, ctx.state(entity_id) reads a current state,
 // ctx.attr(entity_id, name) one attribute of it.
@@ -128,6 +131,31 @@ function hfcPointT(ctx) {
   // resource key when the cloud starts to offer the same path, so only one of them is normally registered.
   const path = (domain, ...keys) => find(domain, ...keys.flatMap((key) => [key, `local_only:${key}`]));
   return (ctx._pointt = { find, path });
+}
+
+// HBS Bridge (#607) publishes Hisense Hi-Therma and Hitachi airH2O 400 units by MQTT discovery. The unique_id is
+// hbs_controller_<bridge MAC>_HP<unit>_<signal key>; the entity ids follow the device and entity names, which the user may change.
+// The resolver therefore finds each signal by its key within one bridge and unit. Keep the bridge's MAC inside the resolver, never
+// in the saved preset prefix or the diagnostic report.
+const HFC_HBS_ID = /^hbs_controller_([0-9A-Fa-f]{12})_HP(\d+)_([a-z0-9_]+)$/;
+function hfcHbs(ctx) {
+  if ('_hbs' in ctx) return ctx._hbs;
+  ctx._hbs = null;
+  const ids = new Set(ctx.ids);
+  const rows = Object.entries(ctx.registry).map(([id, e]) => {
+    const m = e?.platform === 'mqtt' && !e.disabled_by && ids.has(id) && typeof e.unique_id === 'string' && HFC_HBS_ID.exec(e.unique_id);
+    return m && { id, device: e.device_id, unit: `${m[1].toLowerCase()}:${m[2]}`, key: m[3] };
+  }).filter(Boolean);
+  const units = new Set(rows.filter((e) => !ctx.device || e.device === ctx.device).map((e) => e.unit));
+  // Several bridges or units need the card's device; `index.hp` does not number them.
+  if (units.size !== 1 || ctx.idx.hp !== 1) return null;
+  const [unit] = units;
+  const own = rows.filter((e) => e.unit === unit);
+  const find = (domain, key) => {
+    const hits = own.filter((e) => e.key === key && e.id.startsWith(`${domain}.`));
+    return hits.length === 1 ? hits[0].id : undefined;
+  };
+  return (ctx._hbs = { find });
 }
 
 // Wolf: the prefix '' marks the wolf_smartset branch (sensors by translation key), a device slug the wolflink branch (entity ids).
@@ -250,7 +278,7 @@ const HFC_PRESETS = {
     defaults: (e, hass) => hfcPointTDefaults(e, hass),
     // The heat source of a new card, from the same sensor (air stays the default and is not written).
     source_type: (e, hass) => hfcPointTSource(e, hass),
-    entity_registry: true,
+    entity_registry: { platform: 'bosch_buderus_heating' },
     // The compact registry suffices to offer this preset in a new card. Resource mappings
     // wait for the full local registry, loaded only when this preset is selected.
     // The heat generator sensor of a heat pump or hybrid system counts as well (hfcPointTHeatPump), for gateways without those.
@@ -2566,6 +2594,61 @@ const HFC_PRESETS = {
     // temperature; the heating supply does not rise then, so it counts as hot water (#253).
     mode_map: { OFF: 'idle', HEAT: 'heating', 'HOT WATER': 'dhw', TRANSFER: 'dhw', POOL: 'heating', 'POOL 2': 'heating', COOLING: 'cooling' },
     program_map: { ACTIVE: 'holiday', INACTIVE: 'none' },
+  },
+
+  // Hisense Hi-Therma and Hitachi airH2O 400 through HBS Bridge (hbsbridge.com, #607): the bridge reads the H-NET bus of the unit
+  // and publishes it to Home Assistant by MQTT discovery. The signal keys come from the bridge's developer in #607; the entities are
+  // found by their unique_id (hfcHbs), so renamed entities and the Home Assistant language do not matter.
+  hbs_bridge: {
+    name: 'Hisense Hi-Therma / Hitachi airH2O 400 (HBS Bridge)',
+    // The water pump of the unit runs for heating and hot water.
+    primary_pump: true,
+    auto_circuits: false,
+    entity_registry: { platform: 'mqtt', keep: (e) => typeof e.unique_id === 'string' && HFC_HBS_ID.test(e.unique_id) },
+    // The compact registry has no unique_id: a new card is offered the preset when one MQTT device has the bridge's backup heater
+    // and return temperature under their default names. The signals wait for the full registry, loaded once the preset is chosen.
+    detect: (ctx) => {
+      if (hfcHbs(ctx)) return '';
+      const heater = ctx.match(/^binary_sensor\..+_heating_auxiliary_heater$/, 'mqtt');
+      const device = (id) => ctx.registry[id]?.device_id;
+      return heater && device(heater) && ctx.ids.some((id) => /^sensor\..+_water_inlet_temp$/.test(id) && ctx.registry[id]?.platform === 'mqtt'
+        && device(id) === device(heater)) ? '' : undefined;
+    },
+    ready: (ctx) => !!hfcHbs(ctx),
+    entities: (p, i, ctx) => {
+      const hbs = hfcHbs(ctx); if (!hbs) return {};
+      const s = (key) => hbs.find('sensor', key); const b = (key) => hbs.find('binary_sensor', key);
+      // The bridge reports -127 °C for a tank sensor that is not connected: no tank then.
+      const dhw = s('dhw_temp'); const tank = !(parseFloat(ctx.state(dhw)) <= -100);
+      return {
+        // Compressor frequency in Hz, 0 while stopped. Without a mode entity the card takes the operating state from it, the defrost
+        // and the diverter valve: hvac_mode is the mode the user selected, not what the unit does.
+        compressor: s('frequency'),
+        compressor_speed: s('frequency'),
+        defrost: b('defrost'),
+        // The valve output where the installation has it, else the DHW production state.
+        valve: [b('dhw_3way_valve'), b('dhw_active')].filter(Boolean),
+        // Estimated electric input and the bridge's thermal output from flow rate and spread, both in kW.
+        power: s('electric_power'),
+        heat: s('thermal_power'),
+        flow: s('water_temp'),
+        return: s('water_inlet_temp'),
+        volume: s('water_flow_smh'),
+        primary_pump_state: s('water_pump_speed'),
+        outdoor: s('ambient_temp'),
+        heater: b('heating_auxiliary_heater'),
+        dhw_top: dhw && tank ? dhw : undefined,
+        dhw_heater: tank ? b('dhw_tank_heater') : undefined,
+        hc_mode: i.hc === 1 ? hbs.find('select', 'hvac_mode') : undefined,
+      };
+    },
+    details: (p, i, ctx) => {
+      const hbs = hfcHbs(ctx); if (!hbs) return [];
+      return ['cop', 'water_pump_speed', 'heating_auxiliary_heater_stage', 'heating_auxiliary_heater_load'].map((key) => hbs.find('sensor', key))
+        .concat(hbs.find('binary_sensor', 'dhw_active')).filter(Boolean);
+    },
+    controls: (p, i, ctx) => [hfcHbs(ctx)?.find('select', 'hvac_mode')].filter(Boolean),
+    hc_mode_map: { HEAT: 'heating', COOL: 'cooling', OFF: 'off' },
   },
 };
 
@@ -5657,34 +5740,41 @@ const hfcSignatureStartFind = (days, after, tz) => {
 /* ------------------------------------------------------------------ */
 class HeatpumpFlowCard extends HTMLElement {
   static _registries = new WeakMap();
-  static _pointtStates = new WeakMap();
-  static _pointtLast = { key: undefined, revision: undefined };
+  static _revisionStates = new WeakMap();
+  static _revisionLast = {};
 
   static _registryKey(hass) { return hass?.connection || hass?.callWS; }
 
-  // HA replaces the compact registry when its metadata changes. Cache only this
-  // integration's enabled ids, then check their presence once per states object.
+  // The full registry entries a preset with `entity_registry` resolves from: its platform, and what its keep() accepts.
+  static _registryKeeps(e) {
+    return Object.values(HFC_PRESETS).some(({ entity_registry: spec }) => spec && e?.platform === spec.platform && (!spec.keep || spec.keep(e)));
+  }
+
+  // HA replaces the compact registry when its metadata changes. Cache only the enabled ids of the preset's platform, then check
+  // their presence once per states object.
   // Comparing each id also catches removals/additions with an unchanged count.
   // Cards and the editor share the result; ordinary value changes keep its identity.
   // HA also sends a new registry object after a change to any entity anywhere: the revision follows the enabled and present
   // ids, not the object, so unrelated registry updates do not trigger needless rebuilds (#164).
-  static _pointtRevision(hass) {
-    if (!hass?.entities || !hass.states) return undefined;
-    let cache = this._pointtStates.get(hass.entities);
+  static _registryRevision(hass, platform) {
+    if (!hass?.entities || !hass.states || !platform) return undefined;
+    let caches = this._revisionStates.get(hass.entities);
+    if (!caches) { caches = {}; this._revisionStates.set(hass.entities, caches); }
+    let cache = caches[platform];
     if (!cache) {
-      cache = { ids: Object.keys(hass.entities).filter((id) => {
+      cache = caches[platform] = { ids: Object.keys(hass.entities).filter((id) => {
         const e = hass.entities[id];
-        return e?.platform === 'bosch_buderus_heating' && !e.disabled_by;
+        return e?.platform === platform && !e.disabled_by;
       }), present: [] };
-      this._pointtStates.set(hass.entities, cache);
     }
     if (cache.states !== hass.states) {
       cache.ids.forEach((id, n) => { cache.present[n] = !!hass.states[id]; });
       cache.states = hass.states;
       cache.key = cache.ids.filter((id, n) => cache.present[n]).join();
     }
-    if (this._pointtLast.key !== cache.key) this._pointtLast = { key: cache.key, revision: {} };
-    return this._pointtLast.revision;
+    const last = this._revisionLast[platform];
+    if (last?.key !== cache.key) this._revisionLast[platform] = { key: cache.key, revision: {} };
+    return this._revisionLast[platform].revision;
   }
 
   static _registry(hass) {
@@ -5697,34 +5787,36 @@ class HeatpumpFlowCard extends HTMLElement {
   // A denied/failed request is not retried on every state update; manual mappings still work.
   static _loadPresetRegistry(host, update) {
     const hass = host._hass;
-    if (!HFC_PRESETS[host._config?.preset]?.entity_registry || typeof hass?.callWS !== 'function') return;
+    const spec = HFC_PRESETS[host._config?.preset]?.entity_registry;
+    if (!spec || typeof hass?.callWS !== 'function') return;
     const key = this._registryKey(hass);
     let cache = this._registries.get(key);
     if (!cache || cache.display !== hass.entities) {
       const old = cache;
       cache = { display: hass.entities };
       this._registries.set(key, cache);
-      // Until the new list arrives, the PointT entries of the previous one stay in use on top of the new compact registry.
-      if (old?.pointtFull) { cache.entries = { ...cache.display, ...old.pointtFull }; cache.carriedSig = old.sig; }
-      const pointt = Object.entries(hass.entities || {}).filter(([, e]) => e.platform === 'bosch_buderus_heating');
+      // Until the new list arrives, the kept entries of the previous one stay in use on top of the new compact registry.
+      if (old?.kept) { cache.entries = { ...cache.display, ...old.kept }; cache.carriedSig = old.sig; }
+      const all = Object.entries(hass.entities || {});
+      const own = all.filter(([, e]) => e?.platform === spec.platform);
       // The demo and tests may already provide the full registry.
-      const full = pointt.length && pointt.every(([, e]) => typeof e.unique_id === 'string');
-      cache.promise = Promise.resolve().then(() => full ? pointt.map(([entity_id, e]) => ({ ...e, entity_id }))
+      const full = own.length && own.every(([, e]) => typeof e.unique_id === 'string');
+      cache.promise = Promise.resolve().then(() => full ? all.filter(([, e]) => typeof e?.unique_id === 'string').map(([entity_id, e]) => ({ ...e, entity_id }))
         : hass.callWS({ type: 'config/entity_registry/list' })).then((entries) => {
         if (!Array.isArray(entries)) throw new Error('Invalid entity registry response');
-        cache.pointtFull = {};
+        cache.kept = {};
         // Do not retain unrelated registry data, options, user names or credentials.
-        entries.filter((e) => e?.platform === 'bosch_buderus_heating' && typeof e.entity_id === 'string')
+        entries.filter((e) => typeof e?.entity_id === 'string' && this._registryKeeps(e))
           .forEach(({ entity_id, platform, unique_id, device_id, disabled_by, translation_key }) => {
-            cache.pointtFull[entity_id] = { platform, unique_id, device_id, disabled_by, translation_key };
+            cache.kept[entity_id] = { platform, unique_id, device_id, disabled_by, translation_key };
           });
-        cache.entries = { ...cache.display, ...cache.pointtFull };
-        cache.sig = JSON.stringify(Object.entries(cache.pointtFull).sort(([a], [b]) => (a < b ? -1 : 1)));
+        cache.entries = { ...cache.display, ...cache.kept };
+        cache.sig = JSON.stringify(Object.entries(cache.kept).sort(([a], [b]) => (a < b ? -1 : 1)));
       }).catch(() => { cache.entries = null; });
     }
     if (host._registryRequest === cache.promise) return;
     host._registryRequest = cache.promise;
-    // HA sends a new compact registry after a change to any entity. The host rebuilds only when the PointT entries differ from
+    // HA sends a new compact registry after a change to any entity. The host rebuilds only when the kept entries differ from
     // the ones it was built with, avoiding flicker and unnecessary work (#164).
     // Without carried-over entries (first list of a connection) the host drew without the registry and needs the update.
     cache.promise.then(() => {
@@ -7279,7 +7371,7 @@ class HeatpumpFlowCard extends HTMLElement {
 
   _apply() {
     if (this._preset?.entity_registry) {
-      const revision = HeatpumpFlowCard._pointtRevision(this._hass);
+      const revision = HeatpumpFlowCard._registryRevision(this._hass, this._preset.entity_registry.platform);
       if (revision !== this._pointtRevision) {
         this._pointtRevision = revision; this._needsBuild = true; this._lastTry = 0;
       }
@@ -14473,7 +14565,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     if (this._form) this._form.hass = hass;
     this._loadEnergyInfo();
     this._loadRegistry();
-    const revision = HFC_PRESETS[this._config?.preset]?.entity_registry ? HeatpumpFlowCard._pointtRevision(hass) : undefined;
+    const revision = HeatpumpFlowCard._registryRevision(hass, HFC_PRESETS[this._config?.preset]?.entity_registry?.platform);
     const changed = revision !== this._pointtRevision;
     this._pointtRevision = revision;
     if (first || changed) this._render();

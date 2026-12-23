@@ -35,9 +35,10 @@ Status: **confirmed** on at least one real installation; **partly** confirmed, f
 | Aira 6, 8, 12 kW | untested | [100 %](docs/COVERAGE.md#airahome) | [ha-airahome](https://github.com/Invy55/ha-airahome) | [`airahome`](docs/presets/airahome.md) |
 | Alpha Innotec, Novelan, Roth, Siemens, Elco, Buderus, Nibe, Wolf (Luxtronik controller) | partly | [93 %](docs/COVERAGE.md#luxtronik), 1 open | [Luxtronik](https://github.com/BenPru/luxtronik) | [`luxtronik`](docs/presets/luxtronik.md) |
 | Bosch, Buderus, Junkers, Nefit, Worcester, Sieger, elm.leblanc, iVT (EMS/EMS+) | confirmed | [100 %](docs/COVERAGE.md#emsesp) | [EMS-ESP](https://github.com/emsesp/EMS-ESP32) | [`emsesp`](docs/presets/emsesp.md) |
-| Bosch, Buderus, iVT, Junkers, Nefit, Worcester, Vulcano (Home Comfort app) | untested | [100 %](docs/COVERAGE.md#bosch_buderus_heating) | [Bosch/Buderus Home Comfort](https://github.com/SoftwareSchmied/ha-bosch-buderus-heating) | [`bosch_buderus_heating`](docs/presets/bosch-buderus-home-comfort.md) |
+| Bosch, Buderus, iVT, Junkers, Nefit, Worcester, Vulcano (Home Comfort app) | confirmed | [100 %](docs/COVERAGE.md#bosch_buderus_heating) | [Bosch/Buderus Home Comfort](https://github.com/SoftwareSchmied/ha-bosch-buderus-heating) | [`bosch_buderus_heating`](docs/presets/bosch-buderus-home-comfort.md) |
 | Daikin Altherma, ROTEX | confirmed | [92 %](docs/COVERAGE.md#espaltherma), 1 open | [ESPAltherma](https://github.com/raomin/ESPAltherma) | [`espaltherma`](docs/presets/espaltherma.md) |
 | Daikin Altherma 4 | untested | [100 %](docs/COVERAGE.md#daikin_altherma4) | [Daikin Altherma 4 Modbus](https://github.com/joklee/ha_daikin_altherma4_modbus) | [`daikin_altherma4`](docs/presets/daikin-altherma4.md) |
+| Hisense Hi-Therma, Hitachi airH₂O 400 | untested | [66 %](docs/COVERAGE.md#hbs_bridge), 5 open | [HBS Bridge](https://github.com/alex89rm/Hisense-H-NET-Protocol) (MQTT) | [`hbs_bridge`](docs/presets/hbs-bridge.md) |
 | Kronoterm | partly | [100 %](docs/COVERAGE.md#kronoterm) | [Kronoterm](https://github.com/Favio25/Kronoterm-homeassistant) | [`kronoterm`](docs/presets/kronoterm.md) |
 | Lambda EU-L | confirmed | [100 %](docs/COVERAGE.md#lambda) | [lambda_heat_pumps](https://github.com/GuidoJeuken-6512/lambda_heat_pumps) | [`lambda`](docs/presets/lambda.md) |
 | LG Therma V R290 | partly | [84 %](docs/COVERAGE.md#lg_thermav), 2 open | [ha-lg-thermav-modbus](https://github.com/cjungde/ha-lg-thermav-modbus) | [`lg_thermav`](docs/presets/lg-thermav.md) |
@@ -58,7 +59,7 @@ Status: **confirmed** on at least one real installation; **partly** confirmed, f
 
 Any other heat pump works without a preset: the editor's mapping assistant proposes mappings from its device, or you set your own `entities` ([any other heat pump](#any-other-heat-pump)).
 
-Which preset should come next? Vote in the [poll](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/424) or name your heat pump there.
+Which preset should come next? Vote in the [poll](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/704) or name your heat pump there; the [list of presets](https://github.com/Sturmi77/heatpump-hydraulic-card/issues/697) shows what is wanted, built and confirmed.
 
 *Coverage* is the share of the core fields (the fields the editor shows first) that the preset fills, out of those its integration offers; details in [docs/COVERAGE.md](docs/COVERAGE.md).
 

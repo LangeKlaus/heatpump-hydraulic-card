@@ -2604,6 +2604,8 @@ const HFC_PRESETS = {
     // The water pump of the unit runs for heating and hot water.
     primary_pump: true,
     auto_circuits: false,
+    // The tank is chosen by its reading; the card resolves again every minute.
+    dynamic: true,
     entity_registry: { platform: 'mqtt', keep: (e) => typeof e.unique_id === 'string' && HFC_HBS_ID.test(e.unique_id) },
     // The compact registry has no unique_id: a new card is offered the preset when one MQTT device has the bridge's backup heater
     // and return temperature under their default names. The signals wait for the full registry, loaded once the preset is chosen.
@@ -2618,8 +2620,9 @@ const HFC_PRESETS = {
     entities: (p, i, ctx) => {
       const hbs = hfcHbs(ctx); if (!hbs) return {};
       const s = (key) => hbs.find('sensor', key); const b = (key) => hbs.find('binary_sensor', key);
-      // The bridge reports -127 °C for a tank sensor that is not connected: no tank then.
-      const dhw = s('dhw_temp'); const tank = !(parseFloat(ctx.state(dhw)) <= -100);
+      // The bridge reports -127 °C for a tank sensor that is not connected. A tank only where its sensor reads a temperature: one
+      // that is still unknown at the build is added once it reads (dynamic), and a -127 °C that follows never draws a tank.
+      const dhw = s('dhw_temp'); const reading = parseFloat(ctx.state(dhw)); const tank = Number.isFinite(reading) && reading > -100;
       return {
         // Compressor frequency in Hz, 0 while stopped. Without a mode entity the card takes the operating state from it, the defrost
         // and the diverter valve: hvac_mode is the mode the user selected, not what the unit does.

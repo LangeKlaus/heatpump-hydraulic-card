@@ -5204,7 +5204,7 @@
     const draw = async (setup, scen, cfg = {}) => {
       const c = mount({ ...setup.config, ...cfg }, hassOf(toStates(setup.states(scen)), setup.registry || {}, setup.energy, setup)); await wait(20);
       const q = (sel) => c.shadowRoot.querySelectorAll(sel).length;
-      const out = { lam: q('.lam-body'), vai: q('.vai-body'), pana: q('.pana-body'), vies: q('.vies-body'), bosch: q('.bosch-body'), sd: q('.sd-body'), samsung: q('.sam-body'), wolf: q('.wolf-body'), kro: q('.kro-body'), ait: q('.ait-body'), stb: q('.stb-body'), vpro: q('.vpro-body'), proFan: c.shadowRoot.getElementById('fan')?.classList.contains('vpro-fan'), ring: q('.fan-ring'), fans: q('.fan'), snows: q('.snow'), fan2on: c.shadowRoot.getElementById('fan2')?.classList.contains('on'), snow2on: c.shadowRoot.getElementById('snow2')?.classList.contains('on'),
+      const out = { lam: q('.lam-body'), vai: q('.vai-body'), pana: q('.pana-body'), panal: q('.panal-body'), vies: q('.vies-body'), bosch: q('.bosch-body'), sd: q('.sd-body'), samsung: q('.sam-body'), wolf: q('.wolf-body'), kro: q('.kro-body'), ait: q('.ait-body'), stb: q('.stb-body'), vpro: q('.vpro-body'), proFan: c.shadowRoot.getElementById('fan')?.classList.contains('vpro-fan'), ring: q('.fan-ring'), fans: q('.fan'), snows: q('.snow'), fan2on: c.shadowRoot.getElementById('fan2')?.classList.contains('on'), snow2on: c.shadowRoot.getElementById('snow2')?.classList.contains('on'),
         origin: c.shadowRoot.getElementById('fan')?.style.transformOrigin, ok: ok(c) };
       c.remove(); return out;
     };
@@ -5307,6 +5307,12 @@
     check(o.pana === 1 && o.fans === 1, 'a 5 kW J-generation monobloc keeps one fan');
     o = await draw(withModel('WH-MXC09J3E8 9 3ph T-CAP'), 'heat', { unit_size: 'medium' });
     check(o.fans === 1, 'unit_size medium wins over the model');
+    o = await draw(withModel('WH-SDC0509L3E5 9 1 ph HP - split L-series 3kW elec heating'), 'heat');
+    check(o.panal === 1 && o.pana === 0 && o.ring === 0 && o.fans === 1 && o.ok, `an L-generation model draws the anthracite Aquarea L unit (${JSON.stringify(o)})`);
+    o = await draw(withModel('WH-SDC0509L3E5 9 1 ph HP - split L-series 3kW elec heating'), 'heat', { unit_style: 'panasonic' });
+    check(o.pana === 1 && o.panal === 0, 'explicit unit_style panasonic overrides the L-generation default');
+    o = await draw(setups[7], 'defrost', { unit_style: 'panasonic_l' });
+    check(o.panal === 1 && o.snows === 1, 'unit_style panasonic_l gets one snowflake while defrosting');
     o = await draw(setups[7], 'heat', { unit_style: 'panasonic', unit_size: 'large' });
     check(o.pana === 1 && o.fans === 2, 'unit_style panasonic with unit_size large draws two fans without a preset');
     const size = (model) => HFC_PRESETS.heishamon.unit_size({ model: 'sensor.m' }, { states: { 'sensor.m': { state: model } } });

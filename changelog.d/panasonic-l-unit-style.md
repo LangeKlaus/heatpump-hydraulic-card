@@ -1,1 +1,0 @@
-- Add `panasonic_l` outdoor-unit drawing for the anthracite Panasonic Aquarea L generation (R290) and select it automatically in the HeishaMon preset when an L-generation model or device is detected.

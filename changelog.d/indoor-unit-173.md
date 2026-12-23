@@ -1,1 +1,0 @@
-- Indoor unit or hydraulic station: `indoor_unit: true` (Installation and drawing, Expert view) draws a frame between the heat pump and the storage around the diverter valve, moves the backup heater into it and shows the unit's own power from the new key `indoor_unit_power`. The aroTHERM (ebusd) preset maps the power of the hydraulic station there (#173).

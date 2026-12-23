@@ -45,6 +45,7 @@ Status: **confirmed** on at least one real installation; **partly** confirmed, f
 | Panasonic Aquarea | confirmed | [92 %](docs/COVERAGE.md#heishamon), 1 open | [HeishaMon](https://github.com/heishamon/HeishaMon) | [`heishamon`](docs/presets/heishamon.md) |
 | Samsung EHS | confirmed | [100 %](docs/COVERAGE.md#samsung) | [esphome-samsung-nasa](https://github.com/Beormund/esphome-samsung-nasa) | [`samsung`](docs/presets/samsung.md) |
 | Samsung EHS | confirmed | [100 %](docs/COVERAGE.md#ehs_sentinel) | [EHS Sentinel](https://github.com/echoDaveD/ehs_sentinel_hacs_integration) | [`ehs_sentinel`](docs/presets/ehs-sentinel.md) |
+| Solarfocus VampAir | confirmed | [100 %](docs/COVERAGE.md#solarfocus) | [home-assistant-solarfocus](https://github.com/LavermanJJ/home-assistant-solarfocus) | [`solarfocus`](docs/presets/solarfocus.md) |
 | Stiebel Eltron, Tecalor with ISG | partly | [100 %](docs/COVERAGE.md#stiebel_isg) | [Stiebel Eltron ISG](https://github.com/pail23/stiebel_eltron_isg_component) | [`stiebel_isg`](docs/presets/stiebel-isg.md) |
 | Stiebel Eltron LWZ, Tecalor THZ without ISG | confirmed | [100 %](docs/COVERAGE.md#thz) | [THZ](https://github.com/bigbadoooff/thz) | [`thz`](docs/presets/thz.md) |
 | Vaillant aroTHERM | confirmed | [100 %](docs/COVERAGE.md#ebusd) | [ebusd](https://github.com/john30/ebusd) | [`ebusd`](docs/presets/ebusd.md) |
@@ -159,15 +160,15 @@ The card follows the Home Assistant language. Built in, and how complete (genera
 | Language | Card texts | Editor |
 |---|---|---|
 | Deutsch (`de`) | 100 % | 100 % |
-| Polski (`pl`) | 66 % (101 missing) | 58 % (198 missing) |
-| Slovenčina (`sk`) | 77 % (67 missing) | 69 % (144 missing) |
-| Čeština (`cs`) | 77 % (67 missing) | 69 % (144 missing) |
-| Nederlands (`nl`) | 77 % (67 missing) | 69 % (144 missing) |
-| Lietuvių (`lt`) | 78 % (66 missing) | 69 % (144 missing) |
-| Türkçe (`tr`) | 77 % (68 missing) | 69 % (144 missing) |
-| Slovenščina (`sl`) | 72 % (82 missing) | 64 % (168 missing) |
-| Magyar (`hu`) | 78 % (66 missing) | 69 % (144 missing) |
-| 日本語 (`ja`) | 76 % (70 missing) | 67 % (153 missing) |
+| Polski (`pl`) | 66 % (102 missing) | 56 % (214 missing) |
+| Slovenčina (`sk`) | 77 % (68 missing) | 67 % (160 missing) |
+| Čeština (`cs`) | 77 % (68 missing) | 67 % (160 missing) |
+| Nederlands (`nl`) | 77 % (68 missing) | 67 % (160 missing) |
+| Lietuvių (`lt`) | 77 % (67 missing) | 67 % (160 missing) |
+| Türkçe (`tr`) | 77 % (69 missing) | 67 % (160 missing) |
+| Slovenščina (`sl`) | 72 % (83 missing) | 62 % (184 missing) |
+| Magyar (`hu`) | 91 % (25 missing) | 87 % (63 missing) |
+| 日本語 (`ja`) | 76 % (71 missing) | 65 % (169 missing) |
 <!-- /coverage:languages -->
 
 Your own wording or another language with `texts` ([custom texts](docs/CONFIGURATION.md#custom-texts-and-languages)); a new built-in language for everybody, editor included: [docs/TRANSLATING.md](docs/TRANSLATING.md).

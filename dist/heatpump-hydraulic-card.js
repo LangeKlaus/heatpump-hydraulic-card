@@ -831,6 +831,8 @@ const HFC_PRESETS = {
     dynamic: true,
     index: { hc: 0, dhw: 0 },
     unit_style: 'vaillant',
+    // A hydraulic station (VWZ MEH) holds the diverter valve and the backup heater; the building circuit pump is in the outdoor unit (#173).
+    indoor_unit_pump: false,
     // Home Assistant adds a number (_2) to an entity id that was already taken: the home name stands before the name of
     // the entity, and a trailing number is not part of it.
     detect: (ctx) => {
@@ -1873,6 +1875,8 @@ const HFC_PRESETS = {
     // Confirmed on an aroTHERM plus cascade with two circuits and on a single aroTHERM plus with a buffer (#189, #295).
     tested: true,
     unit_style: 'vaillant',
+    // The pump is in the aroTHERM, not in its hydraulic station (#173).
+    indoor_unit_pump: false,
     // The controller reports all its circuits, inactive ones included, so the editor stub cannot count them.
     auto_circuits: false,
     // Heat follows whether RunDataHeatOutput reports a value.
@@ -1984,6 +1988,8 @@ const HFC_PRESETS = {
   vaillant_ebus: {
     name: 'Vaillant flexoTHERM / aroTHERM (vaillant-ebus)',
     unit_style: 'vaillant',
+    // The pump is in the aroTHERM, not in its hydraulic station (#173).
+    indoor_unit_pump: false,
     // Zone n of the controller belongs to circuit n: its room target goes to the numbered keys.
     circuit_rooms: true,
     // Optional parts (the tank, a second reading of one key) are chosen by their readings; the card resolves again every minute.
@@ -2099,6 +2105,8 @@ const HFC_PRESETS = {
   arotherm_ebusd: {
     name: 'Vaillant aroTHERM / Saunier Duval GeniaAir (arotherm-genia-ebusd)',
     unit_style: 'vaillant',
+    // The pump is in the outdoor unit, not in the hydraulic station (#173).
+    indoor_unit_pump: false,
     // The mode falls back to the controller's state while the outdoor unit's status code is unavailable; the card resolves
     // again when that changes, in both directions.
     dynamic: true,
@@ -3321,6 +3329,7 @@ const HFC_EDITOR = {
     narrow: 'Narrow cards (below 500 px)', narrow_choice_auto: 'Automatic (phone focus, no value below 10 px)', narrow_choice_all: 'All values',
     narrow_choice_minimal: 'Key values only', narrow_choice_focus: 'Phone focus: key values larger, secondary values in one line below',
     warn_alias: '{new} applies; {old} is ignored. Saving in the editor leaves {old} out.', storage_dhw_share: 'Hot-water share of the combined storage (%)', storage_combined: 'Combined storage (one tank, hot-water zone on top)', buffer: 'Parallel buffer (also without sensors)', dhw_type: 'Hot-water preparation', dhw_type_coil: 'Tank with heat-exchanger coil', dhw_type_fresh_water: 'Fresh-water station (on the buffer or the combined storage)', dhw_type_fresh_water_tank: 'Fresh-water station on the hot-water tank', dhw_type_tank_in_tank: 'Tank in tank (combined storage)', series_buffer: 'Series buffer in the return', series_bypass: 'Series buffer with bypass valve (off: the circuits run in defrost)', primary_pump: 'Primary pump', primary_pump_name: 'Name of the primary pump', hc_pump_name: 'Name of the circuit pump', hc2_pump_name: 'Name of the circuit 2 pump', hc3_pump_name: 'Name of the circuit 3 pump', hc4_pump_name: 'Name of the circuit 4 pump', hc5_pump_name: 'Name of the circuit 5 pump', hc6_pump_name: 'Name of the circuit 6 pump', dhw_pump: 'Charging pump on the hot-water flow', hydraulic_separator: 'Hydraulic separator between the heat generators and the consumers', boiler_parallel: 'Boiler beside the heat pump with its own flow and return (parallel)',
+    indoor_unit_pump: 'Primary pump in the indoor unit or station', indoor_unit_pump_help: 'Off: the primary pump sits in the outdoor unit and is drawn between the heat pump and the frame, as with the hydraulic station of a Vaillant aroTHERM (the Vaillant presets start off).',
     indoor_unit: 'Indoor unit or hydraulic station', indoor_unit_help: 'A frame around the diverter valve and the backup heater, which sit in their own housing between the heat pump and the storage. Not with a boiler, a hydraulic separator or the condenser in the storage.', bivalence_heating: 'Boiler helps with heating below (outdoor °C)', bivalence_dhw: 'Boiler helps with hot water below (outdoor °C)', alternative_point: 'Heat pump off below (outdoor °C)', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
     sec_hc2: 'Heating circuit 2', sec_hc3: 'Heating circuit 3', sec_hc4: 'Heating circuit 4', sec_hc5: 'Heating circuit 5', sec_hc6: 'Heating circuit 6', sec_details: 'Details: operation', sec_refrigerant: 'Details: refrigerant circuit', sec_cutouts: 'Details: cut-out counters',
     controls: 'Quick controls (switch, button, select, number …)', details_open: 'Details open by default',
@@ -3514,6 +3523,7 @@ const HFC_EDITOR = {
     narrow: 'Schmale Karten (unter 500 px)', narrow_choice_auto: 'Automatisch (Handy-Fokus, kein Wert unter 10 px)', narrow_choice_all: 'Alle Werte',
     narrow_choice_minimal: 'Nur Kernwerte', narrow_choice_focus: 'Handy-Fokus: Kernwerte größer, Nebenwerte in einer Zeile darunter',
     warn_alias: '{new} gilt; {old} wird ignoriert. Beim Speichern im Editor entfällt {old}.', storage_dhw_share: 'Warmwasser-Anteil des Kombispeichers (%)', storage_combined: 'Kombispeicher (ein Speicher, Warmwasserzone oben)', buffer: 'Parallelpuffer (auch ohne Sensoren)', dhw_type: 'Warmwasserbereitung', dhw_type_coil: 'Speicher mit Wärmetauscher-Wendel', dhw_type_fresh_water: 'Frischwasserstation (am Puffer oder Kombispeicher)', dhw_type_fresh_water_tank: 'Frischwasserstation am Warmwasserspeicher', dhw_type_tank_in_tank: 'Tank im Tank (Kombispeicher)', series_buffer: 'Reihenpuffer im Rücklauf', series_bypass: 'Reihenpuffer mit Bypass-Ventil (aus: die Heizkreise laufen beim Abtauen)', primary_pump: 'Primärpumpe', primary_pump_name: 'Name der Primärpumpe', hc_pump_name: 'Name der Heizkreispumpe', hc2_pump_name: 'Name der Pumpe von Heizkreis 2', hc3_pump_name: 'Name der Pumpe von Heizkreis 3', hc4_pump_name: 'Name der Pumpe von Heizkreis 4', hc5_pump_name: 'Name der Pumpe von Heizkreis 5', hc6_pump_name: 'Name der Pumpe von Heizkreis 6', dhw_pump: 'Ladepumpe im Warmwasser-Vorlauf', hydraulic_separator: 'Hydraulische Weiche zwischen Wärmeerzeugern und Verbrauchern', boiler_parallel: 'Kessel neben der Wärmepumpe mit eigenem Vor- und Rücklauf (parallel)',
+    indoor_unit_pump: 'Primärpumpe in der Inneneinheit oder Station', indoor_unit_pump_help: 'Aus: Die Primärpumpe sitzt im Außengerät und steht zwischen Wärmepumpe und Rahmen, wie bei der Hydraulikstation einer Vaillant aroTHERM (die Vaillant-Presets starten mit Aus).',
     indoor_unit: 'Inneneinheit oder Hydraulikstation', indoor_unit_help: 'Ein Rahmen um Umschaltventil und Zusatzheizer, die in einem eigenen Gehäuse zwischen Wärmepumpe und Speicher sitzen. Nicht mit Heizkessel, hydraulischer Weiche oder Verflüssiger im Speicher.', bivalence_heating: 'Kessel hilft beim Heizen unter (außen °C)', bivalence_dhw: 'Kessel hilft beim Warmwasser unter (außen °C)', alternative_point: 'Wärmepumpe aus unter (außen °C)', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
     sec_hc2: 'Heizkreis 2', sec_hc3: 'Heizkreis 3', sec_hc4: 'Heizkreis 4', sec_hc5: 'Heizkreis 5', sec_hc6: 'Heizkreis 6', sec_details: 'Details: Betrieb', sec_refrigerant: 'Details: Kältekreis', sec_cutouts: 'Details: Abschaltzähler',
     controls: 'Schnellbedienung (Schalter, Taste, Auswahl, Zahl …)', details_open: 'Details standardmäßig offen',
@@ -5492,7 +5502,7 @@ const HFC_PUMP_NAMES = ['primary_pump_name', 'hc_pump_name', 'hc2_pump_name', 'h
 const HFC_DRAWING_KEYS = ['title', 'hc_type', 'hc2_type', 'hc3_type', 'hc4_type', 'hc5_type', 'hc6_type', 'hc_name', 'hc2_name', 'hc3_name', 'hc4_name',
   'hc5_name', 'hc6_name', 'unit_style', 'unit_size', 'source_spread', 'spread_unit', 'narrow_values', 'buffer_values', 'timeline', 'dhw_pump', ...HFC_PUMP_NAMES,
   ...Array.from({ length: HFC_MAX_HC }, (_, n) => n ? `hc${n + 1}_pump_position` : 'hc_pump_position'),
-  'hydraulic_separator', 'boiler_parallel', 'indoor_unit', ...HFC_SWITCH_POINTS];
+  'hydraulic_separator', 'boiler_parallel', 'indoor_unit', 'indoor_unit_pump', ...HFC_SWITCH_POINTS];
 // Value maps of a preset or the configuration, listed in the diagnostic report.
 const HFC_MAP_KEYS = ['valve_map', 'mode_map', 'dhw_mode_map', 'buffer_mode_map', 'hc_mode_map', 'program_map', 'sg_ready_map', 'heater_map'];
 // State maps the editor offers (#693): the map, the entities whose states it translates, and the names of the card it maps to.
@@ -5651,7 +5661,9 @@ const HFC_MIN_DROP = '.zone-title, .boiler-title, .indoor-title';
 // Frame of an indoor unit or hydraulic station (#173): the frame, the left edge of its texts and their right end before the
 // hot-water flow at x 420, the baselines of the title and the power, and the top of the backup heater, whose bottom stays above
 // the flow label (y 226).
-const HFC_INDOOR = { frame: { x: 298, y: 124, w: 150, h: 301 }, x: 306, right: 410, titleY: 143, powerY: 161, heaterY: 170 };
+// With the primary pump outside the unit (indoor_unit_pump: false) the frame leaves out its lower left: the pump with the flow, flow rate
+// and return labels and the gauge stand between the heat pump and the frame, the title, power and heater above them inside it.
+const HFC_INDOOR = { frame: { x: 298, y: 124, w: 150, h: 301 }, x: 306, right: 410, titleY: 143, powerY: 161, heaterY: 170, notch: { x: 392, y: 208 } };
 // The heating limit set in the controller of each circuit (#427); the editor shows these keys with the building, not with the circuits.
 const HFC_HEATING_LIMITS = ['heating_limit', 'hc2_heating_limit', 'hc3_heating_limit', 'hc4_heating_limit', 'hc5_heating_limit', 'hc6_heating_limit'];
 // Fitting a label to its width budget (_fitText): `near` is a type size that still reads as the same, `small` the smallest one before
@@ -6045,6 +6057,7 @@ class HeatpumpFlowCard extends HTMLElement {
               ] : []),
               // The frame of an indoor unit or hydraulic station (#173); without a water line from the heat pump there is nothing to frame.
               ...(config?.condenser === 'tank' ? [] : [{ name: 'indoor_unit', selector: { boolean: {} } }]),
+              ...(config?.condenser !== 'tank' && config?.indoor_unit === true ? [{ name: 'indoor_unit_pump', selector: { boolean: {} } }] : []),
               // Pumps the preset finds but the installation does not have (#693): ticked ones are not drawn.
               ...(opts.pumps?.length ? [{ name: 'pumps_absent', selector: { select: { multiple: true, mode: 'list', options: opts.pumps.map((p) => ({ value: p.key,
                 label: p.n ? `${p.n > 1 || opts.pumps.some((q) => q.n > 1) ? L.pump_hcn.replace('{n}', p.n) : L.pump_hc}${p.name ? ` · ${p.name}` : ''}` : L[`pump_${p.key}`] })) } } }] : []),
@@ -6520,7 +6533,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (config.dhw_pump !== undefined && config.dhw_pump !== null && typeof config.dhw_pump !== 'boolean') {
       throw new Error('dhw_pump must be true or false');
     }
-    for (const key of ['hydraulic_separator', 'boiler_parallel', 'indoor_unit']) {
+    for (const key of ['hydraulic_separator', 'boiler_parallel', 'indoor_unit', 'indoor_unit_pump']) {
       if (config[key] !== undefined && config[key] !== null && typeof config[key] !== 'boolean') throw new Error(`${key} must be true or false`);
     }
     if (config.hydraulic_separator && (config.storage === 'combined' || config.buffer || config.series_buffer)) {
@@ -7530,6 +7543,9 @@ class HeatpumpFlowCard extends HTMLElement {
     if (['boiler_state', 'boiler_power', 'boiler_flow'].some((k) => this._has(k))) return false;
     return !this._hybridParts(buffer, condenser).separator;
   }
+  // Whether the primary pump sits in the indoor unit or hydraulic station (#173): split indoor units hold it, the hydraulic station of a
+  // Vaillant aroTHERM does not (the pump is in the outdoor unit). The configuration decides, else the preset, else inside.
+  _indoorUnitPump() { return this._config.indoor_unit_pump ?? this._preset?.indoor_unit_pump ?? true; }
   // A temperature of the configuration in °C: a number in the unit of the installation, as buffer_scale, or the state of an entity
   // (a setting of the controller) in the unit it reports.
   _cfgTemp(key) {
@@ -8435,7 +8451,7 @@ class HeatpumpFlowCard extends HTMLElement {
       // Boiler in parallel and hydraulic separator (#493), fixed slots of the generator column, only with the variant.
       ...this._hybridParts(buffer, condenser),
       // The frame of an indoor unit or hydraulic station (#173), only with the variant.
-      ...(this._indoorUnit(buffer, condenser) ? { indoorUnit: true } : {}),
+      ...(this._indoorUnit(buffer, condenser) ? { indoorUnit: true, ...(this._primaryPump(buffer, condenser) && !this._indoorUnitPump() ? { indoorPumpOut: true } : {}) } : {}),
       heaters: ['heater', ...HFC_TANK_HEATERS].map((k) => (this._has(k) ? 1 : 0)).join(''),
       middle: [this._has('dhw_middle') ? 1 : 0, this._has('buffer_middle') ? 1 : 0].join(''),
       // The gradient of a combined storage has one stop per sensor present: a sensor that appears later rebuilds it.
@@ -8627,7 +8643,7 @@ class HeatpumpFlowCard extends HTMLElement {
           ${this._primaryPump() ? `<g class="tap" ${de(e.volume ? 'volume' : 'mode')}>
             <circle class="pump" cx="${pumpX}" cy="250" r="16"/>
             <g class="impeller" id="impeller-primary" style="transform-origin:${pumpX}px 250px"><path d="M${pumpX} 238 L${pumpX + 6} 250 L${pumpX - 6} 250Z M${pumpX} 262 L${pumpX - 6} 250 L${pumpX + 6} 250Z" class="imp"/></g>
-            ${HG ? this._pumpName('primary_pump_name', 294, 300, 'start', 36) : this._pumpName('primary_pump_name', 300, inlineBoiler ? 342 : 300, 'start', 110)}
+            ${HG ? this._pumpName('primary_pump_name', 294, 300, 'start', 36) : this._pumpName('primary_pump_name', 300, inlineBoiler ? 342 : 300, 'start', P.indoorPumpOut ? HFC_INDOOR.notch.x - 306 : 110)}
           </g>` : ''}
           ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${P.boiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"></text></g>`}
           <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" x="${P.boiler ? 336 : (this._primaryPump() ? 340 : 346)}" y="${P.boiler ? 324 : this._primaryPump() ? 284 : 275}" text-anchor="middle"></text></g>
@@ -12713,8 +12729,12 @@ class HeatpumpFlowCard extends HTMLElement {
   // The power ends before the name of the charging pump on the hot-water flow (x 358), which stands level with it.
   _indoorUnitSvg(de, P) {
     const g = HFC_INDOOR; const w = g.right - g.x; const pw = P.dhwPump && this._config.dhw_pump_name ? 46 : w;
+    const f = g.frame; const r = 16; const R = f.x + f.w; const B = f.y + f.h; const n = g.notch;
+    const frame = P.indoorPumpOut
+      ? `<path class="indoor-frame" d="M${f.x + r} ${f.y} H${R - r} Q${R} ${f.y} ${R} ${f.y + r} V${B - r} Q${R} ${B} ${R - r} ${B} H${n.x + r} Q${n.x} ${B} ${n.x} ${B - r} V${n.y + r} Q${n.x} ${n.y} ${n.x - r} ${n.y} H${f.x + r} Q${f.x} ${n.y} ${f.x} ${n.y - r} V${f.y + r} Q${f.x} ${f.y} ${f.x + r} ${f.y}Z"/>`
+      : `<rect class="indoor-frame" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="${r}"/>`;
     return `<g class="tap indoor" id="indoor-unit" ${de(this._e.indoor_unit_power ? 'indoor_unit_power' : 'heater')}>
-      <rect class="indoor-frame" x="${g.frame.x}" y="${g.frame.y}" width="${g.frame.w}" height="${g.frame.h}" rx="16"/>
+      ${frame}
       <text class="indoor-title" id="t-indoor-title" x="${g.x}" y="${g.titleY}" data-fit="${w}">${this._esc(this._i.indoor_unit)}</text>
       ${this._has('indoor_unit_power') ? `<text class="small indoor-power" id="t-indoor-unit-power" x="${g.x}" y="${g.powerY}" data-fit="${pw}"></text>` : ''}</g>`;
   }
@@ -14978,6 +14998,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       if (s.name === 'new_keys') return L.new_keys_help;
       if (s.name === 'pumps_absent') return L.pumps_absent_help;
       if (s.name === 'indoor_unit') return L.indoor_unit_help;
+      if (s.name === 'indoor_unit_pump') return L.indoor_unit_pump_help;
       const smapRow = this._stateMapRows.find((row) => row.field === s.name);
       if (smapRow) return smapRow.now ? L.smap_now : !smapRow.own && smapRow.preset !== '-' ? L.from_preset : '';
       if (s.name === 'storage' && this._storageShown === 'auto') return L.storage_found.replace('{found}', L[`storage_${this._storageFound}`]);
@@ -15001,6 +15022,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       flow_rate_unit: String(this._config.flow_rate_unit || 'l/h').replace('m3/h', 'm³/h'), spread_unit: this._config.spread_unit || 'K',
       animations: this._config.animations || 'auto', flow_speed: this._config.flow_speed ?? 1, source_spread: this._config.source_spread !== false,
       hc_flow_label: this._config.hc_flow_label !== false,
+      indoor_unit_pump: this._config.indoor_unit_pump ?? HFC_PRESETS[this._config.preset]?.indoor_unit_pump ?? true,
       theme: this._config.theme || 'auto', fullscreen: this._config.fullscreen !== false, diagnostic: this._config.diagnostic !== false, series_bypass: this._config.series_bypass !== false,
       storage: this._storageShown, narrow: this._narrowShown, pumps_absent: this._pumpsAbsent, dhw_type: stored.dhw, condenser: stored.condenser,
       valve_dhw_text: this._valveText.dhw, valve_heating_text: this._valveText.heating, all_entities: !!this._allEntities, new_keys: false,
@@ -15195,6 +15217,8 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     if (!value.hydraulic_separator || stored.storage === 'combined' || config.buffer || config.series_buffer) delete config.hydraulic_separator;
     if (!value.boiler_parallel) delete config.boiler_parallel;
     if (!value.indoor_unit) delete config.indoor_unit;
+    // The pump switch is written only where it differs from the preset's default (#173).
+    if (!value.indoor_unit || value.indoor_unit_pump === undefined || value.indoor_unit_pump === (HFC_PRESETS[config.preset]?.indoor_unit_pump ?? true)) delete config.indoor_unit_pump;
     if (!value.dhw_type || value.dhw_type === HeatpumpFlowCard._storageOf({ ...config, dhw_type: undefined }, found).dhw || (value.dhw_type === storedBefore.dhw && this._config.dhw_type === undefined)
       || (value.dhw_type === 'tank_in_tank' && stored.storage !== 'combined') || (value.dhw_type === 'fresh_water_tank' && stored.storage === 'combined')) delete config.dhw_type;
     const errorOk = String(value.error_ok_text || '').split(',').map((state) => state.trim()).filter(Boolean);

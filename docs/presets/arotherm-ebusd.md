@@ -23,6 +23,7 @@ What you get:
 - the precise flow and return of the primary circuit, the primary flow rate, the primary pump
 - the air inlet temperature as the source, the outdoor temperature the controller displays
 - the power of the outdoor unit plus the hydraulic station, so the backup heater counts in; the heat output the integration calculates from flow rate and spread
+- the power of the hydraulic station alone (`vwzio_electric_power`) as `indoor_unit_power`: with `indoor_unit: true` the card draws the station as a frame around the diverter valve and the backup heater and shows this power in it (#173). The heat pump block keeps the sum above.
 - the backup heater from its own power sensor `backup_heater_power` (W). The integration creates it as a diagnostic entity that is disabled by default: enable it in Home Assistant to see the heater. The power of the hydraulic station is not used for this, because it reads the heater's standby of about 40 W all the time (#547).
 - the hot-water tank, its target (number, else the water heater), the hot-water mode and the circulation schedule (calendar)
 - the one-time hot-water charge (`dhw_boost_switch`, `dhw_once`) and the away mode (`holiday_mode_switch`, `program`: on is holiday)

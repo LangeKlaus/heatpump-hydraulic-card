@@ -2,9 +2,70 @@
 
 Everything on this page can also be set in the card editor, except where it says YAML only. The [README](../README.md) has the overview, installation and troubleshooting; each preset has its own page in [presets](presets), and the [feature guides](features/README.md) walk through a feature from start to finish. Answers to common setup questions are in the [FAQ](FAQ.md).
 
+The page has two parts. [Everyday options](#everyday-options) lists the options most cards need, in a few words each; with a preset that finds your heat pump, these are usually all you set. Everything from [Options](#options) on is the reference: every option and entity key in full, sorted as the editor's Expert view sorts them.
+
+## Everyday options
+
+The column *Editor view* says where the editor offers an option: the Simple view, the Expert view (switch at the top of the editor), or only the YAML of the card (*Show code editor*). The Simple view also shows every option a card already sets. The link in each row leads to the full description.
+
+| Option | What it does | Editor view | Reference |
+|---|---|---|---|
+| `preset` | Which integration the card reads; the card picker sets it when it finds one. | Simple | [Basics](#basics) |
+| `title` | The card title. | Simple | [Basics](#basics) |
+| `layout` | `default`, `compact`, `wide` (tiles beside the schematic) or `wall`. | Simple | [Basics](#basics) |
+| `theme` | `auto` (follows the dashboard), `night` (own dark blue) or `contrast`. | Expert | [Basics](#basics) |
+| `language` | `auto` follows Home Assistant; or a built-in language code. | Expert | [Display](#display) |
+| `source_type` | `air`, `brine`, `water` or `exhaust`; most presets set it. | Simple | [Installation and drawing](#installation-and-drawing) |
+| `storage` | Buffer and hydraulic separation in one value; `auto` reads it from the sensors. `direct` for no buffer. | Simple | [Installation and drawing](#installation-and-drawing) |
+| `dhw_type` | `coil` (default), a fresh-water station or a tank in the tank. | Simple | [Installation and drawing](#installation-and-drawing) |
+| `pumps` | `hide:` the pumps your installation does not have; names under the pumps. | Simple (hide), Expert (names) | [Installation and drawing](#installation-and-drawing) |
+| `unit_style` | Drawing of the outdoor unit; `auto` takes the preset's. | Expert | [Installation and drawing](#installation-and-drawing) |
+| `circuits` | The heating circuits with `name` and `type` (`underfloor`, `radiator`, `column`); the flat form is `hc_count`, `hc_type`, `hc_name` …. | Simple | [Heating circuits](#heating-circuits) |
+| `rooms` | Further room temperatures in the house. | Simple (**Add a sensor**) | [Heating circuits](#heating-circuits) |
+| `entities` | Your own entity for any key, or `null` to remove one the preset maps. | Simple (mapped sensors), Expert | [Sensors](#sensors), [Entity keys](#entity-keys) |
+| `tiles` | Your own tile selection and order; without it the default tiles. | Simple | [Tiles and quick controls](#tiles-and-quick-controls), [Stat tiles](#stat-tiles) |
+| `stats` | Extra tiles after the default ones, from any entity. | YAML only | [Tiles and quick controls](#tiles-and-quick-controls) |
+| `controls` | Quick controls on the card: switches, selects, numbers, climate, water heater. | Simple | [Tiles and quick controls](#tiles-and-quick-controls) |
+| `price` | Electricity price for the cost tile, a number or an entity. | Simple | [Building and costs](#building-and-costs) |
+| `building` | `design_outdoor_temperature` and `start` of the energy signature. | Simple | [Building and costs](#building-and-costs) |
+| `timeline` | The strip of the operating modes under the schematic, with the run details. | Simple | [Timeline and details](#timeline-and-details) |
+| `details` | Extra rows in the details drawer. | YAML only | [Timeline and details](#timeline-and-details) |
+| `narrow` | What a card below 500 px shows: `auto` (phone focus), `all`, `minimal`. | Expert | [Display](#display) |
+| `flow_rate_unit` | `l/h`, `l/min` or `m³/h`. | Expert | [Display](#display) |
+| `spread_unit` | `K` or `°C` for spreads. | Expert | [Display](#display) |
+| `units` | The units of a cascade, each with its own power and heat. | YAML only | [Sensors](#sensors), [Cascades](#cascades) |
+| `mode_map` | Only when you map your own `mode`: its states on the left, the card's modes on the right. | Expert | [Expert settings](#expert-settings) |
+
+A minimal card with a preset:
+
+```yaml
+type: custom:heatpump-hydraulic-card
+preset: lambda
+```
+
+The same card with a few everyday options in the grouped form a new card gets:
+
+```yaml
+type: custom:heatpump-hydraulic-card
+preset: lambda
+title: Heat pump
+storage: buffer
+circuits:
+  - name: Ground floor
+    type: underfloor
+  - name: Upper floor
+    type: radiator
+pumps:
+  hide: [hc2]
+tiles: [cop_heating:today, cop_heating:month, energy, starts]
+timeline: true
+building:
+  design_outdoor_temperature: -12
+```
+
 ## Options
 
-The options are grouped as the editor shows them in its Expert view. The blocks (`building`, `timeline`, `boiler`, `pressure`, `pumps`, `circuits`) and the merged choices (`storage`, `narrow`) are a second way to write the flat keys: both forms give the same card, the editor writes the form a card already uses, and a key given in both forms is taken from the block (the editor names the flat key it ignores). A new card from the card picker gets the grouped form; an existing card is switched over with **Use the new keys** under **Expert settings**. Circuits with nothing set stay `hc_count`. Version 0.23 and older read only the flat keys and the values of before. the Simple view shows the options most cards need and every option a card already sets ([editor views](features/README.md)). Each section of the editor writes the same flat options shown here; what the editor does not offer says "YAML only". The [feature guides](features/README.md) explain a feature from start to finish: what it needs, where to set it and what to check when it does not appear.
+The reference of every option. The options are grouped as the editor shows them in its Expert view. The blocks (`building`, `timeline`, `boiler`, `pressure`, `pumps`, `circuits`) and the merged choices (`storage`, `narrow`) are a second way to write the flat keys: both forms give the same card, the editor writes the form a card already uses, and a key given in both forms is taken from the block (the editor names the flat key it ignores). A new card from the card picker gets the grouped form; an existing card is switched over with **Use the new keys** under **Expert settings**. Circuits with nothing set stay `hc_count`. Version 0.23 and older read only the flat keys and the values of before. The Simple view shows the options most cards need and every option a card already sets ([editor views](features/README.md)). Each section of the editor writes the same flat options shown here; what the editor does not offer says "YAML only". The [feature guides](features/README.md) explain a feature from start to finish: what it needs, where to set it and what to check when it does not appear.
 
 ### Basics
 
@@ -420,7 +481,7 @@ The type size follows the width of the schematic, not the screen: below about 64
 **Colours.** The card draws with these CSS variables. Set them in a theme or per card with card-mod; without a value the default applies. The card keeps styles injected by card-mod across its initial setup and later configuration or entity-registry rebuilds.
 
 | Variable | Default | Used for |
-|---|---|---|
+|---|---|---|---|
 | `--hfc-heat` | `#f97316` | running heat pump, heating chip, heater rod, impeller, heat waves |
 | `--hfc-hot` | `#dc2626` | hot water chip, error chip, second heater stage |
 | `--hfc-cool` | `#38bdf8` | fan blades while running, groundwater |

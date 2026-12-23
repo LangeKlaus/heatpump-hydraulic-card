@@ -12538,6 +12538,22 @@
     const report = C._diagnosticReport({ tile_sources: { ...lists, heat_dhw: ['sensor.w1', 'sensor.gone'] } }, hassWith());
     check(report.includes('- heat_heating total (1 of 2): sensor.h1 = 9000 kWh') && report.includes('- heat_heating total (2 of 2): sensor.h2 = 4000000 Wh') && report.includes('- heat_dhw: none (sensor.gone not found)'),
       '#427: the diagnostic report lists every member and names the missing one');
+
+    // #427 (buliwyf42): heat given as a list in tile_sources while the electricity is one counter divides the heat of all units by the
+    // electricity of one in the COP per month: its check says so on the electricity line. Lists alike, a single heat counter or a sum
+    // under entities (one meter for all) stay ok.
+    {
+      const months = (cfg) => { const c = mount(cfg, hassWith()); const x = c._featureChecks().find((y) => y.feature === 'months' && y.item === 'energy'); c.remove(); return x; };
+      const few = months({ tile_sources: { heat_heating: lists.heat_heating, heat_dhw: 'sensor.w1', energy: 'sensor.e1' } });
+      check(few?.level === 'warn' && few.code === 'fewer' && few.n === 2 && C._featureCheckText(few, HFC_EDITOR.en).startsWith('sensor.e1 only, but the heat adds up 2 counters'),
+        `#427: one electricity counter against a list of heat counters is named in the COP per month (${JSON.stringify(few)})`);
+      const heatList = months({ tile_sources: { heat: { total: lists.heat_heating }, energy: 'sensor.e1' } });
+      check(heatList?.code === 'fewer', `#427: a heat list under total counts as well (${JSON.stringify(heatList)})`);
+      const alike = months({ tile_sources: { heat_heating: lists.heat_heating, heat_dhw: 'sensor.w1', energy: ['sensor.e1', 'sensor.e2'] } });
+      const single = months({ tile_sources: { heat: 'sensor.h1', energy: 'sensor.e1' } });
+      const entities = months({ entities: { heat_total: lists.heat_heating, energy_total: 'sensor.e1' } });
+      check([alike, single, entities].every((x) => x?.level === 'ok' && x.code === 'ok'), `#427: lists alike, one heat counter or a sum under entities stay ok (${JSON.stringify([alike, single, entities])})`);
+    }
   }
 
   // #731: on a phone the unit at the buffer shows only its name, in the middle of its box and clear of the brine loop above it.

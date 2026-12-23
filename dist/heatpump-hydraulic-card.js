@@ -3367,6 +3367,7 @@ const HFC_EDITOR = {
     fc_timeline_history_empty: '{id} has no recorded state in the last {n} h',
     fc_months_energy: 'Electricity counter', fc_months_heat: 'Heat counter', fc_months_months: 'Months',
     fc_months_energy_missing: 'no electricity counter with statistics: give one in YAML (tile_sources: energy)',
+    fc_months_energy_fewer: '{id} only, but the heat adds up {n} counters: if each unit has its own electricity counter, give energy as a list as well (tile_sources: energy)',
     fc_months_heat_missing: 'no heat counter with statistics: give one in YAML (tile_sources: heat)',
     fc_months_heat_parts: '{id} (heating + hot water) · ok', fc_months_heat_env: '{id} · environmental energy plus electricity, marked ≈',
     fc_months_months_none: 'no complete month in the statistics yet', fc_months_months_ok: '{n} months · ok',
@@ -3559,6 +3560,7 @@ const HFC_EDITOR = {
     fc_timeline_history_empty: '{id} hat in den letzten {n} h keinen aufgezeichneten Zustand',
     fc_months_energy: 'Stromzähler', fc_months_heat: 'Wärmezähler', fc_months_months: 'Monate',
     fc_months_energy_missing: 'kein Stromzähler mit Statistik: einen in YAML angeben (tile_sources: energy)',
+    fc_months_energy_fewer: 'nur {id}, die Wärme zählt aber {n} Zähler zusammen: hat jedes Gerät einen eigenen Stromzähler, auch energy als Liste angeben (tile_sources: energy)',
     fc_months_heat_missing: 'kein Wärmezähler mit Statistik: einen in YAML angeben (tile_sources: heat)',
     fc_months_heat_parts: '{id} (Heizen + Warmwasser) · ok', fc_months_heat_env: '{id} · Umweltenergie plus Strom, mit ≈ markiert',
     fc_months_months_none: 'noch kein vollständiger Monat in der Statistik', fc_months_months_ok: '{n} Monate · ok',
@@ -10158,8 +10160,15 @@ class HeatpumpFlowCard extends HTMLElement {
       const wrong = (...keys) => keys.flatMap((key) => [...tile(key).filter((id) => !total(id)), hfcSourceLost(c, this._hass, key)]).find(Boolean)
         || keys.flatMap(tile)[0];
       const energy = tile('energy'); const noEnergy = wrong('energy');
-      add('months', 'energy', fits(energy) ? 'ok' : 'fail', fits(energy) ? 'ok' : counter(noEnergy), { id: fits(energy) ? energy.join(' + ') : noEnergy });
       const heat = tile('heat'); const parts = ['heat_heating', 'heat_dhw'].map(tile); const env = tile('env_energy');
+      // A heat counter given as a list in tile_sources (one per unit of a cascade) while the electricity is fewer counters: the
+      // months divide the heat of all units by the electricity of some (#427). A hint, since one meter may cover all units.
+      const listed = (key) => (Array.isArray(c.tile_sources?.[key]) || Array.isArray(c.tile_sources?.[key]?.total) ? tile(key).length : 0);
+      const used = fits(heat) ? ['heat'] : parts.every(fits) ? ['heat_heating', 'heat_dhw'] : fits(env) ? ['env_energy'] : [];
+      const units = Math.max(0, ...used.map(listed));
+      if (!fits(energy)) add('months', 'energy', 'fail', counter(noEnergy), { id: noEnergy });
+      else if (units > energy.length) add('months', 'energy', 'warn', 'fewer', { id: energy.join(' + '), n: units });
+      else add('months', 'energy', 'ok', 'ok', { id: energy.join(' + ') });
       if (fits(heat)) add('months', 'heat', 'ok', 'ok', { id: heat.join(' + ') });
       else if (parts.every(fits)) add('months', 'heat', 'ok', 'parts', { id: parts.flat().join(' + ') });
       else if (fits(env)) add('months', 'heat', 'warn', 'env', { id: env.join(' + ') });

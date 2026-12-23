@@ -37,12 +37,13 @@ The percentage says how complete a preset is, not how well it was tested: see th
 | [`thz`](#thz) | 100 % | – | `dhw_top` | 18 of 49 | 8 of 32 | yes | yes | – |
 | [`ebusd`](#ebusd) | 100 % | – | `hc_return` | 20 of 49 | 8 of 32 | yes | – | – |
 | [`vaillant_ebus`](#vaillant_ebus) | 100 % | – | `hc_return` | 22 of 49 | 13 of 32 | yes | yes | – |
-| [`arotherm_ebusd`](#arotherm_ebusd) | 100 % | – | `hc_return` | 27 of 49 | 20 of 32 | yes | yes | – |
+| [`arotherm_ebusd`](#arotherm_ebusd) | 100 % | – | `hc_return` | 30 of 49 | 20 of 32 | yes | yes | – |
 | [`samsung`](#samsung) | 100 % | – | `hc_return`, `hc_pump` | 11 of 49 | 4 of 32 | yes | – | – |
 | [`ehs_sentinel`](#ehs_sentinel) | 100 % | – | `hc_flow`, `hc_return`, `hc_pump` | 17 of 49 | 12 of 32 | yes | – | – |
 | [`espaltherma`](#espaltherma) | 92 % | `hc_pump` | `hc_flow`, `hc_return` | 14 of 49 | 9 of 32 | yes | – | – |
 | [`daikin_altherma4`](#daikin_altherma4) | 100 % | – | `hc_return`, `hc_pump` | 12 of 49 | 0 of 32 | yes | yes | – |
 | [`nibe`](#nibe) | 80 % | `hc_return`, `hc_pump` | `power`, `heat`, `volume`, `dhw_target`, `hc_flow` | 9 of 49 | 0 of 32 | yes | – | – |
+| [`hbs_bridge`](#hbs_bridge) | 66 % | `dhw_target`, `hc_flow`, `hc_return`, `hc_pump`, `room` | – | 5 of 49 | 0 of 32 | – | yes | – |
 
 ## Languages
 
@@ -377,14 +378,12 @@ Vaillant aroTHERM / Saunier Duval GeniaAir (arotherm-genia-ebusd). Core fields 1
 | Area | Mapped | Shown without its own entity | Not mapped, with reason | Open |
 |---|---|---|---|---|
 | Heat pump | **`mode`**, **`compressor`**, `fan_speed`, `defrost`, **`power`**, **`heat`**, **`flow`**, **`return`**, **`volume`**, `source_in`, `system_pressure`, **`outdoor`**, `heater` | **`valve`** | – | `status`, `source_volume`, `source_out`, `brine_pressure`, `pv_boost` |
-| Tanks | **`dhw_top`**, **`dhw_target`**, `dhw_mode`, `circulation`, `solar_collector`, `solar_pump` | – | `dhw_bottom`, `buffer_top` | `dhw_middle`, `dhw_heater`, `buffer_middle`, `buffer_bottom`, `buffer_mode`, `buffer_heater` |
+| Tanks | **`dhw_top`**, `dhw_bottom`, **`dhw_target`**, `dhw_mode`, `circulation`, `buffer_top`, `buffer_bottom`, `solar_collector`, `solar_pump` | – | – | `dhw_middle`, `dhw_heater`, `buffer_middle`, `buffer_mode`, `buffer_heater` |
 | Heating circuit | **`hc_flow`**, `hc_setpoint`, **`hc_pump`**, **`room`**, `room_target`, `program` | `hc_mixer` | **`hc_return`** | `hc_mode`, `hc_volume`, `hc_curve_offset` |
 | Details | `hours`, `starts_total`, `aux_hours`, `energy_total`, `compressor_speed`, `evap_temp`, `cond_temp`, `suction_temp`, `hot_gas`, `liquid_temp`, `high_pressure`, `eev`, `superheat`, `subcooling` | – | `env_energy`, `heat_total` | `low_pressure`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` |
 
 Not mapped:
 
-- `buffer_top`: The VR 70 sensors S1 to S6 sit where the installer wired them; which one is the buffer or the tank bottom depends on the hydraulic scheme.
-- `dhw_bottom`: See buffer_top: a VR 70 sensor whose position depends on the installation.
 - `hc_return`: The controller reports no measured return temperature per circuit.
 - `heat_total`: The integration counts heat per use only (energy_thermal_hc, energy_thermal_hwc); heat_total and the heat tile read one entity, so the two counters are the heat_heating and heat_dhw tiles instead.
 - `env_energy`: Environmental yield exists per use (energy_env_yield_hc, energy_env_yield_hwc) and as the controller's yield total (bass3_yield_total, kWh); its relation to the electricity counter of both units is not documented, so it is not mapped.
@@ -512,6 +511,24 @@ Not mapped:
 - `defrost`: A defrost is reported only as alarm 183 (alarm-45001), not as a state of its own; the alarm is excluded from the error chip.
 - `dhw_target`: The water heater entity holds start and stop temperatures (target_temp_low, target_temp_high), no single target.
 - `hc_flow`: BT2 is the supply of climate system 1 and already the heat pump flow; the card draws it as a direct circuit.
+
+### hbs_bridge
+
+Hisense Hi-Therma / Hitachi airH2O 400 (HBS Bridge). Core fields 66 %, stat tiles: –.
+
+| Area | Mapped | Shown without its own entity | Not mapped, with reason | Open |
+|---|---|---|---|---|
+| Heat pump | **`compressor`**, `defrost`, **`power`**, **`heat`**, **`flow`**, **`return`**, **`volume`**, **`outdoor`**, **`valve`**, `heater` | **`mode`** | `source_volume`, `source_in`, `source_out`, `brine_pressure` | `status`, `fan_speed`, `system_pressure`, `pv_boost` |
+| Tanks | **`dhw_top`**, `dhw_heater` | – | – | `dhw_middle`, `dhw_bottom`, **`dhw_target`**, `dhw_mode`, `circulation`, `buffer_top`, `buffer_middle`, `buffer_bottom`, `buffer_mode`, `buffer_heater`, `solar_collector`, `solar_pump` |
+| Heating circuit | `hc_mode` | – | – | **`hc_flow`**, **`hc_return`**, `hc_setpoint`, **`hc_pump`**, `hc_volume`, `hc_curve_offset`, `hc_mixer`, **`room`**, `room_target`, `program` |
+| Details | `compressor_speed` | – | – | `hours`, `starts_total`, `aux_hours`, `energy_total`, `env_energy`, `heat_total`, `evap_temp`, `cond_temp`, `suction_temp`, `hot_gas`, `liquid_temp`, `low_pressure`, `high_pressure`, `eev`, `superheat`, `subcooling`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` |
+
+Not mapped:
+
+- `source_volume`: Air-to-water units only.
+- `source_in`: Air-to-water units only; the outdoor air is mapped as outdoor.
+- `source_out`: Air-to-water units only.
+- `brine_pressure`: Air-to-water units only.
 
 ## Improving a number
 

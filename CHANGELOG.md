@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0-beta.4 – 2026-12-23
+- Add a `hbs_bridge` preset for Hisense Hi-Therma and Hitachi airH₂O 400 heat pumps through HBS Bridge (MQTT discovery, #607). It finds the bridge's entities by their unique id, so renamed entities still map.
+- Presets: `arotherm_ebusd` maps the controller's own buffer and lower tank probes once they read a temperature (integration 1.5.0), `daikin_altherma4` takes power and heat with the backup heater from integration 0.8.0 on, and the hint for a counter without statistics names state class `total` as well as `total_increasing` (#762).
+- Details, energy signature and run comparison open the same way on every width: Details, Energy signature and Compare runs stand in one row, each button shows whether its view is open, a second press or Esc closes it, and the building section folds like the other sections. A tap on a building tile opens the energy signature, a tap on the last heating run its comparison, unless the tile has its own tap action (#764; #763 plans one kind of panel for all three for 0.25.0).
+
 ## 0.24.0-beta.3 – 2026-12-23
 - Energy signature: with too few heating days the check in the editor and the diagnostic report say how many days were left out and why, for example a cooling counter or outdoor sensor without daily values (#427, rmalbrecht).
 - `tile_sources` takes a list of counters, for example one per unit of a cascade, and adds them up: in the tiles, the COP, trends, the cost, the COP per month and the energy signature of the building (#427, buliwyf42). A day or month on which one of them has no statistics is left out.

@@ -1,1 +1,0 @@
-- COP per month: when `tile_sources` gives the heat as a list of counters but the electricity as fewer, the check in the editor and the diagnostic report say so, since the months then divide the heat of all units by the electricity of some (#427).

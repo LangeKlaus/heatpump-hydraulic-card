@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0-beta.5 – 2026-12-24
+- COP per month: when `tile_sources` gives the heat as a list of counters but the electricity as fewer, the check in the editor and the diagnostic report say so, since the months then divide the heat of all units by the electricity of some (#427).
+- Indoor unit or hydraulic station: `indoor_unit_pump: false` draws the primary pump between the heat pump and the frame, which then leaves out the pump and its labels. The Vaillant presets start with it, since the hydraulic station of an aroTHERM holds the valve and the backup heater but not the pump (#173, buliwyf42).
+- Solarfocus: draw the outdoor unit as a VampAir monoblock by default (`unit_style: vampair`), instead of the generic fan (#761, rolkun).
+
 ## 0.24.0-beta.4 – 2026-12-23
 - Add a `hbs_bridge` preset for Hisense Hi-Therma and Hitachi airH₂O 400 heat pumps through HBS Bridge (MQTT discovery, #607). It finds the bridge's entities by their unique id, so renamed entities still map.
 - Presets: `arotherm_ebusd` maps the controller's own buffer and lower tank probes once they read a temperature (integration 1.5.0), `daikin_altherma4` takes power and heat with the backup heater from integration 0.8.0 on, and the hint for a counter without statistics names state class `total` as well as `total_increasing` (#762).

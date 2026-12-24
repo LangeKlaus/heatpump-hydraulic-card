@@ -52,15 +52,15 @@ English is the reference. A text without a translation shows in English.
 | Language | Card texts | Editor |
 |---|---|---|
 | Deutsch (`de`) | 100 % | 100 % |
-| Polski (`pl`) | 66 % (102 missing) | 56 % (214 missing) |
-| Slovenčina (`sk`) | 77 % (68 missing) | 67 % (160 missing) |
-| Čeština (`cs`) | 77 % (68 missing) | 67 % (160 missing) |
-| Nederlands (`nl`) | 77 % (68 missing) | 67 % (160 missing) |
-| Lietuvių (`lt`) | 77 % (67 missing) | 67 % (160 missing) |
-| Türkçe (`tr`) | 77 % (69 missing) | 67 % (160 missing) |
-| Slovenščina (`sl`) | 72 % (83 missing) | 62 % (184 missing) |
-| Magyar (`hu`) | 91 % (25 missing) | 87 % (63 missing) |
-| 日本語 (`ja`) | 76 % (71 missing) | 65 % (169 missing) |
+| Polski (`pl`) | 66 % (102 missing) | 55 % (218 missing) |
+| Slovenčina (`sk`) | 77 % (68 missing) | 66 % (164 missing) |
+| Čeština (`cs`) | 77 % (68 missing) | 66 % (164 missing) |
+| Nederlands (`nl`) | 77 % (68 missing) | 66 % (164 missing) |
+| Lietuvių (`lt`) | 77 % (67 missing) | 66 % (164 missing) |
+| Türkçe (`tr`) | 77 % (69 missing) | 66 % (164 missing) |
+| Slovenščina (`sl`) | 72 % (83 missing) | 62 % (188 missing) |
+| Magyar (`hu`) | 91 % (25 missing) | 86 % (67 missing) |
+| 日本語 (`ja`) | 76 % (71 missing) | 65 % (173 missing) |
 
 ## Details per preset
 

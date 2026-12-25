@@ -3491,7 +3491,7 @@ const HFC_EDITOR = {
     sg_ready: 'SG-Ready / utility lock state (1–4 or text)',
     dhw_enabled: 'Hot water switched on (the state "off" stops the hot-water rule of the preset)', dhw_once: 'One-time hot-water charge (on/off)',
     dhw_top: 'DHW tank top (°C)', dhw_middle: 'DHW tank middle (°C)', dhw_bottom: 'DHW tank bottom (°C)', dhw_target: 'DHW target (°C)', dhw_mode: 'DHW mode (state text)',
-    dhw_pump_state: 'Charging pump running (on/off; default: while the tank charges)', circulation: 'Circulation pump running (on/off)', circulation_start: 'Circulation window starts', circulation_end: 'Circulation window ends', circulation_schedule: 'Circulation schedule (next change)', dhw_loss_sensor: 'DHW standby-loss measurement (°C)', buffer_top: 'Buffer top (°C)', buffer_middle: 'Buffer middle (°C)', buffer_bottom: 'Buffer bottom (°C)', buffer_mode: 'Buffer mode (state text)',
+    dhw_pump_state: 'Charging pump running (on/off; default: while the tank charges)', fws_pump_state: 'Fresh-water station pump running (on/off)', circulation: 'Circulation pump running (on/off)', circulation_start: 'Circulation window starts', circulation_end: 'Circulation window ends', circulation_schedule: 'Circulation schedule (next change)', dhw_loss_sensor: 'DHW standby-loss measurement (°C)', buffer_top: 'Buffer top (°C)', buffer_middle: 'Buffer middle (°C)', buffer_bottom: 'Buffer bottom (°C)', buffer_mode: 'Buffer mode (state text)',
     hc_flow: 'Circuit flow temperature (°C)', hc_return: 'Circuit return temperature (°C)', hc_setpoint: 'Circuit flow target (°C)',
     hc_mode: 'Circuit mode (state text)', hc_pump: 'Circuit pump running (on/off)', hc_volume: 'Flow rate of the heating circuit (l/h or l/min, circuit pump)', hc_curve_offset: 'Heating curve shift (K)', hc_mixer: 'Mixer position or share (%, shown as reported)', hc_mixer_opening: 'Mixer motor opening (on/off)', hc_mixer_closing: 'Mixer motor closing (on/off)', hc_pressure: 'Heating circuit pressure (bar)', brine_pressure: 'Brine circuit pressure (bar)',
     cutout_high_pressure: 'High-pressure cut-outs (count of events, not a pressure)', cutout_low_pressure: 'Low-pressure cut-outs (count of events, not a pressure)', cutout_temperature: 'Temperature cut-outs (count of events, not a temperature)',
@@ -3685,7 +3685,7 @@ const HFC_EDITOR = {
     sg_ready: 'SG-Ready / EVU-Sperre (1–4 oder Text)',
     dhw_enabled: 'Warmwasser eingeschaltet (Zustand „off“ sperrt die Warmwasser-Regel des Presets)', dhw_once: 'Einmalige Warmwasserladung (ein/aus)',
     dhw_top: 'WW-Speicher oben (°C)', dhw_middle: 'WW-Speicher Mitte (°C)', dhw_bottom: 'WW-Speicher unten (°C)', dhw_target: 'WW-Soll (°C)', dhw_mode: 'WW-Betriebsart (Statustext)',
-    dhw_pump_state: 'Ladepumpe läuft (ein/aus; Standard: während der Speicher lädt)', circulation: 'Zirkulationspumpe läuft (ein/aus)', circulation_start: 'Zirkulationsfenster beginnt', circulation_end: 'Zirkulationsfenster endet', circulation_schedule: 'Zirkulations-Zeitplan (nächster Wechsel)', dhw_loss_sensor: 'Messsensor WW-Standbyverlust (°C)', buffer_top: 'Puffer oben (°C)', buffer_middle: 'Puffer Mitte (°C)', buffer_bottom: 'Puffer unten (°C)', buffer_mode: 'Puffer-Betriebsart (Statustext)',
+    dhw_pump_state: 'Ladepumpe läuft (ein/aus; Standard: während der Speicher lädt)', fws_pump_state: 'Pumpe der Frischwasserstation läuft (ein/aus)', circulation: 'Zirkulationspumpe läuft (ein/aus)', circulation_start: 'Zirkulationsfenster beginnt', circulation_end: 'Zirkulationsfenster endet', circulation_schedule: 'Zirkulations-Zeitplan (nächster Wechsel)', dhw_loss_sensor: 'Messsensor WW-Standbyverlust (°C)', buffer_top: 'Puffer oben (°C)', buffer_middle: 'Puffer Mitte (°C)', buffer_bottom: 'Puffer unten (°C)', buffer_mode: 'Puffer-Betriebsart (Statustext)',
     hc_flow: 'Heizkreis-Vorlauf (°C)', hc_return: 'Heizkreis-Rücklauf (°C)', hc_setpoint: 'Heizkreis-Vorlauf-Soll (°C)',
     hc_mode: 'Heizkreis-Betriebsart (Statustext)', hc_pump: 'Heizkreispumpe läuft (ein/aus)', hc_volume: 'Volumenstrom Heizkreis (l/h oder l/min, Heizkreispumpe)', hc_curve_offset: 'Heizkurven-Verschiebung (K)', hc_mixer: 'Mischer-Stellung oder -Anteil (%, wird angezeigt wie gemeldet)', hc_mixer_opening: 'Mischermotor öffnet (ein/aus)', hc_mixer_closing: 'Mischermotor schließt (ein/aus)', hc_pressure: 'Heizkreis-Druck (bar)', brine_pressure: 'Solekreis-Druck (bar)',
     cutout_high_pressure: 'Hochdruck-Abschaltungen (Anzahl der Ereignisse, kein Druck)', cutout_low_pressure: 'Niederdruck-Abschaltungen (Anzahl der Ereignisse, kein Druck)', cutout_temperature: 'Temperatur-Abschaltungen (Anzahl der Ereignisse, keine Temperatur)',
@@ -5319,7 +5319,7 @@ const hfcCompressorOn = (s) => ['on', 'true', 'open', 'ein', 'running', 'startin
 const HFC_ENTITY_GROUPS = {
   sec_hp: ['mode', 'status', 'compressor', 'fan_speed', 'fan_speed_2', 'defrost', 'power', 'heat', 'flow', 'return', 'volume', 'primary_pump_state', 'system_pressure', 'source_volume', 'source_in', 'source_out', 'brine_pressure', 'outdoor', 'valve', 'heater', 'indoor_unit_power', 'tray_heater', 'tray_temp', 'pv_boost', 'sg_ready'],
   sec_boiler: ['boiler_state', 'boiler_power', 'boiler_flow'],
-  sec_storage: ['dhw_top', 'dhw_middle', 'dhw_bottom', 'dhw_target', 'dhw_mode', 'dhw_enabled', 'dhw_once', 'dhw_pump_state', 'circulation', 'circulation_start', 'circulation_end', 'circulation_schedule', 'dhw_loss_sensor', 'dhw_heater', 'dhw_heater_top', 'dhw_heater_middle', 'dhw_heater_bottom', 'buffer_top', 'buffer_middle', 'buffer_bottom', 'buffer_mode', 'buffer_heater', 'buffer_heater_top', 'buffer_heater_middle', 'buffer_heater_bottom', 'bypass_valve', 'series_buffer_top', 'series_buffer_middle', 'series_buffer_bottom', 'solar_collector', 'solar_pump'],
+  sec_storage: ['dhw_top', 'dhw_middle', 'dhw_bottom', 'dhw_target', 'dhw_mode', 'dhw_enabled', 'dhw_once', 'dhw_pump_state', 'fws_pump_state', 'circulation', 'circulation_start', 'circulation_end', 'circulation_schedule', 'dhw_loss_sensor', 'dhw_heater', 'dhw_heater_top', 'dhw_heater_middle', 'dhw_heater_bottom', 'buffer_top', 'buffer_middle', 'buffer_bottom', 'buffer_mode', 'buffer_heater', 'buffer_heater_top', 'buffer_heater_middle', 'buffer_heater_bottom', 'bypass_valve', 'series_buffer_top', 'series_buffer_middle', 'series_buffer_bottom', 'solar_collector', 'solar_pump'],
   sec_hc: ['hc_flow', 'hc_return', 'hc_setpoint', 'hc_mode', 'hc_pump', 'hc_curve_offset', 'hc_mixer', 'hc_mixer_opening', 'hc_mixer_closing', 'hc_volume', 'hc_volume_after', 'hc_pressure', 'room', 'room_target', 'room_humidity', 'dew_point', 'program', 'heating_limit'],
   // The room of circuit 1 uses room/room_target; circuits 2 to 6 use their numbered keys in the shared house overview.
   sec_hc2: ['hc2_flow', 'hc2_return', 'hc2_setpoint', 'hc2_mode', 'hc2_pump', 'hc2_curve_offset', 'hc2_mixer', 'hc2_mixer_opening', 'hc2_mixer_closing', 'hc2_volume', 'hc2_volume_after', 'hc2_room', 'hc2_room_target', 'hc2_room_humidity', 'hc2_dew_point', 'hc2_heating_limit'],
@@ -5348,6 +5348,9 @@ const HFC_TANK_HEATERS = ['dhw_heater', 'dhw_heater_top', 'dhw_heater_middle', '
 // Right-wall port heights are shared by pipe routing, the coil and the heater mounts.
 const HFC_SOLAR_PORTS = { flow: 150, return: 166 };
 const HFC_STATION_PORTS = { flow: 206, return: 226 };
+// With a pump of its own (fws_pump_state) the station stands further right, so that the pump fits on its flow pipe: the station keeps its
+// right edge and gets narrower, the pump sits 18 units from the wall.
+const HFC_FWS_PUMP = { x: 658, r: 11, station: 676, width: 32 };
 // A fresh-water station on the separate hot-water tank (dhw_type: fresh_water_tank, #414) enters its right wall below the solar ports, where
 // a tank with a station has no circulation loop.
 const HFC_TANK_STATION_PORTS = { flow: 192, return: 212 };
@@ -5389,7 +5392,7 @@ const HFC_KEY_KINDS = Object.fromEntries(Object.entries({
   counter: ['starts_total', 'starts_today', 'aux_starts', 'cutout_high_pressure', 'cutout_low_pressure', 'cutout_temperature'],
   ratio: ['cop_heating_today', 'cop_dhw_today'],
   speed: ['compressor', 'fan_speed', 'fan_speed_2', 'compressor_speed'],
-  onoff: ['defrost', 'circulation', 'dhw_once', 'hc_pump', 'primary_pump_state', 'dhw_pump_state', 'hc_mixer_opening', 'hc_mixer_closing', 'solar_pump', 'bypass_valve'],
+  onoff: ['defrost', 'circulation', 'dhw_once', 'hc_pump', 'primary_pump_state', 'dhw_pump_state', 'fws_pump_state', 'hc_mixer_opening', 'hc_mixer_closing', 'solar_pump', 'bypass_valve'],
   onoff_power: ['heater', 'tray_heater', 'boiler_state', ...HFC_TANK_HEATERS, 'pv_boost'],
   valve: ['valve'],
   text: ['mode', 'status', 'dhw_mode', 'dhw_enabled', 'buffer_mode', 'hc_mode', 'program', 'sg_ready'],
@@ -8431,6 +8434,9 @@ class HeatpumpFlowCard extends HTMLElement {
       // Further rooms below the circuits (#392): their names, only with the option.
       ...(rooms.length ? { rooms: rooms.map((r) => r.name).join('|') } : {}),
       circ: ['circulation', 'circulation_start', 'circulation_end', 'circulation_schedule'].some((key) => this._has(key)),
+      // The pump of a fresh-water station beside the storage or the hot-water tank, drawn with its own state entity. Only with the
+      // variant, so the signature of every other drawing stays as it was.
+      ...(!station && ((combined && dhwType === 'fresh_water') || dhwType === 'fresh_water_tank') && this._has('fws_pump_state') ? { fwsPump: true } : {}),
       // A charging pump on the hot-water flow: switched on in the configuration, or by its own state entity.
       dhwPump: dhw && !station && (!!this._config.dhw_pump || this._has('dhw_pump_state')),
       // The circulation loop from the top of the hot-water tank to the house and back through its pump, drawn with the
@@ -8690,8 +8696,9 @@ class HeatpumpFlowCard extends HTMLElement {
               <text class="small" id="t-valve" x="432" y="198" data-prio="room" data-rank="6"${rlDhw + 22 < 210 ? ' data-avoid="p-rl-dhw" data-alt="412 end"' : ''}></text>
             </g>`}
             ${/* The pipes to a station beside the storage or the hot-water tank go under the tank and the station, which cover their round ends. */ ''}
-            ${P.dhwType === 'fresh_water' && P.combined ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H654`)}${pipePair('fws-b', `M640 ${HFC_STATION_PORTS.return} H654`)}` : ''}
-            ${P.dhwType === 'fresh_water_tank' ? `${pipePair('fws-a', `M640 ${HFC_TANK_STATION_PORTS.flow} H654`)}${pipePair('fws-b', `M640 ${HFC_TANK_STATION_PORTS.return} H654`)}` : ''}
+            ${P.dhwType === 'fresh_water' && P.combined ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', `M640 ${HFC_STATION_PORTS.return} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}` : ''}
+            ${P.dhwType === 'fresh_water_tank' ? `${pipePair('fws-a', `M640 ${HFC_TANK_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', `M640 ${HFC_TANK_STATION_PORTS.return} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}` : ''}
+            ${P.fwsPump ? this._fwsPumpSvg(P.dhwType === 'fresh_water_tank' ? HFC_TANK_STATION_PORTS.flow : HFC_STATION_PORTS.flow) : ''}
             <g class="tap" ${de(['dhw_top', 'dhw_middle', 'dhw_bottom'].find((k) => e[k]) || 'dhw_top')}>
               ${P.combined ? `<text class="tank-title" x="580" y="30" text-anchor="middle" data-fit="270">${this._esc(i.combined_tank)}</text>
               <rect class="tank" id="cs-tank" x="520" y="40" width="120" height="480" rx="26" fill="url(#g-cs)"/>
@@ -8701,8 +8708,8 @@ class HeatpumpFlowCard extends HTMLElement {
               <rect class="tank" x="520" y="40" width="120" height="200" rx="26" fill="url(#g-dhw)"/>`}
               ${P.dhwType === 'coil' ? `<path class="coil" id="coil" d="${coilPath}"/>` : ''}
               ${P.dhwType === 'tank_in_tank' ? `<rect class="inner-tank" id="inner-tank" x="540" y="72" width="80" height="${CZ.y(260) - 72}" rx="18"/>` : ''}
-              ${P.dhwType === 'fresh_water' ? `${this._stationArt(652, HFC_STATION_PORTS.flow - 10, 56, HFC_STATION_PORTS.return - HFC_STATION_PORTS.flow + 20)}` : ''}
-              ${P.dhwType === 'fresh_water_tank' ? this._tankStationSvg() : ''}
+              ${P.dhwType === 'fresh_water' ? `${this._stationArt(P.fwsPump ? HFC_FWS_PUMP.station : 652, HFC_STATION_PORTS.flow - 10, P.fwsPump ? HFC_FWS_PUMP.width : 56, HFC_STATION_PORTS.return - HFC_STATION_PORTS.flow + 20)}` : ''}
+              ${P.dhwType === 'fresh_water_tank' ? this._tankStationSvg(P.fwsPump) : ''}
               ${P.condenser ? '<path class="coil" id="coil-cond" d="M520 336 H546 L528 354 H546 L528 372 H546 L528 390 H546 L528 408 H546 L528 426 H546 L528 444 H546 L528 462 H546 L528 480 H520"/>' : ''}
               <text class="tank-temp${equalDhw}" id="t-dhw-top" x="580" y="${CZ.y(112)}" text-anchor="middle"></text>
               <text class="small${P.combined ? ' on-tank' : ''}" id="t-dhw-mode" x="580" y="${CZ.y(262)}" text-anchor="middle" data-fit="164"${P.combined || (P.circ && this._config.circulation_pump_name) ? '' : ' data-wide="508 start 240"'} data-prio="room" data-rank="3"></text>
@@ -9789,7 +9796,7 @@ class HeatpumpFlowCard extends HTMLElement {
       case 'circulation_schedule': return known ? this._circulationProgram() || (this._on(key) ? i.run_on : i.run_off) : '–';
       case 'compressor': case 'fan_speed': case 'fan_speed_2': return known && Number.isFinite(this._n(key)) ? this._fmtState(key) : onOff(hfcCompressorOn(this._s(key)));
       case 'pv_boost': return watts ? power(this._w(key)) : onOff(this._pvBoost());
-      case 'hc_pump': case 'primary_pump_state': case 'dhw_pump_state': case 'solar_pump': case 'circulation': return onOff(this._pumpOn(key));
+      case 'hc_pump': case 'primary_pump_state': case 'dhw_pump_state': case 'fws_pump_state': case 'solar_pump': case 'circulation': return onOff(this._pumpOn(key));
       default:
     }
     const kind = hfcKindOf(key);
@@ -10620,9 +10627,16 @@ class HeatpumpFlowCard extends HTMLElement {
   // Fresh-water station on the separate hot-water tank (dhw_type: fresh_water_tank, #414): the tank holds heating water, charged through
   // the diverter valve like a tank with a coil, and the station beside its right wall heats the tap water from it. 40 units wide, it
   // keeps the room up to the house, whose room list reaches its left wall at 720. The tap side is not drawn.
-  _tankStationSvg() {
+  _tankStationSvg(withPump) {
     const { flow, return: back } = HFC_TANK_STATION_PORTS;
-    return this._stationArt(652, flow - 10, 40, back - flow + 20);
+    return withPump ? this._stationArt(HFC_FWS_PUMP.station, flow - 10, HFC_FWS_PUMP.width, back - flow + 20) : this._stationArt(652, flow - 10, 40, back - flow + 20);
+  }
+
+  // The pump of the fresh-water station on the flow pipe between the storage wall and the station (fws_pump_state).
+  _fwsPumpSvg(y) {
+    const { x, r } = HFC_FWS_PUMP;
+    return `<g class="tap" ${this._e.fws_pump_state ? `data-entity="${this._esc(this._e.fws_pump_state)}"` : ''}><circle class="pump" id="fws-pump" cx="${x}" cy="${y}" r="${r}"/>
+      <g class="impeller" id="impeller-fws" style="transform-origin:${x}px ${y}px"><path d="M${x} ${y - 9} L${x + 4.5} ${y} L${x - 4.5} ${y}Z M${x} ${y + 9} L${x - 4.5} ${y} L${x + 4.5} ${y}Z" class="imp"/></g></g>`;
   }
 
   // Without a hot-water tank: the fresh-water station stands on the parallel buffer and draws from its top. There is no diverter
@@ -13303,6 +13317,8 @@ class HeatpumpFlowCard extends HTMLElement {
       circulation: !!P.circLine && this._on('circulation'),
       dhwPump: !!P.dhwPump && (this._has('dhw_pump_state') && !['unavailable', 'unknown'].includes(String(this._s('dhw_pump_state')).toLowerCase())
         ? this._pumpOn('dhw_pump_state') : flowDhw),
+      // The station pump follows its own state; without a state entity it is not drawn.
+      fwsPump: !!P.fwsPump && this._pumpOn('fws_pump_state'),
       solar, circuits, pipes,
     };
   }
@@ -13449,6 +13465,7 @@ class HeatpumpFlowCard extends HTMLElement {
     // The primary pump's speed follows the flow rate, so a sniffing pump with a few l/h turns slowly.
     this._cls('impeller-primary', F.primaryPump);
     if (P.dhwPump) this._cls('impeller-dhw', F.dhwPump);
+    if (P.fwsPump) this._cls('impeller-fws', F.fwsPump);
     if (P.circLine) {
       // Tap water: hot from the top of the tank, a little cooler on its way back.
       const tTap = this._n('dhw_top');

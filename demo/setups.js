@@ -1517,4 +1517,18 @@ setups.push({
   config: { preset: 'hbs_bridge', title: 'Hi-Therma', hc_type: 'underfloor' },
 });
 
+// Pump of the fresh-water station (fws_pump_state): drawn on the flow pipe between the tank and the station (appended, so earlier demos keep their index).
+setups.push({
+  name: 'Combined storage, fresh-water station with pump', sub: 'no preset: layered tank, fresh-water station with its own pump (fws_pump_state)',
+  states: (s) => ({ ...combinedStates(s), 'binary_sensor.cs_fws_pump': s === 'idle' ? 'off' : 'on' }),
+  config: { ...combinedSetup.config, dhw_type: 'fresh_water', hc_type: 'underfloor', entities: { ...combinedSetup.config.entities, fws_pump_state: 'binary_sensor.cs_fws_pump' } },
+});
+const stationTankSetup = setups.find((s) => s.name === 'Fresh-water station on the hot-water tank');
+setups.push({
+  name: 'Fresh-water station on the hot-water tank with pump', sub: 'ViCare, station on the hot-water tank with its own pump (fws_pump_state)',
+  states: (s) => ({ ...stationTankSetup.states(s), 'binary_sensor.fws_pump': s === 'idle' ? 'off' : 'on' }),
+  registry: stationTankSetup.registry,
+  config: { ...stationTankSetup.config, entities: { ...stationTankSetup.config.entities, fws_pump_state: 'binary_sensor.fws_pump' } },
+});
+
 const scenarios = [['heat', 'Heating'], ['dhw', 'Hot water'], ['defrost', 'Defrost'], ['idle', 'Standby + error']];

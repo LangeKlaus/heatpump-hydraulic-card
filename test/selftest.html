@@ -9937,6 +9937,25 @@
     check(hfcKindOf('dhw_pump_state') === 'onoff', 'dhw_pump_state is an on/off key');
     card.remove();
 
+    // Pump of the fresh-water station (fws_pump_state): drawn only with the key, the station then stands further right.
+    const fwsCfg = { ...cfg, storage: 'combined', dhw_type: 'fresh_water' };
+    card = mount({ ...fwsCfg, entities: ids }, hassOf(st('Room'))); await wait(20);
+    el = (id) => card.shadowRoot.getElementById(id);
+    const stationX = (c) => Math.min(...[...c.shadowRoot.querySelectorAll('rect.fws')].map((r) => r.getBoundingClientRect().left));
+    const plainX = stationX(card);
+    check(!el('impeller-fws'), 'fws_pump_state: without the key no station pump is drawn');
+    card.remove();
+    card = mount({ ...fwsCfg, entities: { ...ids, fws_pump_state: 'binary_sensor.fws_pump' } }, hassOf(st('Room', { 'binary_sensor.fws_pump': 'off' }))); await wait(20);
+    el = (id) => card.shadowRoot.getElementById(id);
+    check(el('impeller-fws') && !el('impeller-fws').classList.contains('on'), 'fws_pump_state off: the station pump is drawn and stands still');
+    card.hass = hassOf(st('Room', { 'binary_sensor.fws_pump': 'on' })); await wait(10);
+    check(el('impeller-fws').classList.contains('on'), 'fws_pump_state on turns the station pump');
+    check(!el('impeller-dhw'), 'the station pump is not the charging pump');
+    const pr = el('fws-pump').getBoundingClientRect();
+    check(stationX(card) > plainX && pr.right <= stationX(card) + 1, 'the station stands to the right of its pump, which does not overlap it');
+    check(hfcKindOf('fws_pump_state') === 'onoff', 'fws_pump_state is an on/off key');
+    card.remove();
+
     const noHouse = { ...ids, circulation: 'binary_sensor.circ' };
     card = mount({ ...cfg, circulation_pump_name: 'Wilo Yonos PICO', entities: noHouse }, hassOf(st('Room', { 'binary_sensor.circ': 'on' }))); await wait(20);
     el = (id) => card.shadowRoot.getElementById(id);

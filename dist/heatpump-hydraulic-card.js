@@ -8764,7 +8764,7 @@ class HeatpumpFlowCard extends HTMLElement {
 
           ${P.power ? `
             ${SRC.map(([id, , , d]) => `<path class="eline ${id}" d="${d}"/>`).join('')}
-            ${SRC.map(([id, , , d]) => `<path class="eflow ${id}" id="ef-${id}" d="${d}"/>`).join('')}
+            ${SRC.map(([id, , , d]) => `<path class="eflow ${id}" id="ef-${id}" d="${d}" pathLength="100"/>`).join('')}
             ${SRC.map(([id, x, label, , key]) => this._source(id, x, label, this._srcEntity(key))).join('')}` : ''}
 
           ${P.indoorUnit ? this._indoorUnitSvg(de, P) : ''}
@@ -13582,7 +13582,7 @@ class HeatpumpFlowCard extends HTMLElement {
       flow: dur / speed, fan: fanDur / speed, fan2: fan2Dur / speed, pump: pumpDur / speed, paths,
       primary: (Number.isFinite(vol) && vol > 0 ? Math.min(Math.max(800 / vol, 0.6), 30) : pumpDur) / speed,
     };
-    this.style.setProperty('--hfc-electrical', scaled(1.1));
+    this.style.setProperty('--hfc-electrical', scaled(2.4));
     this.style.setProperty('--hfc-coil', scaled(1.4));
     this.style.setProperty('--hfc-snow', scaled(1.6));
     this.style.setProperty('--hfc-vapour', scaled(2.2));
@@ -14265,11 +14265,13 @@ HeatpumpFlowCard.styles = `
   .pipe.on { stroke: var(--pc, var(--hfc-muted)); }
   .flow { fill: none; stroke: ${hfcVar('flow-dash')}; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 3 17; opacity: 0; pointer-events: none; }
   .flow.on { opacity: 1; animation: hfc-dash 1s linear infinite; }
-  .eline { fill: none; stroke-width: 4; stroke-linecap: round; opacity: .18; }
+  .eline { fill: none; stroke-width: 2.5; stroke-linecap: round; opacity: .35; }
   .eline.pv { stroke: ${hfcVar('pv')}; } .eline.bat { stroke: ${hfcVar('battery')}; } .eline.grid { stroke: ${hfcVar('grid')}; }
-  .eflow { fill: none; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 0.1 18; opacity: 0; pointer-events: none; }
+  .eflow { fill: none; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 0.1 100; opacity: 0; pointer-events: none; }
   .eflow.pv { stroke: ${hfcVar('pv')}; } .eflow.bat { stroke: ${hfcVar('battery')}; } .eflow.grid { stroke: ${hfcVar('grid')}; }
-  .eflow.on { opacity: 1; animation: hfc-edash var(--hfc-electrical, 1.1s) linear infinite; }
+  .eflow.on { opacity: 1; animation: hfc-edash var(--hfc-electrical, 2.4s) linear infinite; }
+  .eflow.bat.on { animation-delay: calc(var(--hfc-electrical, 2.4s) / -3); }
+  .eflow.grid.on { animation-delay: calc(var(--hfc-electrical, 2.4s) * -2 / 3); }
   .hop { fill: none; stroke: var(--card-background-color, #fff); stroke-width: 15; }
   .src.absent { opacity: .35; }
   .src text { font-size: calc(15px * var(--ks, 1)); paint-order: stroke; stroke: var(--card-background-color, #fff); stroke-width: 5px; stroke-linejoin: round; }
@@ -14818,9 +14820,9 @@ HeatpumpFlowCard.styles = `
   .layout-wall .controls, .layout-wall .drawer-head { opacity: 0; pointer-events: none; transition: opacity .5s; }
   .layout-wall.awake .controls, .layout-wall.awake .drawer-head { opacity: 1; pointer-events: auto; }
   /* Each dash animation moves by whole periods of its own dash pattern, so the end of a cycle matches its start (#135):
-     water 3 + 17 = 20, power dots 0.1 + 18 = 18.1, coil 5 + 9 = 14. */
+     water 3 + 17 = 20, power dot 0.1 + 100 = 100.1 (with pathLength="100"), coil 5 + 9 = 14. */
   @keyframes hfc-dash { to { stroke-dashoffset: -40; } }
-  @keyframes hfc-edash { to { stroke-dashoffset: -36.2; } }
+  @keyframes hfc-edash { to { stroke-dashoffset: -100.1; } }
   @keyframes hfc-cdash { to { stroke-dashoffset: -42; } }
   @keyframes hfc-spin { to { transform: rotate(360deg); } }
   @keyframes hfc-pulse { 50% { opacity: .35; } }

@@ -13227,6 +13227,34 @@
     phone.remove();
   }
 
+  // #775: power source flows use a single dot per normalized path with staggered animation delays
+  {
+    const cfg = {
+      power_sources: 'manual',
+      entities: {
+        mode: 'sensor.m', flow: 'sensor.fl', return: 'sensor.rt', power: 'sensor.hp',
+        pv: 'sensor.pv', battery: 'sensor.bat', grid: 'sensor.grid',
+      },
+      mode_map: { heating: 'heating', idle: 'idle' },
+    };
+    const h = hassOf(toStates({
+      'sensor.m': 'heating', 'sensor.fl': ['35', '°C'], 'sensor.rt': ['30', '°C'], 'sensor.hp': ['2970', 'W'],
+      'sensor.pv': ['2400', 'W'], 'sensor.bat': ['450', 'W'], 'sensor.grid': ['120', 'W'],
+    }));
+    const card = mount(cfg, h); await wait(20);
+    const sr = card.shadowRoot;
+    const paths = ['pv', 'bat', 'grid'].map((id) => sr.getElementById(`ef-${id}`));
+    check(paths.length === 3 && paths.every((p) => p && p.getAttribute('pathLength') === '100' && p.classList.contains('on')),
+      '#775: active power source flow paths set pathLength="100"');
+    const css = C.styles;
+    check(/\.eflow \{[^}]*stroke-dasharray:\s*0\.1\s+100\b/.test(css) && /@keyframes hfc-edash \{ to \{ stroke-dashoffset: -100\.1; \} \}/.test(css),
+      '#775: .eflow uses a single 0.1-unit dot across the 100-unit path length');
+    check(/\.eflow\.bat\.on \{[^}]*animation-delay:\s*calc\(var\(--hfc-electrical,\s*2\.4s\)\s*\/\s*-3\)/.test(css)
+      && /\.eflow\.grid\.on \{[^}]*animation-delay:\s*calc\(var\(--hfc-electrical,\s*2\.4s\)\s*\*\s*-2\s*\/\s*3\)/.test(css),
+      '#775: battery and grid flow dots are staggered by -1/3 and -2/3 of the electrical cycle');
+    card.remove();
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

@@ -2164,9 +2164,44 @@
     card.hass = hass(); await wait(5);
     check(card._sgReadyState() === 'boost', `aroTHERM: pv_boost is SG Ready boost (${card._sgReadyState()})`);
     card.remove();
-    // Only one heating circuit: a second one gets no copy of circuit 1.
+    // An installation with one heating circuit: a second one gets no copy of circuit 1, and a new card draws one.
     const two = C._resolve({ preset: 'arotherm_ebusd', hc_count: 2 }, hass()).entities;
     check(!two.hc2_flow && !two.hc2_pump && two.hc_flow === `sensor.${ctl}_vorlauftemperatur_heizkreis_1`, `aroTHERM: circuit 2 stays empty (${two.hc2_flow})`);
+    check(C.getStubConfig(hass()).hc_count === undefined, `aroTHERM: one circuit, so a new card gets no hc_count (${C.getStubConfig(hass()).hc_count})`);
+    // Integration 1.5.0: circuits 2 and 3 with zones 2 and 3, created only where they are set up. The pump of circuit 1 is a
+    // sensor, those of circuits 2 and 3 are binary sensors; a VRC 700 has no humidity for zones 2 and 3 (#547, R91g).
+    const more = [2, 3].map((n) => {
+      const ids = { flow: `sensor.${ctl}_vorlauftemperatur_heizkreis_${n}`, setpoint: `sensor.${ctl}_berechnete_vorlauf_solltemperatur_heizkreis_${n}`,
+        pump: `binary_sensor.${ctl}_pumpenstatus_heizkreis_${n}`, room: `sensor.${ctl}_raumtemperatur_zone_${n}`,
+        room_target: `sensor.${ctl}_effektive_raum_solltemperatur_zone_${n}` };
+      add(ids.flow, `hc${n}_flow_temp`, String(26 + n), '°C'); add(ids.setpoint, `hc${n}_actual_flow_temp_desired`, String(27 + n), '°C');
+      add(ids.pump, `hc${n}_pump_status`, n === 2 ? 'on' : 'off');
+      add(ids.room, `z${n}_room_temp`, String(18 + n), '°C'); add(ids.room_target, `z${n}_actual_room_temp_desired`, '20', '°C');
+      if (n === 2) {
+        ids.mixer_opening = `sensor.${ctl}_mischerbewegung_heizkreis_2`; ids.room_humidity = `sensor.${ctl}_raumluftfeuchtigkeit_zone_2`;
+        add(ids.mixer_opening, 'hc2_mixer_movement', '12'); add(ids.room_humidity, 'z2_room_humidity', '51', '%');
+      }
+      add(`select.${ctl}_betriebsart_zone_${n}`, `z${n}_op_mode`, 'auto');
+      return { n, ids };
+    });
+    const threeCfg = { preset: 'arotherm_ebusd', hc_count: 3 };
+    const three = C._resolve(threeCfg, hass()); const te = three.entities;
+    check(more.every(({ n, ids }) => Object.entries(ids).every(([k, id]) => te[`hc${n}_${k}`] === id)) && !te.hc3_mixer_opening && !te.hc3_room_humidity
+      && te.hc_flow === `sensor.${ctl}_vorlauftemperatur_heizkreis_1` && te.hc_pump === `sensor.${ctl}_pumpenstatus_heizkreis_1`
+      && te.room === `sensor.${ctl}_raumtemperatur_zone_1` && te.system_pressure === `sensor.${ctl}_anlagen_wasserdruck` && !te.hc2_pressure,
+    `aroTHERM: circuits 2 and 3 read their own flow, target, pump, mixer and zone (${te.hc2_pump} / ${te.hc3_room})`);
+    check(three.presetControls.slice(0, 4).join() === [`select.${ctl}_betriebsart_zone_1`, `select.${ctl}_betriebsart_zone_2`, `select.${ctl}_betriebsart_zone_3`,
+      `select.${ctl}_warmwasserbetriebsart`].join(), `aroTHERM: the operating mode of each zone is a quick control (${three.presetControls.join(', ')})`);
+    check(C.getStubConfig(hass()).hc_count === 3, `aroTHERM: a new card draws the three circuits of the integration (${C.getStubConfig(hass()).hc_count})`);
+    const threeFound = C._checks(threeCfg, hass(), three).map((f) => `${f.key}:${f.code}`);
+    check(!threeFound.length, `aroTHERM: three circuits pass the plausibility checks (${threeFound.join(', ')})`);
+    set(`sensor.${ou}_betriebsstatus_ausseneinheit_live_monitor`, 'heat_compressor_active');
+    const threeCard = mount(threeCfg, hass()); await wait(20);
+    const pumps = threeCard._flowModel().circuits.map((c) => !!c.pump).join();
+    check(pumps === 'true,true,false', `aroTHERM: the pumps of the circuits run on their own, sensor or binary sensor (${pumps})`);
+    const texts = [...threeCard.shadowRoot.querySelectorAll('svg text')].map((t) => t.textContent);
+    check(['28.0', '29.0'].every((v) => texts.some((t) => t.startsWith(v))), 'aroTHERM: the flow temperatures of circuits 2 and 3 are in the drawing');
+    threeCard.remove();
     check(!detects('arotherm_ebusd', { 'sensor.x_flow': '30' }, { 'sensor.x_flow': { platform: 'other', translation_key: 'flow_temp_precision' } }),
       'aroTHERM: a flow sensor of another platform is not arotherm-genia-ebusd');
   }
@@ -9916,6 +9951,24 @@
     card.remove();
     card = mount({ ...cfg, boiler_own_loop: true, entities: stove }, hassOf(st('Room', { 'binary_sensor.stove': 'on' }))); await wait(20);
     check(!card.shadowRoot.getElementById('p-boiler-vl') && card.shadowRoot.getElementById('f-boiler'), 'boiler_own_loop without a buffer: the boiler stays in series');
+    card.remove();
+    // Pump of the fresh-water station (fws_pump_state): drawn only with the key, the station then stands further right.
+    const fwsCfg = { ...cfg, storage: 'combined', dhw_type: 'fresh_water' };
+    card = mount({ ...fwsCfg, entities: ids }, hassOf(st('Room'))); await wait(20);
+    el = (id) => card.shadowRoot.getElementById(id);
+    const stationX = (c) => Math.min(...[...c.shadowRoot.querySelectorAll('rect.fws')].map((r) => r.getBoundingClientRect().left));
+    const plainX = stationX(card);
+    check(!el('impeller-fws'), 'fws_pump_state: without the key no station pump is drawn');
+    card.remove();
+    card = mount({ ...fwsCfg, entities: { ...ids, fws_pump_state: 'binary_sensor.fws_pump' } }, hassOf(st('Room', { 'binary_sensor.fws_pump': 'off' }))); await wait(20);
+    el = (id) => card.shadowRoot.getElementById(id);
+    check(el('impeller-fws') && !el('impeller-fws').classList.contains('on'), 'fws_pump_state off: the station pump is drawn and stands still');
+    card.hass = hassOf(st('Room', { 'binary_sensor.fws_pump': 'on' })); await wait(10);
+    check(el('impeller-fws').classList.contains('on'), 'fws_pump_state on turns the station pump');
+    check(!el('impeller-dhw'), 'the station pump is not the charging pump');
+    const pr = el('fws-pump').getBoundingClientRect();
+    check(stationX(card) > plainX && pr.right <= stationX(card) + 1, 'the station stands to the right of its pump, which does not overlap it');
+    check(hfcKindOf('fws_pump_state') === 'onoff', 'fws_pump_state is an on/off key');
     card.remove();
 
     const noHouse = { ...ids, circulation: 'binary_sensor.circ' };

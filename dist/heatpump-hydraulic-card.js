@@ -2107,6 +2107,8 @@ const HFC_PRESETS = {
     unit_style: 'vaillant',
     // The pump is in the outdoor unit, not in the hydraulic station (#173).
     indoor_unit_pump: false,
+    // Zones 2 and 3 bring their own room sensors (integration v1.5.0).
+    circuit_rooms: true,
     // The mode falls back to the controller's state while the outdoor unit's status code is unavailable; the card resolves
     // again when that changes, in both directions.
     dynamic: true,
@@ -2115,7 +2117,7 @@ const HFC_PRESETS = {
     entities: (p, i, ctx) => {
       const s = (tk) => ctx.key('arotherm_genia_ebusd', 'sensor', tk);
       const b = (tk) => ctx.key('arotherm_genia_ebusd', 'binary_sensor', tk);
-      const one = i.hc === 1;
+      const n = i.hc;
       const outdoorPower = s('electric_power_consumption');
       const stationPower = s('vwzio_electric_power');
       // The controller's own storage probes (HcStorageTempTop/Bottom, HwcStorageTempBottom, integration v1.5.0): off by default,
@@ -2156,15 +2158,17 @@ const HFC_PRESETS = {
         dhw_once: ctx.key('arotherm_genia_ebusd', 'switch', 'dhw_boost_switch'),
         program: ctx.key('arotherm_genia_ebusd', 'switch', 'holiday_mode_switch'),
         circulation: ctx.key('arotherm_genia_ebusd', 'calendar', 'circulation_schedule_calendar'),
-        hc_flow: one ? s('hc1_flow_temp') : undefined,
-        hc_setpoint: one ? s('hc1_actual_flow_temp_desired') : undefined,
-        hc_pump: one ? s('hc1_pump_status') : undefined,
-        // Signed mixer movement of a mixed circuit, as in the ebusd preset.
-        hc_mixer_opening: one ? s('hc1_mixer_movement') : undefined,
-        room: one ? s('z1_room_temp') : undefined,
-        room_target: one ? s('z1_actual_room_temp_desired') : undefined,
-        room_humidity: one ? s('z1_room_humidity') : undefined,
-        system_pressure: one ? s('water_pressure') : undefined,
+        // Circuits 2 and 3 with their zones (integration v1.5.0) exist only where the integration is set up for them. The pump of
+        // circuit 1 is a sensor (0/1), those of circuits 2 and 3 are binary sensors (#547, R91g).
+        hc_flow: s(`hc${n}_flow_temp`),
+        hc_setpoint: s(`hc${n}_actual_flow_temp_desired`),
+        hc_pump: s(`hc${n}_pump_status`) || b(`hc${n}_pump_status`),
+        // Signed mixer movement of a mixed circuit, as in the ebusd preset; off by default for circuits 2 and 3.
+        hc_mixer_opening: s(`hc${n}_mixer_movement`),
+        room: s(`z${n}_room_temp`),
+        room_target: s(`z${n}_actual_room_temp_desired`),
+        room_humidity: s(`z${n}_room_humidity`),
+        system_pressure: s('water_pressure'),
         solar_collector: s('solar_collector_temp'),
         solar_pump: b('solar_pump'),
         sg_ready: s('sg_ready_status'),
@@ -2225,8 +2229,8 @@ const HFC_PRESETS = {
       cool_compressor_blocked: 'blocked',
     },
     program_map: { on: 'holiday', off: 'none' },
-    // Operating mode of zone 1, hot-water mode and target, one-time charge and away mode (#547, R91g).
-    controls: (p, i, ctx) => [['select', 'z1_op_mode'], ['select', 'hwc_op_mode'], ['number', 'hwc_temp_desired'], ['switch', 'dhw_boost_switch'],
+    // Operating mode of each zone, hot-water mode and target, one-time charge and away mode (#547, R91g).
+    controls: (p, i, ctx) => [['select', 'z1_op_mode'], ['select', 'z2_op_mode'], ['select', 'z3_op_mode'], ['select', 'hwc_op_mode'], ['number', 'hwc_temp_desired'], ['switch', 'dhw_boost_switch'],
       ['switch', 'holiday_mode_switch']].map(([d, tk]) => ctx.key('arotherm_genia_ebusd', d, tk)).filter(Boolean),
     // SecondaryCircuitStatus of the hydraulic station: the two contacts "PV" (boost) and "EVU" (lock); the lock wins.
     sg_ready_map: { normal: 'normal', pv_boost: 'boost', evu_lock: 'blocked', evu_lock_pv_boost: 'blocked' },

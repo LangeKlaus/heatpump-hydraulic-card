@@ -7609,6 +7609,15 @@ class HeatpumpFlowCard extends HTMLElement {
 
   // The parallel boiler (#493): its own block below the heat pump, x 60–280, y 490–552. While it stands it shows its switch
   // points (bivalence), one line each, else that it is off.
+  // The loop of a boiler on its own (boiler_own_loop): the flow leaves the block through its own pump and enters the upper third of the
+  // storage (of the buffer, where the hot water has its own tank), the return leaves it above the lowest port of the heat pump side.
+  _boilerOwnSvg(pipePair, P) {
+    const flow = P.combined ? 'M280 505 H376 Q394 505 394 487 V144 Q394 126 412 126 H520' : 'M280 505 H376 Q394 505 394 487 V418 Q394 400 412 400 H520';
+    const back = 'M520 462 H486 Q470 462 470 478 V520 Q470 538 452 538 H280';
+    return `${pipePair('boiler-vl', flow)}${pipePair('boiler-rl', back)}<circle class="pump" id="boiler-pump" cx="320" cy="505" r="11"/>
+          <g class="impeller" id="impeller-boiler" style="transform-origin:320px 505px"><path d="M320 496 L324.5 505 L315.5 505Z M320 514 L315.5 505 L324.5 505Z" class="imp"/></g>`;
+  }
+
   _boilerParallelSvg(de) {
     const e = this._e; const i = this._i;
     return `<g class="tap boiler parallel" id="boiler" ${de(e.boiler_state ? 'boiler_state' : (e.boiler_power ? 'boiler_power' : 'boiler_flow'))}>
@@ -8624,12 +8633,12 @@ class HeatpumpFlowCard extends HTMLElement {
           ${P.unitBuf ? `${pipePair('ub-rl', 'M560 520 V552 Q560 572 540 572 H290')}${pipePair('ub-vl', 'M290 602 H580 Q600 602 600 582 V520')}` : ''}
           ${pipePair('rl', P.boilerParallel ? 'M302 380 H290' : P.separator ? `M${HG.sep} 380 H290` : !(P.dhw && !P.station) ? 'M380 400 Q380 380 360 380 H290' : 'M380 380 H290')}
           ${HG ? this._hybridSvg(pipePair, HG) : ''}
-          ${P.boilerOwn ? `${pipePair('boiler-vl', 'M280 505 H432 Q450 505 450 487 V452 Q450 434 468 434 H520')}${pipePair('boiler-rl', 'M520 512 H504 Q492 512 492 524 Q492 538 478 538 H280')}` : ''}
+          ${P.boilerOwn ? this._boilerOwnSvg(pipePair, P) : ''}
           ${pipePair('vl', `M${P.separator ? HG.sepR : P.boilerParallel ? HG.tee : 290} 250 ${P.dhw && !P.station ? 'H402' : 'H400 Q420 250 420 270 V338 Q420 360 442 360 H520'}`)}
           ${pipePair('vl-dhw', 'M420 232 V102 Q420 80 442 80 H520', P.dhw && !P.station)}
           ${P.dhwPump ? `<g class="tap" ${de(e.dhw_pump_state ? 'dhw_pump_state' : 'dhw_top')}><circle class="pump" cx="420" cy="160" r="16"/>
             <g class="impeller" id="impeller-dhw" style="transform-origin:420px 160px"><path d="M420 148 L426 160 L414 160Z M420 172 L414 160 L426 160Z" class="imp"/></g>
-            ${this._pumpName('dhw_pump_name', 398, 164, 'end', P.indoorUnit ? 40 : 150)}</g>` : ''}
+            ${this._pumpName('dhw_pump_name', P.boilerOwn ? 442 : 398, 164, P.boilerOwn ? 'start' : 'end', P.boilerOwn ? 72 : P.indoorUnit ? 40 : 150)}</g>` : ''}
           ${
     // Circulation: hot water leaves the top of the tank, level with the charging flow on the left, for the taps in the house and
     // comes back low through the pump. A solar loop occupies the right side of the tank below the top, so with it the flow
@@ -8650,11 +8659,11 @@ class HeatpumpFlowCard extends HTMLElement {
           ${this._primaryPump() ? `<g class="tap" ${de(e.volume ? 'volume' : 'mode')}>
             <circle class="pump" cx="${pumpX}" cy="250" r="16"/>
             <g class="impeller" id="impeller-primary" style="transform-origin:${pumpX}px 250px"><path d="M${pumpX} 238 L${pumpX + 6} 250 L${pumpX - 6} 250Z M${pumpX} 262 L${pumpX - 6} 250 L${pumpX + 6} 250Z" class="imp"/></g>
-            ${HG ? this._pumpName('primary_pump_name', 294, 300, 'start', 36) : this._pumpName('primary_pump_name', 300, inlineBoiler ? 342 : 300, 'start', P.indoorPumpOut ? HFC_INDOOR.notch.x - 306 : 110)}
+            ${HG ? this._pumpName('primary_pump_name', 294, 300, 'start', 36) : this._pumpName('primary_pump_name', 300, inlineBoiler ? 342 : 300, 'start', P.indoorPumpOut ? HFC_INDOOR.notch.x - 306 : P.boilerOwn ? 86 : 110)}
           </g>` : ''}
           ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${P.boiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"></text></g>`}
           <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" x="${P.boiler ? 336 : (this._primaryPump() ? 340 : 346)}" y="${P.boiler ? 324 : this._primaryPump() ? 284 : 275}" text-anchor="middle"></text></g>
-          <g class="tap" ${de('return')}><text class="pipe-label${P.series ? ' ser-rl' : ''}" id="t-rl" x="335" y="406" text-anchor="middle"></text></g>`}
+          <g class="tap" ${de('return')}><text class="pipe-label${P.series ? ' ser-rl' : ''}${P.boilerOwn ? ' no-pre own-rl' : ''}" id="t-rl" x="${P.boilerOwn ? 340 : 335}" y="406" text-anchor="middle"></text></g>`}
           ${this._gaugeSvg()}
 
           <g class="tap" ${de('mode')}>
@@ -13465,6 +13474,7 @@ class HeatpumpFlowCard extends HTMLElement {
     // The primary pump's speed follows the flow rate, so a sniffing pump with a few l/h turns slowly.
     this._cls('impeller-primary', F.primaryPump);
     if (P.dhwPump) this._cls('impeller-dhw', F.dhwPump);
+    if (P.boilerOwn) this._cls('impeller-boiler', F.boilerRunning);
     if (P.circLine) {
       // Tap water: hot from the top of the tank, a little cooler on its way back.
       const tTap = this._n('dhw_top');
@@ -14604,6 +14614,7 @@ HeatpumpFlowCard.styles = `
        width fit still sets a long one smaller. */
     .narrow-focus .unit-title, .narrow-focus .tank-title { font-size: max(calc(17px * var(--k, 1)), var(--nf-min, 0px)); }
     .narrow-focus #t-rl.ser-rl { font-size: calc(15px * var(--kp, 1)); transform: none; }
+    .narrow-focus #t-rl.own-rl { font-size: calc(15px * var(--kp, 1)); text-anchor: middle; transform: none; }
     /* In the frame of an indoor unit (#173) the large flow label of the focus view reaches the backup heater: it moves up into the
        place of the title and the power, which a phone leaves out. */
     .narrow-focus .indoor-heater { transform: translateY(-36px); }

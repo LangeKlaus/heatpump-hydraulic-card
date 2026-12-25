@@ -1517,4 +1517,11 @@ setups.push({
   config: { preset: 'hbs_bridge', title: 'Hi-Therma', hc_type: 'underfloor' },
 });
 
+// A boiler on its own loop into the buffer (boiler_own_loop, e.g. a wood stove): no pipe of the heat pump is touched (appended).
+setups.push({
+  name: 'Combined storage, boiler on its own loop', sub: 'no preset: a wood stove charges the combined storage on its own flow and return (boiler_own_loop)',
+  states: (s) => ({ ...combinedStates(s), 'binary_sensor.cs_stove': s === 'idle' ? 'off' : 'on', 'sensor.cs_stove_flow': ['62.0', '°C'] }),
+  config: { ...combinedSetup.config, boiler_own_loop: true, entities: { ...combinedSetup.config.entities, boiler_state: 'binary_sensor.cs_stove', boiler_flow: 'sensor.cs_stove_flow' } },
+});
+
 const scenarios = [['heat', 'Heating'], ['dhw', 'Hot water'], ['defrost', 'Defrost'], ['idle', 'Standby + error']];

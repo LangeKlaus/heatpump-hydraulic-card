@@ -8664,10 +8664,10 @@ class HeatpumpFlowCard extends HTMLElement {
     const de = (k) => (e[k] ? `data-entity="${this._esc(e[k])}"` : '');
     const pipePair = (id, d, show = true) => (show
       ? `<path class="pipe" id="p-${id}" d="${d}"/><path class="flow" id="f-${id}" d="${d}"/>` : '');
-    const P_SRC = 'M70 70 V118 Q70 140 92 140 H148 Q170 140 170 162 V190';
-    const G_SRC = 'M270 70 V118 Q270 140 248 140 H192 Q170 140 170 162 V190';
+    const P_SRC = 'M70 112 V118 Q70 140 92 140 H148 Q170 140 170 162 V190';
+    const G_SRC = 'M270 112 V118 Q270 140 248 140 H192 Q170 140 170 162 V190';
     const shown = P.power ? this._srcKeys() : [];
-    const SRC = [['pv', 70, i.pv, P_SRC, 'pv'], ['bat', 170, i.battery, 'M170 70 V190', 'battery'], ['grid', 270, i.grid, G_SRC, 'grid']]
+    const SRC = [['pv', 70, i.pv, P_SRC, 'pv'], ['bat', 170, i.battery, 'M170 112 V190', 'battery'], ['grid', 270, i.grid, G_SRC, 'grid']]
       .filter((s) => shown.includes(s[4]));
     const showHc = P.hc || this._hcCount > 1;
     const U = this._sourceType === 'air' ? this._unitArt() : null;
@@ -12989,16 +12989,16 @@ class HeatpumpFlowCard extends HTMLElement {
 
   _source(key, x, label, entity) {
     const icons = {
-      pv: `<circle cx="${x}" cy="40" r="9" class="ico"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) =>
-        `<line x1="${x}" y1="25" x2="${x}" y2="20" class="ico-l" transform="rotate(${a} ${x} 40)"/>`).join('')}`,
-      bat: `<rect x="${x - 8}" y="30" width="16" height="22" rx="3" class="ico-o"/><rect x="${x - 4}" y="26" width="8" height="4" rx="1" class="ico"/><rect x="${x - 5}" y="40" width="10" height="9" rx="1" class="ico"/>`,
-      grid: `<path d="M${x - 10} 54 L${x} 24 L${x + 10} 54 M${x - 7} 44 H${x + 7} M${x - 12} 32 H${x + 12}" class="ico-l"/>`,
+      pv: `<circle cx="${x}" cy="82" r="9" class="ico"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) =>
+        `<line x1="${x}" y1="67" x2="${x}" y2="62" class="ico-l" transform="rotate(${a} ${x} 82)"/>`).join('')}`,
+      bat: `<rect x="${x - 8}" y="72" width="16" height="22" rx="3" class="ico-o"/><rect x="${x - 4}" y="68" width="8" height="4" rx="1" class="ico"/><rect x="${x - 5}" y="82" width="10" height="9" rx="1" class="ico"/>`,
+      grid: `<path d="M${x - 10} 96 L${x} 66 L${x + 10} 96 M${x - 7} 86 H${x + 7} M${x - 12} 74 H${x + 12}" class="ico-l"/>`,
     };
     const has = entity && this._hass.states[entity];
     return `<g class="tap src ${key}${has ? '' : ' absent'}" ${has ? `data-entity="${this._esc(entity)}"` : ''} id="src-${key}">
-      <circle cx="${x}" cy="40" r="28" class="src-ring"/>${icons[key]}
-      <text class="small" x="${x}" y="88" text-anchor="middle" id="t-src-${key}">${this._esc(label)}</text>
-      <text class="small src-val" x="${x}" y="108" text-anchor="middle" id="t-src-${key}-v"></text>
+      <circle cx="${x}" cy="82" r="28" class="src-ring"/>${icons[key]}
+      <text class="small" x="${x}" y="19" text-anchor="middle" id="t-src-${key}">${this._esc(label)}</text>
+      <text class="small src-val" x="${x}" y="40" text-anchor="middle" id="t-src-${key}-v"></text>
     </g>`;
   }
 
@@ -14225,6 +14225,7 @@ HeatpumpFlowCard.styles = `
   .hop { fill: none; stroke: var(--card-background-color, #fff); stroke-width: 15; }
   .src.absent { opacity: .35; }
   .src text { font-size: calc(15px * var(--ks, 1)); paint-order: stroke; stroke: var(--card-background-color, #fff); stroke-width: 5px; stroke-linejoin: round; }
+  .src .src-val { font-weight: 600; fill: var(--primary-text-color); }
   .src-ring { fill: var(--secondary-background-color, rgba(127,127,127,.12)); stroke: var(--divider-color, rgba(127,127,127,.35)); stroke-width: 2; transition: stroke .4s; }
   .src.pv.on .src-ring { stroke: ${hfcVar('pv')}; } .src.bat.on .src-ring { stroke: ${hfcVar('battery')}; } .src.grid.on .src-ring { stroke: ${hfcVar('grid')}; }
   .ico { fill: var(--hfc-muted); } .ico-o { fill: none; stroke: var(--hfc-muted); stroke-width: 2.5; }
@@ -14734,7 +14735,7 @@ HeatpumpFlowCard.styles = `
     #svg.nf-rooms .nf-house .house-sub { font-size: max(calc(14px * var(--k2, 1)), var(--nf-min, 0px)); }
   }
   @container (max-width: 500px) {
-    .src-val { transform: translateY(7px); }
+    .src-val { transform: translateY(3px); }
     .unit-val { font-size: 15px; }
     .unit-val.strong { font-size: 18px; }
     .house-row-value { font-size: 13px; }

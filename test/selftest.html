@@ -13067,6 +13067,42 @@
     }
   }
 
+  // Power sources (PV, battery, grid): name and power value stand above the badge ring and do not overlap the power flow lines (#750).
+  {
+    const cfg = {
+      entities: {
+        mode: 'sensor.m', flow: 'sensor.fl', return: 'sensor.rt',
+        pv: 'sensor.pv', battery: 'sensor.bat', grid: 'sensor.grid',
+      },
+      mode_map: { heating: 'heating', idle: 'idle' },
+    };
+    const h = hassOf(toStates({
+      'sensor.m': 'heating', 'sensor.fl': ['35', '°C'], 'sensor.rt': ['30', '°C'],
+      'sensor.pv': ['2400', 'W'], 'sensor.bat': ['450', 'W'], 'sensor.grid': ['120', 'W'],
+    }));
+    const hit = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+    for (const width of new Array(700, 1100, 390)) {
+      const card = mountPhone(width === 390 ? { ...cfg, narrow_focus: false } : cfg, h);
+      card.style.width = width + 'px';
+      await wait(30);
+      const r = card.shadowRoot;
+      for (const key of ['pv', 'bat', 'grid']) {
+        const ring = r.querySelector(`#src-${key} .src-ring`)?.getBBox();
+        const name = r.getElementById(`t-src-${key}`)?.getBBox();
+        const val = r.getElementById(`t-src-${key}-v`)?.getBBox();
+        const pipe = r.querySelector(`.eline.${key}`)?.getBBox();
+        check(!!ring && !!name && !!val && !!pipe && val.height > 0, `Power source ${key} (${width}px) renders ring, labels and line`);
+        if (ring && name && val && pipe) {
+          check(name.y + name.height <= ring.y && val.y + val.height <= ring.y,
+            `Power source ${key} (${width}px): name (${(name.y + name.height).toFixed(1)}) and value (${(val.y + val.height).toFixed(1)}) end above ring top (${ring.y.toFixed(1)})`);
+          check(!hit(name, pipe) && !hit(val, pipe),
+            `Power source ${key} (${width}px): labels do not overlap the flow line`);
+        }
+      }
+      card.remove();
+    }
+  }
+
   // 89. #173: the primary pump outside the indoor unit. On a Vaillant aroTHERM the hydraulic station holds the diverter valve and the
   // backup heater, but the building circuit pump is in the outdoor unit: with indoor_unit_pump: false (the default of the Vaillant
   // presets) the frame leaves out its lower left, so the pump, its labels and the gauge stand between the heat pump and the frame.

@@ -9937,6 +9937,21 @@
     check(hfcKindOf('dhw_pump_state') === 'onoff', 'dhw_pump_state is an on/off key');
     card.remove();
 
+    // Boiler on its own loop (boiler_own_loop): own pipes into the buffer, the heat pump's pipes stand while only the boiler runs.
+    const stove = { ...ids, boiler_state: 'binary_sensor.stove' };
+    card = mount({ ...cfg, storage: 'combined', boiler_own_loop: true, entities: stove }, hassOf(st('Room', { 'binary_sensor.stove': 'on', 'sensor.p': '0' }))); await wait(20);
+    el = (id) => card.shadowRoot.getElementById(id);
+    check(el('p-boiler-vl') && el('p-boiler-rl') && el('boiler').classList.contains('parallel') && !el('f-boiler'), 'boiler_own_loop: the boiler is its own block with its own flow and return, not in series');
+    check(el('f-boiler-vl').classList.contains('on') && el('f-boiler-rl').classList.contains('on'), 'boiler_own_loop: its pipes run with the boiler');
+    check(el('impeller-boiler').classList.contains('on'), 'boiler_own_loop: its pump turns with the boiler');
+    check(!el('cv-boiler') && !el('p-vl-hp') && !el('p-rl-com'), 'boiler_own_loop: no tee, check valve or common pipe with the heat pump');
+    card.hass = hassOf(st('Room', { 'binary_sensor.stove': 'off' })); await wait(10);
+    check(!el('f-boiler-vl').classList.contains('on'), 'boiler_own_loop: a standing boiler moves no water');
+    check(!el('impeller-boiler').classList.contains('on'), 'boiler_own_loop: the pump of a standing boiler stands');
+    card.remove();
+    card = mount({ ...cfg, boiler_own_loop: true, entities: stove }, hassOf(st('Room', { 'binary_sensor.stove': 'on' }))); await wait(20);
+    check(!card.shadowRoot.getElementById('p-boiler-vl') && card.shadowRoot.getElementById('f-boiler'), 'boiler_own_loop without a buffer: the boiler stays in series');
+    card.remove();
     // Pump of the fresh-water station (fws_pump_state): drawn only with the key, the station then stands further right.
     const fwsCfg = { ...cfg, storage: 'combined', dhw_type: 'fresh_water' };
     card = mount({ ...fwsCfg, entities: ids }, hassOf(st('Room'))); await wait(20);

@@ -9945,6 +9945,14 @@
     check(el('f-boiler-vl').classList.contains('on') && el('f-boiler-rl').classList.contains('on'), 'boiler_own_loop: its pipes run with the boiler');
     check(el('impeller-boiler').classList.contains('on'), 'boiler_own_loop: its pump turns with the boiler');
     check(!el('cv-boiler') && !el('p-vl-hp') && !el('p-rl-com'), 'boiler_own_loop: no tee, check valve or common pipe with the heat pump');
+    const stoveOff = hassOf(st('Room', { 'binary_sensor.stove': 'off', 'sensor.stove_flow': '70' }));
+    const stoveOn = hassOf(st('Room', { 'binary_sensor.stove': 'on', 'sensor.stove_flow': '70' }));
+    card.setConfig({ ...cfg, storage: 'combined', boiler_own_loop: true, entities: { ...stove, boiler_flow: 'sensor.stove_flow' } });
+    card.hass = stoveOff; await wait(20);
+    const coldVl = el('p-vl').style.getPropertyValue('--pc');
+    card.hass = stoveOn; await wait(20);
+    check(coldVl && el('p-vl').style.getPropertyValue('--pc') === coldVl, 'boiler_own_loop: the heat pump\'s flow keeps the colour of its own temperature while the boiler runs');
+    check(el('t-vl') && el('t-vl').textContent, 'boiler_own_loop: the flow temperature of the heat pump stays on its pipe');
     card.hass = hassOf(st('Room', { 'binary_sensor.stove': 'off' })); await wait(10);
     check(!el('f-boiler-vl').classList.contains('on'), 'boiler_own_loop: a standing boiler moves no water');
     check(!el('impeller-boiler').classList.contains('on'), 'boiler_own_loop: the pump of a standing boiler stands');
@@ -9965,6 +9973,7 @@
     check(el('impeller-fws') && !el('impeller-fws').classList.contains('on'), 'fws_pump_state off: the station pump is drawn and stands still');
     card.hass = hassOf(st('Room', { 'binary_sensor.fws_pump': 'on' })); await wait(10);
     check(el('impeller-fws').classList.contains('on'), 'fws_pump_state on turns the station pump');
+    check(el('f-fws-a').classList.contains('on') && el('f-fws-b').classList.contains('on'), 'fws_pump_state on: the pipes of the station flow with its pump');
     check(!el('impeller-dhw'), 'the station pump is not the charging pump');
     const pr = el('fws-pump').getBoundingClientRect();
     check(stationX(card) > plainX && pr.right <= stationX(card) + 1, 'the station stands to the right of its pump, which does not overlap it');
@@ -13252,6 +13261,13 @@
     check(/\.eflow\.bat\.on \{[^}]*animation-delay:\s*calc\(var\(--hfc-electrical,\s*2\.4s\)\s*\/\s*-3\)/.test(css)
       && /\.eflow\.grid\.on \{[^}]*animation-delay:\s*calc\(var\(--hfc-electrical,\s*2\.4s\)\s*\*\s*-2\s*\/\s*3\)/.test(css),
       '#775: battery and grid flow dots are staggered by -1/3 and -2/3 of the electrical cycle');
+    const dash = () => getComputedStyle(paths[0]).strokeDasharray.split(/[ ,]+/).map(parseFloat)[1];
+    card.setConfig({ ...cfg, animations: 'off' }); card.hass = h; await wait(20);
+    paths[0] = sr.getElementById('ef-pv');
+    check(paths[0].classList.contains('on') && dash() < 20, 'animations off: an active power line is dotted along its whole length');
+    card.setConfig({ ...cfg, animations: 'always' }); card.hass = h; await wait(20);
+    paths[0] = sr.getElementById('ef-pv');
+    check(dash() === 100, 'animations always: one travelling dot per power line');
     card.remove();
   }
 

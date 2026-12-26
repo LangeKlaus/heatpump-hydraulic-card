@@ -1,1 +1,1 @@
-- Animate power source flows (PV, battery, grid) with staggered single traveling dots along solid lines instead of repeated dotted streams, matching Home Assistant's Energy distribution card.
+- Animate power source flows (PV, battery, grid) with staggered single traveling dots along solid lines instead of repeated dotted streams, matching Home Assistant's Energy distribution card. Without animation (`animations: off` or reduced motion) an active line is dotted along its whole length.

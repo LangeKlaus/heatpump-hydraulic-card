@@ -8806,8 +8806,8 @@ class HeatpumpFlowCard extends HTMLElement {
             <g class="impeller" id="impeller-primary" style="transform-origin:${pumpX}px 250px"><path d="M${pumpX} 238 L${pumpX + 6} 250 L${pumpX - 6} 250Z M${pumpX} 262 L${pumpX - 6} 250 L${pumpX + 6} 250Z" class="imp"/></g>
             ${HG ? this._pumpName('primary_pump_name', 294, 300, 'start', 36) : this._pumpName('primary_pump_name', 300, inlineBoiler ? 342 : 300, 'start', P.indoorPumpOut ? HFC_INDOOR.notch.x - 306 : P.boilerOwn ? 86 : 110)}
           </g>` : ''}
-          ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${P.boiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"></text></g>`}
-          <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" x="${P.boiler ? 336 : (this._primaryPump() ? 340 : 346)}" y="${P.boiler ? 324 : this._primaryPump() ? 284 : 275}" text-anchor="middle"></text></g>
+          ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${inlineBoiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${P.boilerOwn ? ' no-pre own-rl' : nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"></text></g>`}
+          <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" x="${inlineBoiler ? 336 : (this._primaryPump() ? 340 : 346)}" y="${inlineBoiler ? 324 : this._primaryPump() ? 284 : 275}" text-anchor="middle"></text></g>
           <g class="tap" ${de('return')}><text class="pipe-label${P.series ? ' ser-rl' : ''}${P.boilerOwn ? ' no-pre own-rl' : ''}" id="t-rl" x="${P.boilerOwn ? 340 : 335}" y="406" text-anchor="middle"></text></g>`}
           ${this._gaugeSvg()}
 
@@ -13456,6 +13456,9 @@ class HeatpumpFlowCard extends HTMLElement {
     if (this._sourceType !== 'air') ['src', 'src-in', 'src-out'].forEach((id) => { pipes[id] = running; });
     // Condenser in the storage: the refrigerant circulates with the compressor.
     if (P.condenser) ['ref-gas', 'ref-liquid'].forEach((id) => { pipes[id] = running; });
+    // The pump of a fresh-water station tells when water is drawn: its pipes flow with it.
+    const fwsPump = !!P.fwsPump && this._pumpOn('fws_pump_state');
+    if (P.fwsPump) { pipes['fws-a'] = fwsPump; pipes['fws-b'] = fwsPump; }
     // Solar thermal: the collector loop runs with the solar pump.
     const solar = !!P.solar && this._level('solar_pump') > 0;
     if (P.solar) { pipes.sol = solar; pipes['sol-rl'] = solar; }
@@ -13477,7 +13480,7 @@ class HeatpumpFlowCard extends HTMLElement {
       dhwPump: !!P.dhwPump && (this._has('dhw_pump_state') && !['unavailable', 'unknown'].includes(String(this._s('dhw_pump_state')).toLowerCase())
         ? this._pumpOn('dhw_pump_state') : flowDhw),
       // The station pump follows its own state; without a state entity it is not drawn.
-      fwsPump: !!P.fwsPump && this._pumpOn('fws_pump_state'),
+      fwsPump,
       solar, circuits, pipes,
     };
   }
@@ -13504,7 +13507,7 @@ class HeatpumpFlowCard extends HTMLElement {
     this._runningNow = running;
     const tFlow = this._n('flow'); const tRet = this._n('return');
     const tBoiler = this._n('boiler_flow');
-    const tCommonFlow = boilerRunning && Number.isFinite(tBoiler) ? tBoiler : tFlow;
+    const tCommonFlow = boilerRunning && !P.boilerOwn && Number.isFinite(tBoiler) ? tBoiler : tFlow;
     const spread = Number.isFinite(tFlow) && Number.isFinite(tRet) ? tFlow - tRet : NaN;
 
     // A cascade with `units` (#173): heat is the sum of the units' paired heat values, only when every pair is complete; the
@@ -14773,7 +14776,7 @@ HeatpumpFlowCard.styles = `
        width fit still sets a long one smaller. */
     .narrow-focus .unit-title, .narrow-focus .tank-title { font-size: max(calc(17px * var(--k, 1)), var(--nf-min, 0px)); }
     .narrow-focus #t-rl.ser-rl { font-size: calc(15px * var(--kp, 1)); transform: none; }
-    .narrow-focus #t-rl.own-rl { font-size: calc(15px * var(--kp, 1)); text-anchor: middle; transform: none; }
+    .narrow-focus :is(#t-vl, #t-rl).own-rl { font-size: calc(15px * var(--kp, 1)); text-anchor: middle; transform: none; }
     /* In the frame of an indoor unit (#173) the large flow label of the focus view reaches the backup heater: it moves up into the
        place of the title and the power, which a phone leaves out. */
     .narrow-focus .indoor-heater { transform: translateY(-36px); }
@@ -14829,9 +14832,11 @@ HeatpumpFlowCard.styles = `
   @keyframes hfc-rise { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px); } }
   @keyframes hfc-vapour { 0% { opacity: 0; transform: translateY(6px) scale(.9); } 35% { opacity: .9; } 100% { opacity: 0; transform: translateY(-12px) scale(1.08); } }
   .motion-off .flow.on, .motion-off .eflow.on, .motion-off .fan.on, .motion-off .impeller.on, .motion-off .coil.on, .motion-off .snow.on, .motion-off .vapour.on .vapour-puff, .motion-off .waves.on .wave, .motion-off .tl-cmp-spin { animation: none !important; }
+  /* One dot that does not travel sits at the badge and says nothing: a static drawing dots the whole line (#775). */
+  .motion-off .eflow.on { stroke-dasharray: 0.1 16.5; }
   .motion-off .vapour.on .vapour-puff { opacity: .65; }
   .motion-off .waves.on .wave { opacity: .7; }
-  @media (prefers-reduced-motion: reduce) { .motion-auto .flow.on, .motion-auto .eflow.on, .motion-auto .fan.on, .motion-auto .impeller.on, .motion-auto .coil.on, .motion-auto .snow.on, .motion-auto .vapour.on .vapour-puff, .motion-auto .waves.on .wave, .motion-auto .tl-cmp-spin { animation: none; } .motion-auto .vapour.on .vapour-puff { opacity: .65; } .motion-auto .waves.on .wave { opacity: .7; } }
+  @media (prefers-reduced-motion: reduce) { .motion-auto .flow.on, .motion-auto .eflow.on, .motion-auto .fan.on, .motion-auto .impeller.on, .motion-auto .coil.on, .motion-auto .snow.on, .motion-auto .vapour.on .vapour-puff, .motion-auto .waves.on .wave, .motion-auto .tl-cmp-spin { animation: none; } .motion-auto .eflow.on { stroke-dasharray: 0.1 16.5; } .motion-auto .vapour.on .vapour-puff { opacity: .65; } .motion-auto .waves.on .wave { opacity: .7; } }
 `;
 
 // Card editor: the same form as getConfigForm, but entity pickers show what the preset found,

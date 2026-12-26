@@ -8806,9 +8806,9 @@ class HeatpumpFlowCard extends HTMLElement {
             <g class="impeller" id="impeller-primary" style="transform-origin:${pumpX}px 250px"><path d="M${pumpX} 238 L${pumpX + 6} 250 L${pumpX - 6} 250Z M${pumpX} 262 L${pumpX - 6} 250 L${pumpX + 6} 250Z" class="imp"/></g>
             ${HG ? this._pumpName('primary_pump_name', 294, 300, 'start', 36) : this._pumpName('primary_pump_name', 300, inlineBoiler ? 342 : 300, 'start', P.indoorPumpOut ? HFC_INDOOR.notch.x - 306 : P.boilerOwn ? 86 : 110)}
           </g>` : ''}
-          ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${inlineBoiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${P.boilerOwn ? ' no-pre own-rl' : nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"></text></g>`}
+          ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${inlineBoiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${P.boilerOwn ? ' no-pre own-rl' : nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"${P.boilerOwn ? ' data-fit="88"' : ''}></text></g>`}
           <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" x="${inlineBoiler ? 336 : (this._primaryPump() ? 340 : 346)}" y="${inlineBoiler ? 324 : this._primaryPump() ? 284 : 275}" text-anchor="middle"></text></g>
-          <g class="tap" ${de('return')}><text class="pipe-label${P.series ? ' ser-rl' : ''}${P.boilerOwn ? ' no-pre own-rl' : ''}" id="t-rl" x="${P.boilerOwn ? 340 : 335}" y="406" text-anchor="middle"></text></g>`}
+          <g class="tap" ${de('return')}><text class="pipe-label${P.series ? ' ser-rl' : ''}${P.boilerOwn ? ' no-pre own-rl' : ''}" id="t-rl" x="${P.boilerOwn ? 340 : 335}" y="406" text-anchor="middle"${P.boilerOwn ? ' data-fit="88"' : ''}></text></g>`}
           ${this._gaugeSvg()}
 
           <g class="tap" ${de('mode')}>
@@ -8850,9 +8850,9 @@ class HeatpumpFlowCard extends HTMLElement {
               <path class="valve-arrow" id="valve-arrow" d="M420 262 V240 M412 248 L420 240 L428 248"/>
               <text class="small" id="t-valve" x="432" y="198" data-prio="room" data-rank="6"${rlDhw + 22 < 210 ? ' data-avoid="p-rl-dhw" data-alt="412 end"' : ''}></text>
             </g>`}
-            ${/* The pipes to a station beside the storage or the hot-water tank go under the tank and the station, which cover their round ends. */ ''}
-            ${P.dhwType === 'fresh_water' && P.combined ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', `M640 ${HFC_STATION_PORTS.return} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}` : ''}
-            ${P.dhwType === 'fresh_water_tank' ? `${pipePair('fws-a', `M640 ${HFC_TANK_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', `M640 ${HFC_TANK_STATION_PORTS.return} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}` : ''}
+            ${/* The pipes to a station beside the storage or the hot-water tank go under the tank and the station, which cover their round ends. With a pump the water moves, so the return starts at the station. */ ''}
+            ${P.dhwType === 'fresh_water' && P.combined ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', P.fwsPump ? `M${HFC_FWS_PUMP.station + 2} ${HFC_STATION_PORTS.return} H640` : `M640 ${HFC_STATION_PORTS.return} H654`)}` : ''}
+            ${P.dhwType === 'fresh_water_tank' ? `${pipePair('fws-a', `M640 ${HFC_TANK_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', P.fwsPump ? `M${HFC_FWS_PUMP.station + 2} ${HFC_TANK_STATION_PORTS.return} H640` : `M640 ${HFC_TANK_STATION_PORTS.return} H654`)}` : ''}
             ${P.fwsPump ? this._fwsPumpSvg(P.dhwType === 'fresh_water_tank' ? HFC_TANK_STATION_PORTS.flow : HFC_STATION_PORTS.flow) : ''}
             <g class="tap" ${de(['dhw_top', 'dhw_middle', 'dhw_bottom'].find((k) => e[k]) || 'dhw_top')}>
               ${P.combined ? `<text class="tank-title" x="580" y="30" text-anchor="middle" data-fit="270">${this._esc(i.combined_tank)}</text>

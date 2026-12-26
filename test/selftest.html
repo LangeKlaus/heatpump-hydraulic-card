@@ -9953,6 +9953,9 @@
     card.hass = stoveOn; await wait(20);
     check(coldVl && el('p-vl').style.getPropertyValue('--pc') === coldVl, 'boiler_own_loop: the heat pump\'s flow keeps the colour of its own temperature while the boiler runs');
     check(el('t-vl') && el('t-vl').textContent, 'boiler_own_loop: the flow temperature of the heat pump stays on its pipe');
+    for (const id of ['t-vl', 't-rl']) el(id).textContent = '131.7 °F 131.7 °F';
+    card._fitLabels();
+    check(['t-vl', 't-rl'].every((id) => Number(el(id).dataset.fit) === 88 && el(id)._fit?.size), 'boiler_own_loop: wide flow and return labels shrink to the room between the heat pump and the boiler\'s pipe');
     card.hass = hassOf(st('Room', { 'binary_sensor.stove': 'off' })); await wait(10);
     check(!el('f-boiler-vl').classList.contains('on'), 'boiler_own_loop: a standing boiler moves no water');
     check(!el('impeller-boiler').classList.contains('on'), 'boiler_own_loop: the pump of a standing boiler stands');
@@ -9974,6 +9977,8 @@
     card.hass = hassOf(st('Room', { 'binary_sensor.fws_pump': 'on' })); await wait(10);
     check(el('impeller-fws').classList.contains('on'), 'fws_pump_state on turns the station pump');
     check(el('f-fws-a').classList.contains('on') && el('f-fws-b').classList.contains('on'), 'fws_pump_state on: the pipes of the station flow with its pump');
+    const run = (id) => { const p = el(id); return Math.sign(p.getPointAtLength(p.getTotalLength()).x - p.getPointAtLength(0).x); };
+    check(run('f-fws-a') === 1 && run('f-fws-b') === -1, 'fws_pump_state: hot water flows to the station, the return flows back to the storage');
     check(!el('impeller-dhw'), 'the station pump is not the charging pump');
     const pr = el('fws-pump').getBoundingClientRect();
     check(stationX(card) > plainX && pr.right <= stationX(card) + 1, 'the station stands to the right of its pump, which does not overlap it');

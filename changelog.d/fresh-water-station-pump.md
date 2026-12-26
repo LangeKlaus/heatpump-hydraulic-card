@@ -1,1 +1,1 @@
-- Fresh-water station: the new entity key `fws_pump_state` draws the station's own pump on its flow pipe between the storage (or the hot-water tank) and the heat exchanger. The impeller turns while the entity is on. Without the key the drawing is unchanged.
+- Fresh-water station: the new entity key `fws_pump_state` draws the station's own pump on its flow pipe between the storage (or the hot-water tank) and the heat exchanger. The impeller turns and the pipes of the station flow while the entity is on. Without the key the drawing is unchanged.

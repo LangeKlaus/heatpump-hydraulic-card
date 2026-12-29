@@ -11515,6 +11515,12 @@
     ed._changed({ ...ed._form.data, sensor_add: 'boiler_state' }); await wait(10);
     check(sent === 0 && ed._form.schema.find((g) => g.name === 'sec_sensors').schema.some((g) => g.name === 'entities' && g.schema.some((f) => f.name === 'boiler_state')),
       '#693: an added sensor field appears in its area without changing the card');
+    // #782: further rooms are a list, no plain entity field, and were missing in the choice.
+    check(add?.selector.select.options.some((o) => o.value === 'rooms'), '#782: "Add a sensor" offers further rooms in the Simple view');
+    sent = 0;
+    ed._changed({ ...ed._form.data, sensor_add: 'rooms' }); await wait(10);
+    check(sent === 0 && ed._form.schema.find((g) => g.name === 'sec_sensors').schema.some((g) => g.name === 'entities' && g.schema.some((f) => f.name === 'rooms')),
+      '#782: the added list of rooms appears in its area without changing the card');
     // Values that are not shown stay as they are.
     ed._changed({ ...ed._form.data, title: 'WP' });
     check(out.title === 'WP' && out.animations === 'off' && JSON.stringify(out.entities || {}) === JSON.stringify(ed._config.entities || {}) && !('expert_view' in out) && !('sensor_add' in out),
@@ -12088,6 +12094,18 @@
     // The suffix stays readable to a screen reader with its separator.
     check(!wideSfx || wideSfx.parentElement.textContent.includes(' · '), '#694: a tile value keeps its separator in the text');
     card.remove();
+    // #781: a value of three parts (last heating run) stays inside its tile on every width: the suffix breaks between its parts.
+    for (const px of [360, 460, 500, 900, 1400]) {
+      card = mountPhone({ ...lam.config, tiles: ['last_heating_run', 'cop_heating', 'energy_heating', 'starts', 'cop_dhw', 'heat_heating', 'hours_heating', 'energy_dhw', 'heat_dhw'] }, lamHass());
+      card._lastRunText = () => '19 h 20 min · 12.3 → ≈145.6 kWh · COP ≈3.7'; card._update(); await place(card, px);
+      const tile = [...card.shadowRoot.querySelectorAll('#stats .stat')].find((t) => t.querySelector('.sv-part'));
+      const box = tile?.getBoundingClientRect();
+      const pieces = tile ? [...tile.querySelectorAll('.sv-main, .sv-part')] : [];
+      check(pieces.length === 3 && pieces.every((el) => el.getClientRects().length === 1 && el.getBoundingClientRect().left >= box.left && el.getBoundingClientRect().right <= box.right),
+        `#781: the last heating run stays in its tile on a card of ${px} px (${pieces.map((el) => Math.round(el.getBoundingClientRect().right - (box?.right || 0))).join('/')})`);
+      check(tile?.querySelector('.sv').textContent === '19 h 20 min · 12.3 → ≈145.6 kWh · COP ≈3.7', `#781: the value keeps its text on a card of ${px} px (${tile?.querySelector('.sv').textContent})`);
+      card.remove();
+    }
   }
 
   // 73. #694, part 4: the details on a phone. Each section folds under a header with its number of rows, the first starts open;

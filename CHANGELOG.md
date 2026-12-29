@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0-beta.7 – 2026-12-29
+- Tiles: the last heating run no longer runs over the tile beside it. Its electricity, heat and COP stand on a smaller line under the duration and break between the values (#781, SoaT77).
+- PV, battery and grid: the line of an idle source is now drawn in the same muted gray as its badge, below the coloured lines, and active lines are stronger, so active sources stand out clearly (#776, ViRuSTriNiTy).
+- Editor: "Add a sensor" in the Simple view also offers further rooms (`rooms`), which only the Expert view did (#782, jimmyhenne).
+- Solar thermal: with `solar_pump` mapped, the solar loop shows a pump on its flow pipe next to the storage. The impeller turns while the pump is on (#777, LangeKlaus).
+- Indonesian translation of the card (all card texts) and part of the editor (#752, georgijecerovic45).
+
 ## 0.24.0-beta.6 – 2026-12-26
 - Preset `arotherm_ebusd`: heating circuits 2 and 3 with their zones, for installations with several circuits in arotherm-genia-ebusd 1.5.0 or newer (#547). Flow, target, pump, mixer, room temperature, target and humidity come from the integration, and the operating mode of each zone is a quick control. A new card draws the circuits it finds; on an existing card set `hc_count`.
 - Boiler: the new option `boiler_own_loop` draws a second heat generator that is not connected to the heat pump (for example a wood stove) as its own loop into the buffer or combined storage (#770, #772, LangeKlaus).

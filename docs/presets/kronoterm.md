@@ -36,12 +36,14 @@ Notes from the reference installation (Hydro S 2 + ADAPT 0312, Cloud API):
     - sensor.kronoterm_heat_pump_operating_hours_compressor_heating
     - sensor.kronoterm_heat_pump_operating_hours_compressor_dhw
   ```
-- The reservoir has no tank sensor (the Cloud reports a calculated value, Modbus the HP return), so no buffer is drawn.
+- The reservoir of this installation has no tank sensor (the Cloud reports a calculated value, Modbus the HP return), so no buffer is drawn. With a probe in the buffer, see Integration versions.
 
 ## Integration versions
 
 - **Heating pressure: use Kronoterm 1.7.3 or newer with the Cloud API.** Up to 1.7.2 the Cloud sensor `heating_system_pressure` read register 2325, "Nastavitev tlaka ogrevalnega sistema": the setting of the low-pressure alarm, not the pressure. On the reference installation it stayed at 0.8 bar for ten days. Since 1.7.3 the same sensor reads register 2326, "Tlak ogrevalnega sistema", the measured pressure. It keeps its entity id, because the integration builds unique ids from the name. The alarm setting becomes a separate diagnostic sensor, `system_pressure_setting`; its value is a good choice for `hc_pressure_crit`. The card finds the pressure by its translation key and needs no change. With Modbus the sensor of that name has always been register 2326 (1.7.2 created no sensors for writable registers such as 2325).
 - The heat counter stays unmapped with 1.7.3: the integration now selects its multiplier automatically for Modbus only, and the Cloud scaling is unchanged (see below).
+
+- **Buffer temperature: Kronoterm 1.7.6 or newer with Modbus.** The integration then reads register 2131 as `reservoir_temperature`, and creates the sensor only where the buffer has a probe of its own. The card draws the buffer as soon as that sensor exists; `storage: direct` hides it.
 
 ## Mapped
 
@@ -56,6 +58,7 @@ Notes from the reference installation (Hydro S 2 + ADAPT 0312, Cloud API):
 - `dhw_top` / `dhw_target`: with Modbus the sensors `dhw_temperature` (2102) / `dhw_current_setpoint` (2024); with the Cloud API the climate entity `dhw_temperature`, read as `current_temperature` and `temperature`. `circulation`: binary sensor `circulation_pump` (bit 0 of 2028).
 - Loops 1 to 4 as heating circuits (`hc_count`): `hc_flow` from `loop_N_inlet_temperature` (Cloud) or `loop_N_temp` (Modbus 2130, 2110 …), else `loop_N_temperature` (Cloud, only without a room thermostat, because with one it is the room temperature); `hc_pump` from the binary sensor `circulation_loop_N` (2045, 2055 …).
 - `room` / `room_target` of circuit 1: `loop_1_thermostat_temperature` / `loop_1_room_current_setpoint` (Modbus), else the target `temperature` of the loop climate. Only with a room thermostat.
+- `buffer_top`: `reservoir_temperature` (Modbus 2131), only with a probe in the buffer; see Integration versions.
 - `system_pressure`: `heating_system_pressure`; see Integration versions.
 - `program`: the select `operational_mode` (auto / eco / comfort), else the Modbus sensor `operation_program`. Eco shows the eco chip.
 - `energy_today`: `energy_combined` (Cloud, electricity today). `energy_total`: `electrical_energy_heating_dhw` (total increasing; week, month and year come from its statistics).
@@ -66,7 +69,7 @@ Notes from the reference installation (Hydro S 2 + ADAPT 0312, Cloud API):
 ## Deliberately not mapped
 
 - `heat_total`: `heating_energy_heating_dhw`. With the Cloud API it reads a tenth of the heat that the electricity counter and the SCOP imply (4,728 kWh against 13,762 kWh of electricity at an SCOP of 3.43 on the reference installation). The total COP therefore comes from the SCOP sensor.
-- Buffer: the reservoir climate reports a calculated value (Cloud) or the heat pump return (Modbus), not a tank sensor.
+- The reservoir climate as the buffer: without a probe it reports a calculated value (Cloud) or the heat pump return (Modbus). Only the sensor `reservoir_temperature` is read.
 - `hours`: compressor hours exist per heating and per hot water only (`operating_hours_compressor_heating`, `operating_hours_compressor_dhw`); add them to `details` if you want them.
 - `activations_defrost`: went from 0 to 1 at the first defrost of the season, so it is unclear whether it is a total or a 24 h count.
 - Finalized "yesterday" energy: these sensors read 0 until the Cloud finalizes the day in the evening; yesterday comes from the statistics of the electricity counter instead.
@@ -79,6 +82,8 @@ Notes from the reference installation (Hydro S 2 + ADAPT 0312, Cloud API):
 - Primary pump: the register map of the integration names register 2038 the status of the main circulation pump (Kronoterm Modbus document, pages 6 and 13). That the pump sits ahead of the hot water circulator, in the heat pump or the hydro module, is concluded from the demo data of this installation (on while heating, hot water and defrost, off in standby) and not yet confirmed by a manual or a diagnostic report; a report is welcome ([#12](https://github.com/Sturmi77/heatpump-hydraulic-card/issues/12)).
 - Integration source: `const.py`, `sensor.py`, `binary_sensor.py`, `climate.py`, `select.py`, `energy.py`, `register_map.py`, `kronoterm.json` and `kronoterm_tt3000.json`.
 - Pressure: the changelog of integration 1.7.3 ("Cloud heating system pressure now reads measured pressure from register 2326 instead of the pressure alarm setting at 2325"), the register map, and the history of the reference installation, where `heating_system_pressure` read 0.8 bar without a single change from 17 to 26 October 2026 (1.7.2, Cloud API). The value after the update has not been checked on the installation yet.
+
+- Buffer: the source of integration 1.7.6 (register 2131). Not yet confirmed on an installation with a buffer probe.
 
 ## Known limits
 

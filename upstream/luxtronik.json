@@ -1,9 +1,10 @@
 {
   "preset": "luxtronik",
   "reviewed": {
-    "date": "2026-12-23",
-    "at": "2026-12-23T11:02:01Z",
-    "version": "2026.12.19"
+    "date": "2026-12-29",
+    "at": "2026-12-29T15:21:54Z",
+    "version": "2026.12.19",
+    "note": "Commits up to 23 December (#788): compressor 2 counters, pump PWM gates, icons and device names; the keys of the preset are unchanged."
   },
   "sources": [
     {

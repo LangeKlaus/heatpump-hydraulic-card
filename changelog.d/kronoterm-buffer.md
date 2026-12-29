@@ -1,0 +1,1 @@
+- Preset `kronoterm`: the temperature of the buffer, where it has a probe of its own. Kronoterm 1.7.6 or newer reports it over Modbus, and the card then draws the buffer. `storage: direct` hides it.

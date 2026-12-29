@@ -1,9 +1,10 @@
 {
   "preset": "vicare",
   "reviewed": {
-    "date": "2026-12-23",
-    "at": "2026-12-23T11:02:03Z",
-    "version": null
+    "date": "2026-12-29",
+    "at": "2026-12-29T15:21:53Z",
+    "version": null,
+    "note": "Up to 28 December (#794): the monthly electricity gets a regular translation key after HA 2026.12 (core #200042), the preset reads both; boiler phase, grid and total production sensors do not concern the heat pump."
   },
   "unmapped": {
     "hc_return": "ViCare has no return temperature per heating circuit; return_temperature belongs to the heat generator.",

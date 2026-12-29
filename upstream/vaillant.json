@@ -1,9 +1,10 @@
 {
   "preset": "vaillant",
   "reviewed": {
-    "date": "2026-12-23",
-    "at": "2026-12-23T11:02:03Z",
-    "version": "v0.9.27"
+    "date": "2026-12-29",
+    "at": "2026-12-29T15:21:54Z",
+    "version": "v0.9.29",
+    "note": "v0.9.28 and v0.9.29: daily energy counts only the last day of an EU Data Act export, which is now downloaded in the morning; ids and states are unchanged (#792)."
   },
   "unmapped": {
     "heat": "The myPyllant API reports generated heat only as energy counters, no live heat output.",

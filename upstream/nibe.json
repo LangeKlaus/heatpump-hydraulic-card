@@ -1,9 +1,10 @@
 {
   "preset": "nibe",
   "reviewed": {
-    "date": "2026-12-13",
-    "at": "2026-12-13T08:40:58Z",
-    "version": "2.27.0"
+    "date": "2026-12-29",
+    "at": "2026-12-29T15:21:54Z",
+    "version": "2.27.0",
+    "note": "nibe 2.27.0 and the commit for more F-series registers (#789): nothing the preset maps changes."
   },
   "unmapped": {
     "power": "The F series reports no electrical power of the compressor; only the electric addition has a power coil (mapped as heater).",

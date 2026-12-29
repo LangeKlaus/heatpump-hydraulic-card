@@ -83,7 +83,7 @@ The current release is **[0.23.1](https://github.com/Sturmi77/heatpump-hydraulic
 - **Editor:** detects the integration, fills in the preset, checks every mapping (wrong unit, wrong field, disabled entities) and asks where the integration cannot tell how the installation is built; without a preset it proposes mappings from the heat pump's device. A local **diagnostic report** for support; nothing is uploaded.
 - **Layouts and look:** default, compact, wide and wall display, full screen, a phone view with larger key values (`narrow_focus`), card themes and every colour as a CSS variable (`--hfc-*`).
 - **Accessible:** keyboard operation with a visible focus frame, screen-reader labels, and `prefers-reduced-motion` is respected.
-- **Languages:** English, German, Dutch, Polish, Slovak, Czech, Lithuanian, Turkish, Slovenian, Hungarian and Japanese built in (a text not yet translated shows in English); your own texts or languages with `texts`.
+- **Languages:** English, German, Dutch, Polish, Slovak, Czech, Lithuanian, Turkish, Slovenian, Hungarian, Japanese and Indonesian built in (a text not yet translated shows in English); your own texts or languages with `texts`.
 - **Only what you have:** parts without entities (buffer, tank, power sources, house) are simply not drawn.
 
 ![Lambda card with the heat loss, heating limit and heating load tiles and the energy signature of the house in the details](docs/energy-signature.png)
@@ -170,6 +170,7 @@ The card follows the Home Assistant language. Built in, and how complete (genera
 | Slovenščina (`sl`) | 72 % (83 missing) | 61 % (190 missing) |
 | Magyar (`hu`) | 91 % (25 missing) | 86 % (69 missing) |
 | 日本語 (`ja`) | 76 % (71 missing) | 64 % (175 missing) |
+| Bahasa Indonesia (`id`) | 100 % | 21 % (391 missing) |
 <!-- /coverage:languages -->
 
 Your own wording or another language with `texts` ([custom texts](docs/CONFIGURATION.md#custom-texts-and-languages)); a new built-in language for everybody, editor included: [docs/TRANSLATING.md](docs/TRANSLATING.md).

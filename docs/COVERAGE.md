@@ -61,6 +61,7 @@ English is the reference. A text without a translation shows in English.
 | Slovenščina (`sl`) | 72 % (83 missing) | 61 % (190 missing) |
 | Magyar (`hu`) | 91 % (25 missing) | 86 % (69 missing) |
 | 日本語 (`ja`) | 76 % (71 missing) | 64 % (175 missing) |
+| Bahasa Indonesia (`id`) | 100 % | 21 % (391 missing) |
 
 ## Details per preset
 

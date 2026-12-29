@@ -1,1 +1,0 @@
-- Render inactive power source lines (PV, battery, grid) in the same muted gray stroke as their circular badges when off, and increase active line opacity so active sources stand out clearly.

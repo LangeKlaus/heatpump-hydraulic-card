@@ -9945,6 +9945,17 @@
     check(el('f-boiler-vl').classList.contains('on') && el('f-boiler-rl').classList.contains('on'), 'boiler_own_loop: its pipes run with the boiler');
     check(el('impeller-boiler').classList.contains('on'), 'boiler_own_loop: its pump turns with the boiler');
     check(!el('cv-boiler') && !el('p-vl-hp') && !el('p-rl-com'), 'boiler_own_loop: no tee, check valve or common pipe with the heat pump');
+    const stoveOff = hassOf(st('Room', { 'binary_sensor.stove': 'off', 'sensor.stove_flow': '70' }));
+    const stoveOn = hassOf(st('Room', { 'binary_sensor.stove': 'on', 'sensor.stove_flow': '70' }));
+    card.setConfig({ ...cfg, storage: 'combined', boiler_own_loop: true, entities: { ...stove, boiler_flow: 'sensor.stove_flow' } });
+    card.hass = stoveOff; await wait(20);
+    const coldVl = el('p-vl').style.getPropertyValue('--pc');
+    card.hass = stoveOn; await wait(20);
+    check(coldVl && el('p-vl').style.getPropertyValue('--pc') === coldVl, 'boiler_own_loop: the heat pump\'s flow keeps the colour of its own temperature while the boiler runs');
+    check(el('t-vl') && el('t-vl').textContent, 'boiler_own_loop: the flow temperature of the heat pump stays on its pipe');
+    for (const id of ['t-vl', 't-rl']) el(id).textContent = '131.7 °F 131.7 °F';
+    card._fitLabels();
+    check(['t-vl', 't-rl'].every((id) => Number(el(id).dataset.fit) === 88 && el(id)._fit?.size), 'boiler_own_loop: wide flow and return labels shrink to the room between the heat pump and the boiler\'s pipe');
     card.hass = hassOf(st('Room', { 'binary_sensor.stove': 'off' })); await wait(10);
     check(!el('f-boiler-vl').classList.contains('on'), 'boiler_own_loop: a standing boiler moves no water');
     check(!el('impeller-boiler').classList.contains('on'), 'boiler_own_loop: the pump of a standing boiler stands');
@@ -9965,10 +9976,33 @@
     check(el('impeller-fws') && !el('impeller-fws').classList.contains('on'), 'fws_pump_state off: the station pump is drawn and stands still');
     card.hass = hassOf(st('Room', { 'binary_sensor.fws_pump': 'on' })); await wait(10);
     check(el('impeller-fws').classList.contains('on'), 'fws_pump_state on turns the station pump');
+    check(el('f-fws-a').classList.contains('on') && el('f-fws-b').classList.contains('on'), 'fws_pump_state on: the pipes of the station flow with its pump');
+    const run = (id) => { const p = el(id); return Math.sign(p.getPointAtLength(p.getTotalLength()).x - p.getPointAtLength(0).x); };
+    check(run('f-fws-a') === 1 && run('f-fws-b') === -1, 'fws_pump_state: hot water flows to the station, the return flows back to the storage');
     check(!el('impeller-dhw'), 'the station pump is not the charging pump');
     const pr = el('fws-pump').getBoundingClientRect();
     check(stationX(card) > plainX && pr.right <= stationX(card) + 1, 'the station stands to the right of its pump, which does not overlap it');
     check(hfcKindOf('fws_pump_state') === 'onoff', 'fws_pump_state is an on/off key');
+    card.remove();
+
+    // Pump of the solar loop (solar_pump): on the flow pipe right of the storage, turning while the pump runs.
+    card = mount({ ...cfg, entities: ids }, hassOf(st('Room'))); await wait(20);
+    el = (id) => card.shadowRoot.getElementById(id);
+    check(!el('impeller-solar'), 'solar_pump: without the key no solar pump is drawn');
+    card.remove();
+    card = mount({ ...cfg, entities: { ...ids, solar_pump: 'binary_sensor.sol_pump' } }, hassOf(st('Room', { 'binary_sensor.sol_pump': 'off' }))); await wait(20);
+    el = (id) => card.shadowRoot.getElementById(id);
+    check(el('impeller-solar') && !el('impeller-solar').classList.contains('on'), 'solar_pump off: the solar pump is drawn and stands still');
+    card.hass = hassOf(st('Room', { 'binary_sensor.sol_pump': 'on' })); await wait(10);
+    check(el('impeller-solar').classList.contains('on'), 'solar_pump on turns the solar pump');
+    card.remove();
+    const ghost = { ...cfg, entities: { ...ids, solar_collector: 'sensor.sol_temp', solar_pump: 'binary_sensor.sol_pump' } };
+    card = mount(ghost, hassOf(st('Room', { 'sensor.sol_temp': '40' }))); await wait(20);
+    el = (id) => card.shadowRoot.getElementById(id);
+    check(el('solar') && !el('impeller-solar'), 'solar_pump: a mapped entity that does not exist draws no pump');
+    card.hass = hassOf(st('Room', { 'sensor.sol_temp': '40', 'binary_sensor.sol_pump': 'on' })); await wait(20);
+    el = (id) => card.shadowRoot.getElementById(id);
+    check(el('impeller-solar') && el('impeller-solar').classList.contains('on'), 'solar_pump: the pump appears once its entity does');
     card.remove();
 
     const noHouse = { ...ids, circulation: 'binary_sensor.circ' };
@@ -11501,6 +11535,12 @@
     ed._changed({ ...ed._form.data, sensor_add: 'boiler_state' }); await wait(10);
     check(sent === 0 && ed._form.schema.find((g) => g.name === 'sec_sensors').schema.some((g) => g.name === 'entities' && g.schema.some((f) => f.name === 'boiler_state')),
       '#693: an added sensor field appears in its area without changing the card');
+    // #782: further rooms are a list, no plain entity field, and were missing in the choice.
+    check(add?.selector.select.options.some((o) => o.value === 'rooms'), '#782: "Add a sensor" offers further rooms in the Simple view');
+    sent = 0;
+    ed._changed({ ...ed._form.data, sensor_add: 'rooms' }); await wait(10);
+    check(sent === 0 && ed._form.schema.find((g) => g.name === 'sec_sensors').schema.some((g) => g.name === 'entities' && g.schema.some((f) => f.name === 'rooms')),
+      '#782: the added list of rooms appears in its area without changing the card');
     // Values that are not shown stay as they are.
     ed._changed({ ...ed._form.data, title: 'WP' });
     check(out.title === 'WP' && out.animations === 'off' && JSON.stringify(out.entities || {}) === JSON.stringify(ed._config.entities || {}) && !('expert_view' in out) && !('sensor_add' in out),
@@ -12074,6 +12114,24 @@
     // The suffix stays readable to a screen reader with its separator.
     check(!wideSfx || wideSfx.parentElement.textContent.includes(' · '), '#694: a tile value keeps its separator in the text');
     card.remove();
+    // #781: a value of three parts (last heating run) stays inside its tile on every width: the suffix breaks between its parts. The
+    // wide letters stand for a wide font (Firefox on Linux), where the part with electricity and heat alone is wider than the tile.
+    for (const px of [360, 460, 500, 900, 1400]) for (const wide of [false, true]) {
+      card = mountPhone({ ...lam.config, tiles: ['last_heating_run', 'cop_heating', 'energy_heating', 'starts', 'cop_dhw', 'heat_heating', 'hours_heating', 'energy_dhw', 'heat_dhw'] }, lamHass());
+      if (wide) card.style.letterSpacing = '.12em';
+      card._lastRunText = () => '19 h 20 min · 12.3 → ≈145.6 kWh · COP ≈3.7'; card._update(); await place(card, px);
+      const tile = [...card.shadowRoot.querySelectorAll('#stats .stat')].find((t) => t.querySelector('.sv-part'));
+      const box = tile?.getBoundingClientRect(); const what = `a card of ${px} px${wide ? ' in wide letters' : ''}`;
+      const pieces = tile ? [...tile.querySelectorAll('.sv-main, .sv-part')] : [];
+      const rects = pieces.map((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); });
+      check(pieces.length === 3 && rects.every((r) => r.left >= box.left && r.right <= box.right),
+        `#781: the last heating run stays in its tile on ${what} (${rects.map((r) => Math.round(r.right - (box?.right || 0))).join('/')})`);
+      // A part breaks before its arrow first, so number and unit are one piece.
+      const sides = tile ? [...tile.querySelectorAll('.sv-side')] : [];
+      check(sides.map((el) => el.textContent).join('|') === '12.3|→ ≈145.6 kWh|COP ≈3.7', `#781: the parts of the last heating run on ${what} (${sides.map((el) => el.textContent).join('|')})`);
+      check(tile?.querySelector('.sv').textContent === '19 h 20 min · 12.3 → ≈145.6 kWh · COP ≈3.7', `#781: the value keeps its text on ${what} (${tile?.querySelector('.sv').textContent})`);
+      card.remove();
+    }
   }
 
   // 73. #694, part 4: the details on a phone. Each section folds under a header with its number of rows, the first starts open;
@@ -13252,6 +13310,39 @@
     check(/\.eflow\.bat\.on \{[^}]*animation-delay:\s*calc\(var\(--hfc-electrical,\s*2\.4s\)\s*\/\s*-3\)/.test(css)
       && /\.eflow\.grid\.on \{[^}]*animation-delay:\s*calc\(var\(--hfc-electrical,\s*2\.4s\)\s*\*\s*-2\s*\/\s*3\)/.test(css),
       '#775: battery and grid flow dots are staggered by -1/3 and -2/3 of the electrical cycle');
+    const dash = () => getComputedStyle(paths[0]).strokeDasharray.split(/[ ,]+/).map(parseFloat)[1];
+    card.setConfig({ ...cfg, animations: 'off' }); card.hass = h; await wait(20);
+    paths[0] = sr.getElementById('ef-pv');
+    check(paths[0].classList.contains('on') && dash() < 20, 'animations off: an active power line is dotted along its whole length');
+    card.setConfig({ ...cfg, animations: 'always' }); card.hass = h; await wait(20);
+    paths[0] = sr.getElementById('ef-pv');
+    check(dash() === 100, 'animations always: one travelling dot per power line');
+    card.remove();
+  }
+
+  // Power source lines: muted gray when off, active color when on.
+  {
+    const cfg = {
+      entities: {
+        mode: 'sensor.m', flow: 'sensor.fl', return: 'sensor.rt',
+        pv: 'sensor.pv', battery: 'sensor.bat', grid: 'sensor.grid',
+      },
+      mode_map: { heating: 'heating', idle: 'idle' },
+    };
+    const h = hassOf(toStates({
+      'sensor.m': 'heating', 'sensor.fl': ['35', '°C'], 'sensor.rt': ['30', '°C'],
+      'sensor.pv': ['0', 'W'], 'sensor.bat': ['450', 'W'], 'sensor.grid': ['120', 'W'],
+    }));
+    const card = mount(cfg, h);
+    await wait(30);
+    const r = card.shadowRoot;
+    check(!r.getElementById('el-pv').classList.contains('on') && r.getElementById('el-bat').classList.contains('on') && r.getElementById('el-grid').classList.contains('on'),
+      'Power source lines: inactive PV line has no .on class (hidden), active battery and grid lines have .on');
+    const nodes = [...r.querySelectorAll('.eline-base, .eline')];
+    const lastBase = nodes.map((n) => n.classList.contains('eline-base')).lastIndexOf(true);
+    const firstActive = nodes.findIndex((n) => n.classList.contains('eline'));
+    check(lastBase === 2 && firstActive === 3,
+      'Power source lines: all three active coloured lines come after all three muted gray base lines');
     card.remove();
   }
 

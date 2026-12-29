@@ -1,0 +1,1 @@
+- Editor: "Add a sensor" in the Simple view also offers further rooms (`rooms`), which only the Expert view did (#782, jimmyhenne).

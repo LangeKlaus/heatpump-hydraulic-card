@@ -1,0 +1,1 @@
+- Tiles: the last heating run no longer runs over the tile beside it. Its electricity, heat and COP stand on a smaller line under the duration and break between the values (#781, SoaT77).

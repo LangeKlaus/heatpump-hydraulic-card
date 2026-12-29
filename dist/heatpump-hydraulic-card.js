@@ -6,7 +6,7 @@
  *
  * https://github.com/Sturmi77/heatpump-hydraulic-card · MIT License
  */
-const HFC_VERSION = '0.24.0-beta.5';
+const HFC_VERSION = '0.24.0-beta.6';
 // Address this file was loaded from: shows at once when a dashboard resource still points to an old file.
 const HFC_SCRIPT_URL = (() => {
   try {
@@ -5642,6 +5642,8 @@ const HFC_CONTROL_DOMAINS = ['switch', 'input_boolean', 'light', 'fan', 'automat
 const HFC_TANK_HEATERS = ['dhw_heater', 'dhw_heater_top', 'dhw_heater_middle', 'dhw_heater_bottom', 'buffer_heater', 'buffer_heater_top', 'buffer_heater_middle', 'buffer_heater_bottom'];
 // Right-wall port heights are shared by pipe routing, the coil and the heater mounts.
 const HFC_SOLAR_PORTS = { flow: 150, return: 166 };
+// The solar pump sits on the flow (hot) pipe of the loop, right of the storage wall (solar_pump).
+const HFC_SOLAR_PUMP = { x: 666, r: 10 };
 const HFC_STATION_PORTS = { flow: 206, return: 226 };
 // With a pump of its own (fws_pump_state) the station stands further right, so that the pump fits on its flow pipe: the station keeps its
 // right edge and gets narrower, the pump sits 18 units from the wall.
@@ -6635,7 +6637,7 @@ class HeatpumpFlowCard extends HTMLElement {
       return fields.length ? [{ ...g, title: `${g.title} (${fields.filter((f) => f.name !== 'rooms').length})`, schema: fields }] : [];
     });
     const addable = full.filter(isSensors).flatMap((g) => g.schema.flatMap((n) => (n.type === 'expandable' ? n.schema : [n]))
-      .filter((f) => f.selector?.entity && !mapped(f.name)).map((f) => ({ value: f.name, label: `${String(g.title)} · ${keyLabel(f.name)}` })));
+      .filter((f) => (f.selector?.entity || f.name === 'rooms') && !mapped(f.name)).map((f) => ({ value: f.name, label: `${String(g.title)} · ${keyLabel(f.name)}` })));
     const section = (name, title, schema) => (schema.length ? [{ type: 'expandable', name, flatten: true, title, schema }] : []);
     const tiles = filter([byName('tiles_section')].filter(Boolean)).map((n) => ({ ...n, schema: n.schema.filter((f) => f.name !== 'tile_names') }));
     return [
@@ -8772,6 +8774,8 @@ class HeatpumpFlowCard extends HTMLElement {
       combinedSensors: combined ? this._combinedSensors().map(([k]) => k).join() : '',
       pressure: [this._sourceType === 'brine' && this._has('brine_pressure') ? 1 : 0, this._has('hc_pressure') ? 1 : 0, this._has('system_pressure') ? 1 : 0].join(''),
       solar: dhw && !station && (this._has('solar_collector') || this._has('solar_pump')),
+      // Only a pump whose entity exists is drawn: a preset can map the usual id of an installation that has none.
+      ...(this._has('solar_pump') ? { solarPump: true } : {}),
       controls: this._controlList().map((c) => c.entity).join(),
       drawer: this._drawerRows().map(([s, r]) => s + r.map((x) => x[0]).join('.')).join('|'),
       months: !!this._monthIds(),
@@ -8919,7 +8923,8 @@ class HeatpumpFlowCard extends HTMLElement {
           </defs>
 
           ${P.power ? `
-            ${SRC.map(([id, , , d]) => `<path class="eline ${id}" d="${d}"/>`).join('')}
+            ${SRC.map(([id, , , d]) => `<path class="eline-base ${id}" d="${d}"/>`).join('')}
+            ${SRC.map(([id, , , d]) => `<path class="eline ${id}" id="el-${id}" d="${d}"/>`).join('')}
             ${SRC.map(([id, , , d]) => `<path class="eflow ${id}" id="ef-${id}" d="${d}" pathLength="100"/>`).join('')}
             ${SRC.map(([id, x, label, , key]) => this._source(id, x, label, this._srcEntity(key))).join('')}` : ''}
 
@@ -8962,9 +8967,9 @@ class HeatpumpFlowCard extends HTMLElement {
             <g class="impeller" id="impeller-primary" style="transform-origin:${pumpX}px 250px"><path d="M${pumpX} 238 L${pumpX + 6} 250 L${pumpX - 6} 250Z M${pumpX} 262 L${pumpX - 6} 250 L${pumpX + 6} 250Z" class="imp"/></g>
             ${HG ? this._pumpName('primary_pump_name', 294, 300, 'start', 36) : this._pumpName('primary_pump_name', 300, inlineBoiler ? 342 : 300, 'start', P.indoorPumpOut ? HFC_INDOOR.notch.x - 306 : P.boilerOwn ? 86 : 110)}
           </g>` : ''}
-          ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${P.boiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"></text></g>`}
-          <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" x="${P.boiler ? 336 : (this._primaryPump() ? 340 : 346)}" y="${P.boiler ? 324 : this._primaryPump() ? 284 : 275}" text-anchor="middle"></text></g>
-          <g class="tap" ${de('return')}><text class="pipe-label${P.series ? ' ser-rl' : ''}${P.boilerOwn ? ' no-pre own-rl' : ''}" id="t-rl" x="${P.boilerOwn ? 340 : 335}" y="406" text-anchor="middle"></text></g>`}
+          ${P.condenser ? '' : HG ? this._hybridLabels(de, HG, nf) : `${inlineBoiler ? '' : `<g class="tap" ${de('flow')}><text class="pipe-label${P.boilerOwn ? ' no-pre own-rl' : nf ? ' nf-big' : ''}" id="t-vl" x="${this._primaryPump() ? 340 : 338}" y="${this._primaryPump() ? 226 : 236}" text-anchor="middle"${P.boilerOwn ? ' data-fit="88"' : ''}></text></g>`}
+          <g class="tap" ${de('volume')}><text class="vol-label" id="t-vol" data-prio="room" data-rank="2" x="${inlineBoiler ? 336 : (this._primaryPump() ? 340 : 346)}" y="${inlineBoiler ? 324 : this._primaryPump() ? 284 : 275}" text-anchor="middle"></text></g>
+          <g class="tap" ${de('return')}><text class="pipe-label${P.series ? ' ser-rl' : ''}${P.boilerOwn ? ' no-pre own-rl' : ''}" id="t-rl" x="${P.boilerOwn ? 340 : 335}" y="406" text-anchor="middle"${P.boilerOwn ? ' data-fit="88"' : ''}></text></g>`}
           ${this._gaugeSvg()}
 
           <g class="tap" ${de('mode')}>
@@ -9006,9 +9011,9 @@ class HeatpumpFlowCard extends HTMLElement {
               <path class="valve-arrow" id="valve-arrow" d="M420 262 V240 M412 248 L420 240 L428 248"/>
               <text class="small" id="t-valve" x="432" y="198" data-prio="room" data-rank="6"${rlDhw + 22 < 210 ? ' data-avoid="p-rl-dhw" data-alt="412 end"' : ''}></text>
             </g>`}
-            ${/* The pipes to a station beside the storage or the hot-water tank go under the tank and the station, which cover their round ends. */ ''}
-            ${P.dhwType === 'fresh_water' && P.combined ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', `M640 ${HFC_STATION_PORTS.return} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}` : ''}
-            ${P.dhwType === 'fresh_water_tank' ? `${pipePair('fws-a', `M640 ${HFC_TANK_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', `M640 ${HFC_TANK_STATION_PORTS.return} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}` : ''}
+            ${/* The pipes to a station beside the storage or the hot-water tank go under the tank and the station, which cover their round ends. With a pump the water moves, so the return starts at the station. */ ''}
+            ${P.dhwType === 'fresh_water' && P.combined ? `${pipePair('fws-a', `M640 ${HFC_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', P.fwsPump ? `M${HFC_FWS_PUMP.station + 2} ${HFC_STATION_PORTS.return} H640` : `M640 ${HFC_STATION_PORTS.return} H654`)}` : ''}
+            ${P.dhwType === 'fresh_water_tank' ? `${pipePair('fws-a', `M640 ${HFC_TANK_STATION_PORTS.flow} H${P.fwsPump ? HFC_FWS_PUMP.station + 2 : 654}`)}${pipePair('fws-b', P.fwsPump ? `M${HFC_FWS_PUMP.station + 2} ${HFC_TANK_STATION_PORTS.return} H640` : `M640 ${HFC_TANK_STATION_PORTS.return} H654`)}` : ''}
             ${P.fwsPump ? this._fwsPumpSvg(P.dhwType === 'fresh_water_tank' ? HFC_TANK_STATION_PORTS.flow : HFC_STATION_PORTS.flow) : ''}
             <g class="tap" ${de(['dhw_top', 'dhw_middle', 'dhw_bottom'].find((k) => e[k]) || 'dhw_top')}>
               ${P.combined ? `<text class="tank-title" x="580" y="30" text-anchor="middle" data-fit="270">${this._esc(i.combined_tank)}</text>
@@ -13133,7 +13138,14 @@ class HeatpumpFlowCard extends HTMLElement {
           <rect class="collector" x="0" y="-28" width="84" height="26" rx="3"/>
           <path class="collector-cells" d="M21 -28 V-2 M42 -28 V-2 M63 -28 V-2 M0 -15 H84"/></g>
         <text class="small" id="t-sol" x="716" y="94" text-anchor="end"></text>
-      </g>`;
+      </g>${this._parts.solarPump ? this._solarPumpSvg() : ''}`;
+  }
+
+  // The pump of the solar loop; its impeller turns while solar_pump is on.
+  _solarPumpSvg() {
+    const { x, r } = HFC_SOLAR_PUMP; const y = HFC_SOLAR_PORTS.flow;
+    return `<g class="tap" data-entity="${this._esc(this._e.solar_pump)}"><circle class="pump" id="solar-pump" cx="${x}" cy="${y}" r="${r}"/>
+      <g class="impeller" id="impeller-solar" style="transform-origin:${x}px ${y}px"><path d="M${x} ${y - 8} L${x + 4} ${y} L${x - 4} ${y}Z M${x} ${y + 8} L${x - 4} ${y} L${x + 4} ${y}Z" class="imp"/></g></g>`;
   }
 
   // Condenser in the storage (#253): hot gas to the coil in the lower part of the tank and liquid back, at the ports of the block that
@@ -13612,6 +13624,9 @@ class HeatpumpFlowCard extends HTMLElement {
     if (this._sourceType !== 'air') ['src', 'src-in', 'src-out'].forEach((id) => { pipes[id] = running; });
     // Condenser in the storage: the refrigerant circulates with the compressor.
     if (P.condenser) ['ref-gas', 'ref-liquid'].forEach((id) => { pipes[id] = running; });
+    // The pump of a fresh-water station tells when water is drawn: its pipes flow with it.
+    const fwsPump = !!P.fwsPump && this._pumpOn('fws_pump_state');
+    if (P.fwsPump) { pipes['fws-a'] = fwsPump; pipes['fws-b'] = fwsPump; }
     // Solar thermal: the collector loop runs with the solar pump.
     const solar = !!P.solar && this._level('solar_pump') > 0;
     if (P.solar) { pipes.sol = solar; pipes['sol-rl'] = solar; }
@@ -13633,7 +13648,7 @@ class HeatpumpFlowCard extends HTMLElement {
       dhwPump: !!P.dhwPump && (this._has('dhw_pump_state') && !['unavailable', 'unknown'].includes(String(this._s('dhw_pump_state')).toLowerCase())
         ? this._pumpOn('dhw_pump_state') : flowDhw),
       // The station pump follows its own state; without a state entity it is not drawn.
-      fwsPump: !!P.fwsPump && this._pumpOn('fws_pump_state'),
+      fwsPump,
       solar, circuits, pipes,
     };
   }
@@ -13660,7 +13675,7 @@ class HeatpumpFlowCard extends HTMLElement {
     this._runningNow = running;
     const tFlow = this._n('flow'); const tRet = this._n('return');
     const tBoiler = this._n('boiler_flow');
-    const tCommonFlow = boilerRunning && Number.isFinite(tBoiler) ? tBoiler : tFlow;
+    const tCommonFlow = boilerRunning && !P.boilerOwn && Number.isFinite(tBoiler) ? tBoiler : tFlow;
     const spread = Number.isFinite(tFlow) && Number.isFinite(tRet) ? tFlow - tRet : NaN;
 
     // A cascade with `units` (#173): heat is the sum of the units' paired heat values, only when every pair is complete; the
@@ -13787,6 +13802,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (P.dhwPump) this._cls('impeller-dhw', F.dhwPump);
     if (P.boilerOwn) this._cls('impeller-boiler', F.boilerRunning);
     if (P.fwsPump) this._cls('impeller-fws', F.fwsPump);
+    if (P.solar) this._cls('impeller-solar', F.solar);
     if (P.circLine) {
       // Tap water: hot from the top of the tank, a little cooler on its way back.
       const tTap = this._n('dhw_top');
@@ -14202,7 +14218,7 @@ class HeatpumpFlowCard extends HTMLElement {
       const split = P.power === 'energy' ? this._energySplit() : null;
       [['pv', 'pv', i.pv], ['bat', 'battery', i.battery], ['grid', 'grid', i.grid]].forEach(([id, key, label]) => {
         const w = P.power === 'energy' ? (split ? split[key] : NaN) : this._w(key); const on = w > 10;
-        this._cls(`ef-${id}`, on); this._cls(`src-${id}`, on);
+        this._cls(`el-${id}`, on); this._cls(`ef-${id}`, on); this._cls(`src-${id}`, on);
         this._txt(`t-src-${id}`, label);
         this._txt(`t-src-${id}-v`, on ? `${P.power === 'energy' ? '≈' : ''}${this._fmt(w, 0)} W` : '');
       });
@@ -14272,8 +14288,16 @@ class HeatpumpFlowCard extends HTMLElement {
     this._tileActs = tiles.map(([, , id, s, extra]) => ({ entity: id, ...(extra?.run ? { run: extra.run } : {}), ...(extra?.sig ? { sig: true } : {}), ...Object.fromEntries(HFC_ACTIONS.filter((a) => s && s[a]).map((a) => [a, s[a]])) }));
     // A value with a suffix ("5.1 kWh · 24 % PV") keeps both parts whole: a narrow tile breaks at the dot, never inside a part, and on
     // a phone the suffix takes a smaller line under the value (#694). The label carries its full text as a tooltip, as a phone shows
-    // at most two lines of it.
-    const value = (v) => { const at = String(v).indexOf(' · '); return at < 0 ? this._esc(v) : `<span class="sv-main">${this._esc(String(v).slice(0, at))}</span><span class="sv-dot"> · </span><span class="sv-sfx">${this._esc(String(v).slice(at + 3))}</span>`; };
+    // at most two lines of it. A value of three parts or more (the last heating run: "1 h 45 min · 2.1 → 8.4 kWh · COP 4.0") has a
+    // suffix wider than a tile: on every card it takes the smaller line and breaks between its parts, and a part that is wider than
+    // the tile by itself (a wide font) breaks before its arrow first (#781).
+    const value = (v) => {
+      const [main, ...rest] = String(v).split(' · ');
+      if (!rest.length) return this._esc(v);
+      const parts = rest.length > 1 ? ' sv-parts' : '';
+      const suffix = parts ? rest.map((part) => `<span class="sv-part">${part.split(/ (?=→)/).map((side) => `<span class="sv-side">${this._esc(side)}</span>`).join(' ')}</span>`).join(' · ') : this._esc(rest[0]);
+      return `<span class="sv-main${parts}">${this._esc(main)}</span><span class="sv-dot${parts}"> · </span><span class="sv-sfx${parts}">${suffix}</span>`;
+    };
     const html = tiles.map(([l, v, id, , extra], n) => `<div class="stat" data-tile="${n}" data-entity="${this._esc(id)}"><div class="sv">${value(v)}${this._trendHtml(extra?.trend)}</div><div class="sl" title="${this._esc(l)}">${this._esc(l)}</div></div>`).join('');
     const box = this._$('stats');
     if (box._html !== html) {
@@ -14421,8 +14445,10 @@ HeatpumpFlowCard.styles = `
   .pipe.on { stroke: var(--pc, var(--hfc-muted)); }
   .flow { fill: none; stroke: ${hfcVar('flow-dash')}; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 3 17; opacity: 0; pointer-events: none; }
   .flow.on { opacity: 1; animation: hfc-dash 1s linear infinite; }
-  .eline { fill: none; stroke-width: 2.5; stroke-linecap: round; opacity: .35; }
+  .eline-base { fill: none; stroke: var(--divider-color, rgba(127,127,127,.35)); stroke-width: 2.5; stroke-linecap: round; }
+  .eline { fill: none; stroke-width: 2.5; stroke-linecap: round; opacity: 0; transition: opacity .4s; pointer-events: none; }
   .eline.pv { stroke: ${hfcVar('pv')}; } .eline.bat { stroke: ${hfcVar('battery')}; } .eline.grid { stroke: ${hfcVar('grid')}; }
+  .eline.on { opacity: .55; }
   .eflow { fill: none; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 0.1 100; opacity: 0; pointer-events: none; }
   .eflow.pv { stroke: ${hfcVar('pv')}; } .eflow.bat { stroke: ${hfcVar('battery')}; } .eflow.grid { stroke: ${hfcVar('grid')}; }
   .eflow.on { opacity: 1; animation: hfc-edash var(--hfc-electrical, 2.4s) linear infinite; }
@@ -14614,6 +14640,10 @@ HeatpumpFlowCard.styles = `
   .sv { font-weight: 700; font-size: 1.05em; color: var(--primary-text-color); }
   .sl { font-size: .78em; color: var(--hfc-muted); }
   .sv-main, .sv-sfx { white-space: nowrap; }
+  .sv-main.sv-parts { white-space: normal; }
+  .sv-part, .sv-side { display: inline-block; max-width: 100%; white-space: normal; }
+  .sv-sfx.sv-parts { display: block; font-size: .78em; font-weight: 600; line-height: 1.25; white-space: normal; }
+  .sv-dot.sv-parts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
   /* Tiles on a phone (#694): the side (controls, tiles, details) is a container of its own, so the card is asked, not the screen,
      and the side column of the wide layouts keeps its tiles. Below a card of about 450 px: two columns, a lone last tile spans the
      row, the suffix of a value stands on a smaller line, a label takes at most two lines (its full text stays in the tooltip and
@@ -14929,7 +14959,7 @@ HeatpumpFlowCard.styles = `
        width fit still sets a long one smaller. */
     .narrow-focus .unit-title, .narrow-focus .tank-title { font-size: max(calc(17px * var(--k, 1)), var(--nf-min, 0px)); }
     .narrow-focus #t-rl.ser-rl { font-size: calc(15px * var(--kp, 1)); transform: none; }
-    .narrow-focus #t-rl.own-rl { font-size: calc(15px * var(--kp, 1)); text-anchor: middle; transform: none; }
+    .narrow-focus :is(#t-vl, #t-rl).own-rl { font-size: calc(15px * var(--kp, 1)); text-anchor: middle; transform: none; }
     /* In the frame of an indoor unit (#173) the large flow label of the focus view reaches the backup heater: it moves up into the
        place of the title and the power, which a phone leaves out. */
     .narrow-focus .indoor-heater { transform: translateY(-36px); }
@@ -14985,9 +15015,11 @@ HeatpumpFlowCard.styles = `
   @keyframes hfc-rise { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px); } }
   @keyframes hfc-vapour { 0% { opacity: 0; transform: translateY(6px) scale(.9); } 35% { opacity: .9; } 100% { opacity: 0; transform: translateY(-12px) scale(1.08); } }
   .motion-off .flow.on, .motion-off .eflow.on, .motion-off .fan.on, .motion-off .impeller.on, .motion-off .coil.on, .motion-off .snow.on, .motion-off .vapour.on .vapour-puff, .motion-off .waves.on .wave, .motion-off .tl-cmp-spin { animation: none !important; }
+  /* One dot that does not travel sits at the badge and says nothing: a static drawing dots the whole line (#775). */
+  .motion-off .eflow.on { stroke-dasharray: 0.1 16.5; }
   .motion-off .vapour.on .vapour-puff { opacity: .65; }
   .motion-off .waves.on .wave { opacity: .7; }
-  @media (prefers-reduced-motion: reduce) { .motion-auto .flow.on, .motion-auto .eflow.on, .motion-auto .fan.on, .motion-auto .impeller.on, .motion-auto .coil.on, .motion-auto .snow.on, .motion-auto .vapour.on .vapour-puff, .motion-auto .waves.on .wave, .motion-auto .tl-cmp-spin { animation: none; } .motion-auto .vapour.on .vapour-puff { opacity: .65; } .motion-auto .waves.on .wave { opacity: .7; } }
+  @media (prefers-reduced-motion: reduce) { .motion-auto .flow.on, .motion-auto .eflow.on, .motion-auto .fan.on, .motion-auto .impeller.on, .motion-auto .coil.on, .motion-auto .snow.on, .motion-auto .vapour.on .vapour-puff, .motion-auto .waves.on .wave, .motion-auto .tl-cmp-spin { animation: none; } .motion-auto .eflow.on { stroke-dasharray: 0.1 16.5; } .motion-auto .vapour.on .vapour-puff { opacity: .65; } .motion-auto .waves.on .wave { opacity: .7; } }
 `;
 
 // Card editor: the same form as getConfigForm, but entity pickers show what the preset found,

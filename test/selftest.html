@@ -12094,16 +12094,22 @@
     // The suffix stays readable to a screen reader with its separator.
     check(!wideSfx || wideSfx.parentElement.textContent.includes(' · '), '#694: a tile value keeps its separator in the text');
     card.remove();
-    // #781: a value of three parts (last heating run) stays inside its tile on every width: the suffix breaks between its parts.
-    for (const px of [360, 460, 500, 900, 1400]) {
+    // #781: a value of three parts (last heating run) stays inside its tile on every width: the suffix breaks between its parts. The
+    // wide letters stand for a wide font (Firefox on Linux), where the part with electricity and heat alone is wider than the tile.
+    for (const px of [360, 460, 500, 900, 1400]) for (const wide of [false, true]) {
       card = mountPhone({ ...lam.config, tiles: ['last_heating_run', 'cop_heating', 'energy_heating', 'starts', 'cop_dhw', 'heat_heating', 'hours_heating', 'energy_dhw', 'heat_dhw'] }, lamHass());
+      if (wide) card.style.letterSpacing = '.12em';
       card._lastRunText = () => '19 h 20 min · 12.3 → ≈145.6 kWh · COP ≈3.7'; card._update(); await place(card, px);
       const tile = [...card.shadowRoot.querySelectorAll('#stats .stat')].find((t) => t.querySelector('.sv-part'));
-      const box = tile?.getBoundingClientRect();
+      const box = tile?.getBoundingClientRect(); const what = `a card of ${px} px${wide ? ' in wide letters' : ''}`;
       const pieces = tile ? [...tile.querySelectorAll('.sv-main, .sv-part')] : [];
-      check(pieces.length === 3 && pieces.every((el) => el.getClientRects().length === 1 && el.getBoundingClientRect().left >= box.left && el.getBoundingClientRect().right <= box.right),
-        `#781: the last heating run stays in its tile on a card of ${px} px (${pieces.map((el) => Math.round(el.getBoundingClientRect().right - (box?.right || 0))).join('/')})`);
-      check(tile?.querySelector('.sv').textContent === '19 h 20 min · 12.3 → ≈145.6 kWh · COP ≈3.7', `#781: the value keeps its text on a card of ${px} px (${tile?.querySelector('.sv').textContent})`);
+      const rects = pieces.map((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); });
+      check(pieces.length === 3 && rects.every((r) => r.left >= box.left && r.right <= box.right),
+        `#781: the last heating run stays in its tile on ${what} (${rects.map((r) => Math.round(r.right - (box?.right || 0))).join('/')})`);
+      // A part breaks before its arrow first, so number and unit are one piece.
+      const sides = tile ? [...tile.querySelectorAll('.sv-side')] : [];
+      check(sides.map((el) => el.textContent).join('|') === '12.3|→ ≈145.6 kWh|COP ≈3.7', `#781: the parts of the last heating run on ${what} (${sides.map((el) => el.textContent).join('|')})`);
+      check(tile?.querySelector('.sv').textContent === '19 h 20 min · 12.3 → ≈145.6 kWh · COP ≈3.7', `#781: the value keeps its text on ${what} (${tile?.querySelector('.sv').textContent})`);
       card.remove();
     }
   }

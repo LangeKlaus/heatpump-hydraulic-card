@@ -14120,13 +14120,14 @@ class HeatpumpFlowCard extends HTMLElement {
     // A value with a suffix ("5.1 kWh · 24 % PV") keeps both parts whole: a narrow tile breaks at the dot, never inside a part, and on
     // a phone the suffix takes a smaller line under the value (#694). The label carries its full text as a tooltip, as a phone shows
     // at most two lines of it. A value of three parts or more (the last heating run: "1 h 45 min · 2.1 → 8.4 kWh · COP 4.0") has a
-    // suffix wider than a tile: on every card it takes the smaller line and breaks between its parts (#781).
+    // suffix wider than a tile: on every card it takes the smaller line and breaks between its parts, and a part that is wider than
+    // the tile by itself (a wide font) breaks before its arrow first (#781).
     const value = (v) => {
       const [main, ...rest] = String(v).split(' · ');
       if (!rest.length) return this._esc(v);
       const parts = rest.length > 1 ? ' sv-parts' : '';
-      const suffix = parts ? rest.map((part) => `<span class="sv-part">${this._esc(part)}</span>`).join(' · ') : this._esc(rest[0]);
-      return `<span class="sv-main">${this._esc(main)}</span><span class="sv-dot${parts}"> · </span><span class="sv-sfx${parts}">${suffix}</span>`;
+      const suffix = parts ? rest.map((part) => `<span class="sv-part">${part.split(/ (?=→)/).map((side) => `<span class="sv-side">${this._esc(side)}</span>`).join(' ')}</span>`).join(' · ') : this._esc(rest[0]);
+      return `<span class="sv-main${parts}">${this._esc(main)}</span><span class="sv-dot${parts}"> · </span><span class="sv-sfx${parts}">${suffix}</span>`;
     };
     const html = tiles.map(([l, v, id, , extra], n) => `<div class="stat" data-tile="${n}" data-entity="${this._esc(id)}"><div class="sv">${value(v)}${this._trendHtml(extra?.trend)}</div><div class="sl" title="${this._esc(l)}">${this._esc(l)}</div></div>`).join('');
     const box = this._$('stats');
@@ -14467,7 +14468,9 @@ HeatpumpFlowCard.styles = `
   .stat { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--secondary-background-color, rgba(127,127,127,.1)); border-radius: 10px; padding: 6px 8px; text-align: center; }
   .sv { font-weight: 700; font-size: 1.05em; color: var(--primary-text-color); }
   .sl { font-size: .78em; color: var(--hfc-muted); }
-  .sv-main, .sv-sfx, .sv-part { white-space: nowrap; }
+  .sv-main, .sv-sfx { white-space: nowrap; }
+  .sv-main.sv-parts { white-space: normal; }
+  .sv-part, .sv-side { display: inline-block; max-width: 100%; white-space: normal; }
   .sv-sfx.sv-parts { display: block; font-size: .78em; font-weight: 600; line-height: 1.25; white-space: normal; }
   .sv-dot.sv-parts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
   /* Tiles on a phone (#694): the side (controls, tiles, details) is a container of its own, so the card is asked, not the screen,

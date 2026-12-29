@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0-beta.8 – 2026-12-29
+- Preset `kronoterm`: the temperature of the buffer, where it has a probe of its own. Kronoterm 1.7.6 or newer reports it over Modbus, and the card then draws the buffer. `storage: direct` hides it.
+- Preset `lg_thermav`: the card keeps working when the integration hands its entities over to its successor LG Heat Pump (`lg_heatpump`). A new installation of LG Heat Pump is not covered yet.
+- Preset `vaillant_ebus`: hours of the backup heater, in the details and as the tile `aux_hours`. They need vaillant-ebus 1.19.1 or newer and a hydraulic station with software 0901 or 0902.
+- Preset `vicare`: the electricity tile takes the month from the counter of the integration.
+
 ## 0.24.0-beta.7 – 2026-12-29
 - Tiles: the last heating run no longer runs over the tile beside it. Its electricity, heat and COP stand on a smaller line under the duration and break between the values (#781, SoaT77).
 - PV, battery and grid: the line of an idle source is now drawn in the same muted gray as its badge, below the coloured lines, and active lines are stronger, so active sources stand out clearly (#776, ViRuSTriNiTy).

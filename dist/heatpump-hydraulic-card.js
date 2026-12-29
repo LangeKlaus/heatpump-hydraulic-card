@@ -6479,7 +6479,7 @@ class HeatpumpFlowCard extends HTMLElement {
       return fields.length ? [{ ...g, title: `${g.title} (${fields.filter((f) => f.name !== 'rooms').length})`, schema: fields }] : [];
     });
     const addable = full.filter(isSensors).flatMap((g) => g.schema.flatMap((n) => (n.type === 'expandable' ? n.schema : [n]))
-      .filter((f) => f.selector?.entity && !mapped(f.name)).map((f) => ({ value: f.name, label: `${String(g.title)} · ${keyLabel(f.name)}` })));
+      .filter((f) => (f.selector?.entity || f.name === 'rooms') && !mapped(f.name)).map((f) => ({ value: f.name, label: `${String(g.title)} · ${keyLabel(f.name)}` })));
     const section = (name, title, schema) => (schema.length ? [{ type: 'expandable', name, flatten: true, title, schema }] : []);
     const tiles = filter([byName('tiles_section')].filter(Boolean)).map((n) => ({ ...n, schema: n.schema.filter((f) => f.name !== 'tile_names') }));
     return [
@@ -14120,8 +14120,16 @@ class HeatpumpFlowCard extends HTMLElement {
     this._tileActs = tiles.map(([, , id, s, extra]) => ({ entity: id, ...(extra?.run ? { run: extra.run } : {}), ...(extra?.sig ? { sig: true } : {}), ...Object.fromEntries(HFC_ACTIONS.filter((a) => s && s[a]).map((a) => [a, s[a]])) }));
     // A value with a suffix ("5.1 kWh · 24 % PV") keeps both parts whole: a narrow tile breaks at the dot, never inside a part, and on
     // a phone the suffix takes a smaller line under the value (#694). The label carries its full text as a tooltip, as a phone shows
-    // at most two lines of it.
-    const value = (v) => { const at = String(v).indexOf(' · '); return at < 0 ? this._esc(v) : `<span class="sv-main">${this._esc(String(v).slice(0, at))}</span><span class="sv-dot"> · </span><span class="sv-sfx">${this._esc(String(v).slice(at + 3))}</span>`; };
+    // at most two lines of it. A value of three parts or more (the last heating run: "1 h 45 min · 2.1 → 8.4 kWh · COP 4.0") has a
+    // suffix wider than a tile: on every card it takes the smaller line and breaks between its parts, and a part that is wider than
+    // the tile by itself (a wide font) breaks before its arrow first (#781).
+    const value = (v) => {
+      const [main, ...rest] = String(v).split(' · ');
+      if (!rest.length) return this._esc(v);
+      const parts = rest.length > 1 ? ' sv-parts' : '';
+      const suffix = parts ? rest.map((part) => `<span class="sv-part">${part.split(/ (?=→)/).map((side) => `<span class="sv-side">${this._esc(side)}</span>`).join(' ')}</span>`).join(' · ') : this._esc(rest[0]);
+      return `<span class="sv-main${parts}">${this._esc(main)}</span><span class="sv-dot${parts}"> · </span><span class="sv-sfx${parts}">${suffix}</span>`;
+    };
     const html = tiles.map(([l, v, id, , extra], n) => `<div class="stat" data-tile="${n}" data-entity="${this._esc(id)}"><div class="sv">${value(v)}${this._trendHtml(extra?.trend)}</div><div class="sl" title="${this._esc(l)}">${this._esc(l)}</div></div>`).join('');
     const box = this._$('stats');
     if (box._html !== html) {
@@ -14464,6 +14472,10 @@ HeatpumpFlowCard.styles = `
   .sv { font-weight: 700; font-size: 1.05em; color: var(--primary-text-color); }
   .sl { font-size: .78em; color: var(--hfc-muted); }
   .sv-main, .sv-sfx { white-space: nowrap; }
+  .sv-main.sv-parts { white-space: normal; }
+  .sv-part, .sv-side { display: inline-block; max-width: 100%; white-space: normal; }
+  .sv-sfx.sv-parts { display: block; font-size: .78em; font-weight: 600; line-height: 1.25; white-space: normal; }
+  .sv-dot.sv-parts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
   /* Tiles on a phone (#694): the side (controls, tiles, details) is a container of its own, so the card is asked, not the screen,
      and the side column of the wide layouts keeps its tiles. Below a card of about 450 px: two columns, a lone last tile spans the
      row, the suffix of a value stands on a smaller line, a label takes at most two lines (its full text stays in the tooltip and

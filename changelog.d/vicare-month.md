@@ -1,1 +1,0 @@
-- Preset `vicare`: the electricity tile takes the month from the counter of the integration.

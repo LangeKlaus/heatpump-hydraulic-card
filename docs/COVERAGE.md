@@ -31,12 +31,12 @@ The percentage says how complete a preset is, not how well it was tested: see th
 | [`wolf`](#wolf) | 100 % | – | `hc_return` | 10 of 49 | 6 of 32 | yes | – | de, en |
 | [`airahome`](#airahome) | 100 % | – | `hc_return` | 18 of 49 | 4 of 32 | yes | – | – |
 | [`lg_thermav`](#lg_thermav) | 84 % | `hc_flow`, `hc_return` | `power`, `hc_pump` | 14 of 49 | 0 of 32 | yes | – | – |
-| [`kronoterm`](#kronoterm) | 100 % | – | `volume`, `hc_return` | 11 of 49 | 9 of 32 | yes | – | – |
+| [`kronoterm`](#kronoterm) | 100 % | – | `volume`, `hc_return` | 12 of 49 | 9 of 32 | yes | – | – |
 | [`luxtronik`](#luxtronik) | 93 % | `hc_return` | – | 24 of 49 | 15 of 32 | – | – | – |
 | [`stiebel_isg`](#stiebel_isg) | 100 % | – | `heat`, `hc_return` | 17 of 49 | 9 of 32 | yes | yes | – |
 | [`thz`](#thz) | 100 % | – | `dhw_top` | 18 of 49 | 8 of 32 | yes | yes | – |
 | [`ebusd`](#ebusd) | 100 % | – | `hc_return` | 20 of 49 | 8 of 32 | yes | – | – |
-| [`vaillant_ebus`](#vaillant_ebus) | 100 % | – | `hc_return` | 22 of 49 | 13 of 32 | yes | yes | – |
+| [`vaillant_ebus`](#vaillant_ebus) | 100 % | – | `hc_return` | 23 of 49 | 14 of 32 | yes | yes | – |
 | [`arotherm_ebusd`](#arotherm_ebusd) | 100 % | – | `hc_return` | 30 of 49 | 20 of 32 | yes | yes | – |
 | [`samsung`](#samsung) | 100 % | – | `hc_return`, `hc_pump` | 11 of 49 | 4 of 32 | yes | – | – |
 | [`ehs_sentinel`](#ehs_sentinel) | 100 % | – | `hc_flow`, `hc_return`, `hc_pump` | 17 of 49 | 12 of 32 | yes | – | – |
@@ -257,7 +257,7 @@ Kronoterm. Core fields 100 %, stat tiles: `cop_total`, `energy`, `energy_heating
 | Area | Mapped | Shown without its own entity | Not mapped, with reason | Open |
 |---|---|---|---|---|
 | Heat pump | **`mode`**, **`compressor`**, `defrost`, **`power`**, **`heat`**, **`flow`**, **`return`**, `system_pressure`, **`outdoor`**, **`valve`**, `heater` | – | **`volume`** | `status`, `fan_speed`, `source_volume`, `source_in`, `source_out`, `brine_pressure`, `pv_boost` |
-| Tanks | **`dhw_top`**, **`dhw_target`**, `circulation` | – | – | `dhw_middle`, `dhw_bottom`, `dhw_mode`, `dhw_heater`, `buffer_top`, `buffer_middle`, `buffer_bottom`, `buffer_mode`, `buffer_heater`, `solar_collector`, `solar_pump` |
+| Tanks | **`dhw_top`**, **`dhw_target`**, `circulation`, `buffer_top` | – | – | `dhw_middle`, `dhw_bottom`, `dhw_mode`, `dhw_heater`, `buffer_middle`, `buffer_bottom`, `buffer_mode`, `buffer_heater`, `solar_collector`, `solar_pump` |
 | Heating circuit | **`hc_flow`**, **`hc_pump`**, **`room`**, `room_target`, `program` | – | **`hc_return`** | `hc_setpoint`, `hc_mode`, `hc_volume`, `hc_curve_offset`, `hc_mixer` |
 | Details | `aux_hours`, `energy_total`, `compressor_speed`, `evap_temp`, `hot_gas` | – | – | `hours`, `starts_total`, `env_energy`, `heat_total`, `cond_temp`, `suction_temp`, `liquid_temp`, `low_pressure`, `high_pressure`, `eev`, `superheat`, `subcooling`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` |
 
@@ -332,14 +332,14 @@ Not mapped:
 
 ### vaillant_ebus
 
-Vaillant flexoTHERM / aroTHERM (vaillant-ebus). Core fields 100 %, stat tiles: `cop_heating`, `cop_dhw`, `cop_cooling`, `env_energy`, `energy_heating`, `energy_dhw`, `energy_cooling`, `heat_heating`, `heat_dhw`, `heat_cooling`, `starts`, `hours`, `hours_per_start`.
+Vaillant flexoTHERM / aroTHERM (vaillant-ebus). Core fields 100 %, stat tiles: `cop_heating`, `cop_dhw`, `cop_cooling`, `env_energy`, `energy_heating`, `energy_dhw`, `energy_cooling`, `heat_heating`, `heat_dhw`, `heat_cooling`, `starts`, `hours`, `hours_per_start`, `aux_hours`.
 
 | Area | Mapped | Shown without its own entity | Not mapped, with reason | Open |
 |---|---|---|---|---|
 | Heat pump | **`mode`**, **`compressor`**, `fan_speed`, `defrost`, **`power`**, **`heat`**, **`flow`**, **`return`**, **`volume`**, `source_in`, `source_out`, `brine_pressure`, `system_pressure`, **`outdoor`**, `heater` | **`valve`** | `status`, `source_volume`, `pv_boost` | – |
 | Tanks | **`dhw_top`**, `dhw_bottom`, **`dhw_target`**, `dhw_mode` | – | `dhw_middle`, `circulation`, `dhw_heater`, `buffer_top`, `buffer_middle`, `buffer_bottom`, `buffer_mode`, `buffer_heater`, `solar_collector`, `solar_pump` | – |
 | Heating circuit | **`hc_flow`**, `hc_setpoint`, **`hc_pump`**, **`room`**, `room_target` | – | **`hc_return`**, `hc_mode`, `hc_volume`, `hc_curve_offset`, `hc_mixer`, `program` | – |
-| Details | `hours`, `starts_total`, `compressor_speed`, `evap_temp`, `suction_temp`, `hot_gas`, `liquid_temp`, `low_pressure`, `high_pressure`, `eev`, `subcooling` | – | `aux_hours`, `energy_total`, `env_energy`, `heat_total`, `cond_temp`, `superheat`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` | – |
+| Details | `hours`, `starts_total`, `aux_hours`, `compressor_speed`, `evap_temp`, `suction_temp`, `hot_gas`, `liquid_temp`, `low_pressure`, `high_pressure`, `eev`, `subcooling` | – | `energy_total`, `env_energy`, `heat_total`, `cond_temp`, `superheat`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` | – |
 
 Not mapped:
 
@@ -361,7 +361,6 @@ Not mapped:
 - `buffer_heater`: No heater rod in a buffer.
 - `solar_collector`: No solar collector temperature as a sensor of its own.
 - `solar_pump`: No solar pump state.
-- `aux_hours`: The backup heater counts hours for hot water only.
 - `energy_total`: Electricity is counted per use (heating, hot water, cooling); the stat tiles read each.
 - `heat_total`: No heat counter; the controller's Yield Total is the environmental yield only.
 - `env_energy`: The controller's Yield Total refreshes only when something reads it over ebusd (#634); the env_energy tile adds the heat pump's yield counters per use instead.

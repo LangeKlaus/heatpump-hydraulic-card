@@ -1,10 +1,10 @@
 {
   "preset": "kronoterm",
   "reviewed": {
-    "date": "2026-12-02",
-    "at": "2026-12-02T11:33:53Z",
-    "version": "v1.7.4",
-    "note": "v1.7.4: reservoir temperature of the cloud climate entity fixed (3632f94); the preset is unaffected (#539)."
+    "date": "2026-12-29",
+    "at": "2026-12-29T15:21:54Z",
+    "version": "v1.7.6",
+    "note": "v1.7.5 and v1.7.6 (#785): the buffer probe (Modbus register 2131, `reservoir_temperature`) is mapped; the working functions `start` and `protection` already were."
   },
   "unmapped": {
     "volume": "Kronoterm reports no flow rate of the heating water, neither in the Cloud API nor in the Modbus register map.",

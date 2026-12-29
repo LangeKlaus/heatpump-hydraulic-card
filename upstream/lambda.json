@@ -1,10 +1,10 @@
 {
   "preset": "lambda",
   "reviewed": {
-    "date": "2026-12-08",
-    "at": "2026-12-08T10:37:23Z",
-    "version": "V3.7.6",
-    "note": "Release V3.7.6 only; no commit to the watched files (#589)."
+    "date": "2026-12-29",
+    "at": "2026-12-29T15:21:54Z",
+    "version": "V3.8.1",
+    "note": "V3.8.0 and V3.8.1 (#786): firmware V1.0.9-3K, circulation and hot water start in the cockpit, solar register 4004; the keys of the preset are unchanged."
   },
   "unmapped": {
     "hc_pump": "The heating-circuit registers of the Lambda Modbus interface (5000 + 100n) have no pump state."

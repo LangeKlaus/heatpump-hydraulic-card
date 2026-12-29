@@ -1,0 +1,1 @@
+- Preset `vaillant_ebus`: hours of the backup heater, in the details and as the tile `aux_hours`. They need vaillant-ebus 1.19.1 or newer and a hydraulic station with software 0901 or 0902.

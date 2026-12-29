@@ -620,7 +620,11 @@ const HFC_PRESETS = {
       return {
         cop_heating: { total: s('cop_heating') }, cop_dhw: { total: s('cop_dhw') }, cop_cooling: { total: s('cop_cooling') },
         cop_total: { total: s('cop_total') }, spf: { year: s('spf_total') },
-        energy: { today: s('power_consumption_today'), week: s('power_consumption_this_week'), year: s('power_consumption_this_year') },
+        // Up to HA 2026.12 the translation key of the month has spaces instead of underscores (core #200042).
+        energy: {
+          today: s('power_consumption_today'), week: s('power_consumption_this_week'),
+          month: [s('power_consumption_this_month'), s('power consumption this month')], year: s('power_consumption_this_year'),
+        },
         energy_heating: { ...per('energy_summary_consumption_heating_', summary), year: [s('energy_summary_consumption_heating_currentyear'), s('energy_consumption_heating_this_year')] },
         energy_dhw: { ...per('energy_dhw_summary_consumption_heating_', summary), year: [s('energy_dhw_summary_consumption_heating_currentyear'), s('energy_consumption_dhw_this_year')] },
         energy_cooling: per('energy_consumption_cooling_', { today: 'today', month: 'this_month', year: 'this_year' }),
@@ -1424,9 +1428,13 @@ const HFC_PRESETS = {
     primary_pump: true,
     detect: (ctx) => {
       const re = /^sensor\.(.+)_water_pressure$/;
-      const id = ctx.match(re, 'lg_thermav_r290');
-      const p = id && id.match(re)[1];
-      return p && ctx.ids.includes(`binary_sensor.${p}_compressor`) ? p : undefined;
+      const slug = (platform) => ctx.match(re, platform)?.match(re)[1];
+      const p = slug('lg_thermav_r290');
+      if (p) return ctx.ids.includes(`binary_sensor.${p}_compressor`) ? p : undefined;
+      // The successor lg_heatpump takes the entity ids over (action migrate_to_lg_heatpump, v1.4.0b1), so the entities belong to it
+      // while their ids stay. Its own ids differ (water_outlet_temperature): without the old outlet it is a new installation.
+      const moved = slug('lg_heatpump');
+      return moved && ['binary_sensor.*_compressor', 'sensor.*_outlet_temperature'].every((id) => ctx.ids.includes(id.replace('*', moved))) ? moved : undefined;
     },
     entities: (p, i) => {
       const n = i.hc;
@@ -1513,6 +1521,9 @@ const HFC_PRESETS = {
         dhw_top: [...s('dhw_temperature'), c('dhw_temperature')],
         dhw_target: [...s('dhw_current_setpoint'), c('dhw_temperature')],
         circulation: b('circulation_pump'),
+        // Modbus register 2131, integration v1.7.6: only created where the buffer has its own probe. The reservoir thermostat (climate)
+        // falls back to the return temperature without one, so it is not used.
+        buffer_top: s('reservoir_temperature'),
         hc_flow: [...s(`loop_${n}_inlet_temperature`, `loop_${n}_temp`), ...(thermostat.length ? [] : s(`loop_${n}_temperature`))],
         hc_pump: b(`circulation_loop_${n}`),
         system_pressure: s('heating_system_pressure'),
@@ -2053,6 +2064,8 @@ const HFC_PRESETS = {
         system_pressure: one ? s('water_pressure') : undefined,
         hours: s('compressor_hours_total'),
         starts_total: s('compressor_starts'),
+        // vwzio.ImmersionHeaterHours, all uses together (integration v1.19.1, VWZIO SW0901 and SW0902).
+        aux_hours: s('backup_heater_runtime'),
         compressor_speed: s('compressor_speed'),
         // No env_energy: the controller's YieldTotal moves only when something reads it over ebusd (#634); the tiles take the yield
         // from the heat pump's own counters instead.
@@ -2086,6 +2099,7 @@ const HFC_PRESETS = {
         heat_cooling: yields(['yield_cooling_today', 'cooling_electricity_today'], ['yield_cooling', 'cooling_electricity_total']),
         env_energy: { today: env.today.length ? { sum: env.today } : undefined, total: env.total.length ? { sum: env.total } : undefined },
         starts: { total: s('compressor_starts') }, hours: { total: s('compressor_hours_total') },
+        aux_hours: { total: s('backup_heater_runtime') },
       };
     },
     // The operating mode of the zone of this circuit, and the hot-water mode where a tank reports.

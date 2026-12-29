@@ -684,6 +684,12 @@
     const registry = { 'binary_sensor.vc_compressor': { platform: 'vicare', translation_key: 'compressor' }, 'sensor.vc_starts': { platform: 'vicare', translation_key: 'compressor_starts' } };
     const v = C._resolve({ preset: 'vicare' }, hassOf(states, registry)).entities;
     check(v.starts_total === 'sensor.vc_starts' && v.starts_today === undefined, `ViCare compressor starts are the total, not today's (${v.starts_total} / ${v.starts_today})`);
+    // core #200042: the month's electricity has its translation key with spaces up to HA 2026.12, with underscores after it.
+    const month = ['power consumption this month', 'power_consumption_this_month'].map((tk) => {
+      const r = C._resolve({ preset: 'vicare' }, hassOf({ ...states, ...toStates({ 'sensor.vc_month': ['212.4', 'kWh'] }) }, { ...registry, 'sensor.vc_month': { platform: 'vicare', translation_key: tk } }));
+      return [r.tiles.energy?.month].flat().filter(Boolean).join();
+    });
+    check(month.every((id) => id === 'sensor.vc_month'), `ViCare: electricity of the month under both translation keys (${month.join(' / ')})`);
     // #262: own counters per use (Optolink splitter) feed the catalog tiles, their periods and the COP ratio.
     const counter = (v) => ({ state: v, attributes: { unit_of_measurement: 'kWh', state_class: 'total_increasing' } });
     const own = { ...states, ...toStates({ 'sensor.ol_el_hc': counter('2100'), 'sensor.ol_heat_hc': counter('9800'), 'sensor.ol_el_dhw_today': ['3.1', 'kWh'] }) };
@@ -1855,6 +1861,21 @@
     check(two.hc2_flow === `sensor.${p}_flow_temperature_circuit_2` && two.hc2_setpoint === `number.${p}_target_temperature_circuit_2_underfloor`
       && two.hc2_room === `sensor.${p}_room_air_temperature_circuit_2` && !two.hc_flow,
     `LG: circuit 2 has its own flow, target and room; circuit 1 has no flow of its own (${two.hc2_flow} / ${two.hc2_room})`);
+    // Moved to the successor lg_heatpump (migrate_to_lg_heatpump): the ids stay, the platform changes, and what has no counterpart is gone.
+    const moved = { states: {}, registry: {} };
+    Object.keys(states).filter((id) => !/thermal_power|dhw_target|target_temperature_circuit|operation_mode|energy_state|switch\..*_dhw$/.test(id))
+      .forEach((id) => { moved.states[id] = states[id]; moved.registry[id] = { platform: 'lg_heatpump' }; });
+    moved.states[`binary_sensor.${p}_compressor`] = { ...states[`binary_sensor.${p}_compressor`], state: 'on' };
+    moved.states[`sensor.${p}_error_code`] = { ...states[`sensor.${p}_error_code`], state: '0' };
+    const mr = C._resolve({ preset: 'lg_thermav' }, hassOf(moved.states, moved.registry));
+    const mc = mount({ preset: 'lg_thermav' }, hassOf(moved.states, moved.registry)); await wait(20);
+    check(mr.ready && mr.prefix === p && mc._flowModel().hp === 'heating' && /41/.test(mc.shadowRoot.textContent) && !mc.shadowRoot.getElementById('chip-err')?.classList.contains('on'),
+      `LG: a card keeps working after the move to lg_heatpump (${mr.ready} / ${mr.prefix} / ${mc._flowModel().hp})`);
+    mc.remove();
+    // A new lg_heatpump installation has ids of its own, which this preset does not know.
+    const fresh = Object.fromEntries(Object.entries(moved.states).map(([id, st]) => [id.replace(/_(outlet|inlet)_temperature$/, '_water_$1_temperature'), st]));
+    check(!detects('lg_thermav', Object.fromEntries(Object.entries(fresh).map(([id, st]) => [id, st.state])), Object.fromEntries(Object.keys(fresh).map((id) => [id, { platform: 'lg_heatpump' }]))),
+      'LG: a new lg_heatpump installation is not taken for the old integration');
     // A renamed device gives another slug; the preset follows it.
     const renamed = lgStates('hzg_wp');
     const rr = C._resolve({ preset: 'lg_thermav' }, hassOf(renamed.states, renamed.registry));
@@ -1975,6 +1996,12 @@
     check(!tileProbe({ preset: 'vaillant_ebus', tile_sources: { heat_heating: 'none' } })._tileSource('cop_heating', 'today'), '#634: tile_sources heat_heating: none removes the summed heat');
     delete states['sensor.hmu_heating_electricity_today'];
     check(!C._resolve({ preset: 'vaillant_ebus' }, hass()).tiles.heat_heating?.today, '#634: without the electricity of the day there is no heat of the day');
+    // v1.19.1 reads the hours of the hydraulic station's backup heater (VWZIO SW0901 and SW0902).
+    check(!C._resolve({ preset: 'vaillant_ebus' }, hass()).entities.aux_hours, 'vaillant-ebus: no heater hours without the counter');
+    add('sensor.vwzio_backup_heater_runtime', 'backup_heater_runtime', '14', 'h');
+    const aux = C._resolve({ preset: 'vaillant_ebus' }, hass());
+    check(aux.entities.aux_hours === 'sensor.vwzio_backup_heater_runtime' && aux.tiles.aux_hours?.total === 'sensor.vwzio_backup_heater_runtime',
+      `vaillant-ebus: heater hours in the details and as a tile (${aux.entities.aux_hours} / ${JSON.stringify(aux.tiles.aux_hours)})`);
   }
   {
     // #547: aroTHERM plus VWL 55/6 with arotherm-genia-ebusd, rmalbrecht's entity ids (German names) while heating. Entities by
@@ -6291,6 +6318,15 @@
     check(e.program === 'select.kronoterm_operational_mode' && e.circulation === 'binary_sensor.kronoterm_heat_pump_circulation_pump' && e.system_pressure === 'sensor.kronoterm_heat_pump_heating_system_pressure', 'program, circulation and heating pressure');
     check(e.energy_today === 'sensor.kronoterm_energy_combined' && e.energy_total === 'sensor.kronoterm_heat_pump_electrical_energy_heating_dhw', 'electricity today and in total');
     check(!e.heat_total && !e.hours && !e.buffer_top && !e.status, `the heat counter, the compressor hours and the reservoir are left out (${e.heat_total} / ${e.buffer_top})`);
+    // v1.7.6: register 2131 is a sensor of its own where the buffer has a probe. The thermostat alone (above) reads the return.
+    const probe = { ...reg, 'sensor.kronoterm_reservoir': { platform: 'kronoterm', translation_key: 'reservoir_temperature' } };
+    const probeHass = hassOf(toStates({ ...s.states('heat'), 'sensor.kronoterm_reservoir': ['37.3', '°C'] }), probe, null, s);
+    check(C._resolve({ preset: 'kronoterm' }, probeHass).entities.buffer_top === 'sensor.kronoterm_reservoir', 'Kronoterm: the probe of the buffer is mapped where the integration reports it');
+    const withProbe = mount({ preset: 'kronoterm' }, probeHass); const noProbe = mount({ preset: 'kronoterm' }, hassK('heat'));
+    const refused = mount({ preset: 'kronoterm', storage: 'direct' }, probeHass); await wait(20);
+    const bufText = (c) => c.shadowRoot.getElementById('t-buf-top')?.textContent || '';
+    check(/37[.,]3/.test(bufText(withProbe)) && !bufText(noProbe) && !bufText(refused), `Kronoterm: the buffer is drawn with its probe, not without one and not with storage: direct (${bufText(withProbe)} / ${bufText(noProbe)} / ${bufText(refused)})`);
+    [withProbe, noProbe, refused].forEach((c) => c.remove());
     check(!('hc2_pressure' in r.fromPreset), `the system pressure is not copied to circuit 2 (${r.fromPreset.hc2_pressure})`);
     check(JSON.stringify(r.errors) === '["sensor.kronoterm_error_warning_2"]', `error sensor (${JSON.stringify(r.errors)})`);
     check(Object.keys(HFC_PRESETS.kronoterm.mode_map).length === 9 && Object.values(HFC_PRESETS.kronoterm.mode_map).every((m) => m in HFC_I18N.en.modes), 'every working function maps to a card mode');

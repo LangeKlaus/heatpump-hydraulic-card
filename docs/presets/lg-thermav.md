@@ -31,6 +31,15 @@ What you get:
 
 An installation without a hot-water tank still has the DHW entities; set `dhw_top: null` in `entities` to hide the tank.
 
+## The successor LG Heat Pump (`lg_heatpump`)
+
+ha-lg-thermav-modbus is no longer developed. From v1.4.0b1 its action `migrate_to_lg_heatpump` hands the entities over to the successor, LG Heat Pump (domain `lg_heatpump`).
+
+- **Moved installation:** covered. The entities belong to `lg_heatpump` afterwards but keep their entity ids, so the preset accepts them there: it looks for the water pressure sensor together with `binary_sensor.…_compressor` and `sensor.…_outlet_temperature`.
+- **New installation of LG Heat Pump:** not covered. Its entity ids differ (for example `water_outlet_temperature`), so the preset does not find it; map the entities in the card configuration.
+
+Source: the integration's v1.4.0b1 ([#787](https://github.com/Sturmi77/heatpump-hydraulic-card/issues/787)). Not yet confirmed on a moved installation.
+
 ## Not mapped
 
 - **Operating mode:** no entity. `select.…_operation_mode` is the setting (Cooling, Heating, Auto), not the current state; the cooling bit is documented as inverted on the R290 in the integration's README.

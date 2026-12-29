@@ -1,9 +1,10 @@
 {
   "preset": "lg_thermav",
   "reviewed": {
-    "date": "2026-12-06",
+    "date": "2026-12-29",
+    "at": "2026-12-29T15:21:54Z",
     "version": "v1.1.1",
-    "note": "Built from ha-lg-thermav-modbus main at 2bee3ce (1.3.0b3): entity names from sensor.py, binary_sensor.py, number.py, select.py and switch.py (fixed English names, has_entity_name, no translation keys), the entity table of README.md and ENERGY_STATE_LABELS in const.py; checked against the entity ids in the report of #525."
+    "note": "Built from ha-lg-thermav-modbus main at 2bee3ce (1.3.0b3): entity names from sensor.py, binary_sensor.py, number.py, select.py and switch.py (fixed English names, has_entity_name, no translation keys), the entity table of README.md and ENERGY_STATE_LABELS in const.py; checked against the entity ids in the report of #525. v1.4.0b1 (#787): no longer developed; its action hands the entity ids over to lg_heatpump, and the preset accepts them there. A new lg_heatpump installation needs a preset of its own."
   },
   "unmapped": {
     "power": "The integration reads no electrical power.",

@@ -1,0 +1,1 @@
+- Preset `lg_thermav`: the card keeps working when the integration hands its entities over to its successor LG Heat Pump (`lg_heatpump`). A new installation of LG Heat Pump is not covered yet.

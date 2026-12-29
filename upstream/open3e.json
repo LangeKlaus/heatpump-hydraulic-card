@@ -1,10 +1,10 @@
 {
   "preset": "open3e",
   "reviewed": {
-    "date": "2026-12-08",
-    "at": "2026-12-08T10:37:22Z",
+    "date": "2026-12-29",
+    "at": "2026-12-29T15:21:54Z",
     "version": "v1.0.20",
-    "note": "v1.0.20: Vitodens gas boiler entities (climate, hygiene program, burner, schedules) and schedule modes; nothing the heat pump preset maps changes (#591)."
+    "note": "Commits up to 28 December (#790): pumps, valves, switches and circuit names of the Vitodens gas boilers; the diverter valve gains the state `moving`, which the preset does not read as hot water."
   },
   "unmapped": {
     "hc_return": "Open3E reads one return temperature, of the heat pump; the circuits report flow temperatures only."

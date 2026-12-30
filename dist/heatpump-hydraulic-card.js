@@ -11982,7 +11982,10 @@ class HeatpumpFlowCard extends HTMLElement {
     const comp = this._has('compressor') ? { comp: this._e.compressor, valve: this._has('valve') ? this._e.valve : null } : null;
     const byFlow = this._valveByFlow() ? { vflow: this._e.flow, vtank: this._e.dhw_top,
       ...(this._has('dhw_enabled') ? { von: this._e.dhw_enabled } : {}), ...(this._has('dhw_once') ? { vonce: this._e.dhw_once } : {}) } : {};
-    const base = this._has('mode') ? { mode: this._e.mode, ...byFlow, ...(comp && this._preset?.compressor_over_idle ? comp : {}) }
+    // A mode whose map names no hot water stays on heating while the tank is charged (Open3E, #800): the valve then splits its heating
+    // periods, as the live view does.
+    const byValve = this._has('valve') && !Object.values(this._maps?.mode || {}).includes('dhw') ? { valve: this._e.valve } : {};
+    const base = this._has('mode') ? { mode: this._e.mode, ...byFlow, ...byValve, ...(comp && this._preset?.compressor_over_idle ? comp : {}) }
       : comp ? { ...comp, ...byFlow } : null;
     // The runs read the compressor even where the segments follow the mode alone; `cycle` only when `comp` is not there already.
     // Presets without a compressor entity but with its speed (Lambda, Bosch/Buderus Home Comfort) delimit the runs by the speed.
@@ -12349,7 +12352,7 @@ class HeatpumpFlowCard extends HTMLElement {
         else kind = ['heat', 'dhw', 'cool'].includes(modeKind) ? modeKind : 'heat';
         points.push({ t, kind, raw: ms ?? ss });
       });
-    } else if (ids.mode && !ids.comp && !ids.vflow) hist[ids.mode].forEach((e) => points.push({ t: e.t, kind: kindOfMode(e.s), raw: e.s }));
+    } else if (ids.mode && !ids.comp && !ids.vflow && !ids.valve) hist[ids.mode].forEach((e) => points.push({ t: e.t, kind: kindOfMode(e.s), raw: e.s }));
     else {
       // Compressor on = heating, with the valve on hot water = dhw. With a mode as well, the compressor only decides while the
       // mode is idle. The times are walked in order, so each list keeps a pointer to the state held at that time.

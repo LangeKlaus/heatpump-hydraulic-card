@@ -714,6 +714,40 @@
       `ViCare heat production: live heat and today's heat per use (${hr.entities.heat} / ${JSON.stringify([hr.tiles.heat_heating, hr.tiles.heat_dhw])})`);
     check(v.heat === undefined, 'ViCare without the heat production sensors keeps the estimated heat');
   }
+  // #800: an operating mode without a state for hot water (Open3E) leaves hot water to the valve, with and without a compressor.
+  {
+    const M = 60000;
+    const line = (list) => list.map(([t, v]) => ({ t: t * M, s: v }));
+    const hist = { 'sensor.m8': line([[0, 'ShutDown'], [10, 'Heating'], [60, 'De-icing'], [65, 'Heating'], [80, 'ShutDown']]), 'sensor.c8': line([[0, '0'], [10, '23'], [80, '0']]),
+      'sensor.v8': line([[0, 'Idle'], [30, 'Active'], [50, 'Postrun'], [55, 'Idle'], [85, 'Active']]) };
+    const states = Object.fromEntries([['sensor.m8', 'Heating'], ['sensor.c8', '23'], ['sensor.v8', 'Active']].map(([id, v]) => [id, { entity_id: id, state: v, attributes: {} }]));
+    const maps = { mode_map: { Heating: 'heating', 'De-icing': 'defrost', ShutDown: 'idle' }, valve_map: { Active: 'dhw', Postrun: 'dhw', Idle: 'heating' } };
+    const segsOf = async (config, entities = { mode: 'sensor.m8', compressor: 'sensor.c8', valve: 'sensor.v8' }) => {
+      const c = document.createElement('heatpump-flow-card'); c.setConfig({ timeline: true, ...maps, ...config, entities });
+      c.hass = { states, entities: {}, devices: {}, language: 'en', locale: { language: 'en' }, config: { unit_system: { temperature: '°C' } } }; document.body.append(c); await wait(10);
+      const out = c._timelineSegments(hist, c._timelineIds(), 0, 90 * M).map((x) => `${x.kind}:${x.from / M}-${x.to / M}`).join(' '); c.remove(); return out;
+    };
+    const right = 'idle:0-10 heat:10-30 dhw:30-55 heat:55-60 defrost:60-65 heat:65-80 idle:80-90';
+    for (const preset of ['none', 'open3e', 'vicare']) { const got = await segsOf({ preset }); check(got === right, `#800: ${preset}: the valve tells hot water while the mode stays on heating (${got})`); }
+    const modeOnly = await segsOf({ preset: 'none' }, { mode: 'sensor.m8', valve: 'sensor.v8' });
+    check(modeOnly === right, `#800: the same without a compressor entity (${modeOnly})`);
+    // The standby loss of the tank leaves out every charge the valve tells: 0.4 K/h before and after one, the mode on heating all the time.
+    {
+      const H = 3600000; const end = Date.now(); const start = end - 48 * H; const at = (h) => start + h * H;
+      const c = document.createElement('heatpump-flow-card'); c.setConfig({ preset: 'none', ...maps, entities: { mode: 'sensor.m8', valve: 'sensor.v8', dhw_top: 'sensor.t8' } });
+      c.hass = { states: { ...states, 'sensor.t8': { entity_id: 'sensor.t8', state: '50', attributes: { unit_of_measurement: '°C' } } }, entities: {}, devices: {}, language: 'en', locale: { language: 'en' }, config: { unit_system: { temperature: '°C' } } };
+      document.body.append(c); await wait(10);
+      const tank = []; for (let h = 0; h <= 48; h += 0.2) tank.push({ t: at(h), s: (h < 20 ? 55 - 0.4 * h : h < 28 ? 47 + (h - 20) * 0.25 : 49 - 0.4 * (h - 28)).toFixed(2) });
+      const ids = c._lossIds();
+      const loss = c._dhwLoss({ 'sensor.m8': [{ t: start, s: 'Heating' }], 'sensor.t8': tank, 'sensor.v8': [{ t: start, s: 'Idle' }, { t: at(20), s: 'Active' }, { t: at(28), s: 'Idle' }] }, ids, start, end);
+      check(ids.run.valve === 'sensor.v8' && loss && loss.windows === 2 && loss.hours < 40 && Math.abs(loss.rate - 0.4) < 0.03, `#800: a charge told by the valve is no standby time (${JSON.stringify(loss)})`);
+      c.remove();
+    }
+    const noValve = await segsOf({ preset: 'none' }, { mode: 'sensor.m8', compressor: 'sensor.c8' });
+    check(noValve === 'idle:0-10 heat:10-60 defrost:60-65 heat:65-80 idle:80-90', `#800: without a valve the mode decides alone (${noValve})`);
+    const names = await segsOf({ preset: 'none', mode_map: { ...maps.mode_map, 'Hot water': 'dhw' } });
+    check(names === noValve, `#800: a mode that names hot water decides alone (${names})`);
+  }
 
   // #196: ViCare Vitocal 250 without domestic_hot_water_charging, compressor_phase stays "ready" while the compressor runs (#186)
   {
@@ -8633,7 +8667,7 @@
     check(lossIds?.extra.includes('binary_sensor.boiler') && lossIds.extra.includes('sensor.boiler_power'), `boiler state and power are standby-loss exclusions (${lossIds?.extra.join()})`);
     const H = 3600000; const end = Date.now(); const start = end - 48 * H;
     const tank = []; for (let h = 48; h >= 0; h -= 0.2) tank.push({ t: end - h * H, s: (55 - 0.4 * (48 - h)).toFixed(1) });
-    const lossHist = (boiler) => ({ 'sensor.mode': [{ t: start, s: 'Standby' }], 'sensor.dhw': tank,
+    const lossHist = (boiler) => ({ 'sensor.mode': [{ t: start, s: 'Standby' }], [ids.valve]: [{ t: start, s: 'Room' }], 'sensor.dhw': tank,
       'binary_sensor.boiler': [{ t: start, s: boiler ? 'on' : 'off' }], 'sensor.boiler_power': [{ t: start, s: boiler ? '8000' : '0' }] });
     const idle = lc._dhwLoss(lossHist(false), lossIds, start, end);
     check(idle && Math.abs(idle.rate - 0.4) < 0.03, `boiler off: the standby slope is measured (${JSON.stringify(idle)})`);

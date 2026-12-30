@@ -11577,6 +11577,28 @@
     ed._changed({ ...ed._form.data, sensor_add: 'rooms' }); await wait(10);
     check(sent === 0 && ed._form.schema.find((g) => g.name === 'sec_sensors').schema.some((g) => g.name === 'entities' && g.schema.some((f) => f.name === 'rooms')),
       '#782: the added list of rooms appears in its area without changing the card');
+    // #782: the room of a circuit carries the name of the circuit in the house; the editor says so at the name and at the room.
+    {
+      const named = document.createElement('heatpump-flow-card-editor');
+      const helpWith = async (config) => {
+        named.setConfig({ type: 'custom:heatpump-hydraulic-card', entities: { room: 'sensor.room', hc2_room: 'sensor.room_2' }, ...config }); named.hass = h; await wait(10);
+        return (name) => named._form.computeHelper({ name });
+      };
+      const rooms = [{ name: 'Office', temperature: 'sensor.office' }];
+      const one = await helpWith({});
+      check(/^Stands above the circuit/.test(one('hc_name')) && one('hc2_name') === one('hc_name') && !/name of its circuit/.test(one('room')),
+        `#782: the circuit name explains itself, a single room without a row says nothing (${one('hc_name')} / ${one('room')})`);
+      const more = await helpWith({ rooms });
+      check(/“Circuit 1 name” in the section “Heating circuits”/.test(more('room')), `#782: with further rooms the room names the field (${more('room')})`);
+      const two = await helpWith({ hc_count: 2, hc_name: 'Ground floor' });
+      check(!/name of its circuit/.test(two('room')) && /“Circuit 2 name”/.test(two('hc2_room')), `#782: only a circuit without a name gets the hint (${two('room')} / ${two('hc2_room')})`);
+      // The card itself: the row takes the name.
+      const row = document.createElement('heatpump-flow-card');
+      const states = Object.fromEntries(['sensor.room', 'sensor.office'].map((id) => [id, { entity_id: id, state: '21', attributes: { unit_of_measurement: '°C' } }]));
+      row.setConfig({ entities: { room: 'sensor.room' }, rooms, hc_name: 'Living room' }); row.hass = { ...h, states }; document.body.append(row); await wait(20);
+      check(row.shadowRoot.querySelector('#house-row .house-row-name')?.textContent === 'Living room', '#782: the row of the first room carries the circuit name');
+      row.remove(); named.remove();
+    }
     // Values that are not shown stay as they are.
     ed._changed({ ...ed._form.data, title: 'WP' });
     check(out.title === 'WP' && out.animations === 'off' && JSON.stringify(out.entities || {}) === JSON.stringify(ed._config.entities || {}) && !('expert_view' in out) && !('sensor_add' in out),

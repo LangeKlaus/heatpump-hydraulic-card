@@ -1,0 +1,1 @@
+- Editor: the circuit names and the room temperature now say that the room of a circuit carries the name of that circuit in the house (#782, jimmyhenne).

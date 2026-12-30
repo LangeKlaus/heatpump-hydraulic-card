@@ -3506,7 +3506,7 @@ const HFC_EDITOR = {
     narrow_choice_minimal: 'Key values only', narrow_choice_focus: 'Phone focus: key values larger, secondary values in one line below',
     warn_alias: '{new} applies; {old} is ignored. Saving in the editor leaves {old} out.', storage_dhw_share: 'Hot-water share of the combined storage (%)', storage_combined: 'Combined storage (one tank, hot-water zone on top)', buffer: 'Parallel buffer (also without sensors)', dhw_type: 'Hot-water preparation', dhw_type_coil: 'Tank with heat-exchanger coil', dhw_type_fresh_water: 'Fresh-water station (on the buffer or the combined storage)', dhw_type_fresh_water_tank: 'Fresh-water station on the hot-water tank', dhw_type_tank_in_tank: 'Tank in tank (combined storage)', series_buffer: 'Series buffer in the return', series_bypass: 'Series buffer with bypass valve (off: the circuits run in defrost)', primary_pump: 'Primary pump', primary_pump_name: 'Name of the primary pump', hc_pump_name: 'Name of the circuit pump', hc2_pump_name: 'Name of the circuit 2 pump', hc3_pump_name: 'Name of the circuit 3 pump', hc4_pump_name: 'Name of the circuit 4 pump', hc5_pump_name: 'Name of the circuit 5 pump', hc6_pump_name: 'Name of the circuit 6 pump', dhw_pump: 'Charging pump on the hot-water flow', hydraulic_separator: 'Hydraulic separator between the heat generators and the consumers', boiler_parallel: 'Boiler beside the heat pump with its own flow and return (parallel)', boiler_own_loop: 'Boiler on its own loop into the buffer, not connected to the heat pump (e.g. wood stove)',
     indoor_unit_pump: 'Primary pump in the indoor unit or station', indoor_unit_pump_help: 'Off: the primary pump sits in the outdoor unit and is drawn between the heat pump and the frame, as with the hydraulic station of a Vaillant aroTHERM (the Vaillant presets start off).',
-    indoor_unit: 'Indoor unit or hydraulic station', indoor_unit_help: 'A frame around the diverter valve and the backup heater, which sit in their own housing between the heat pump and the storage. Not with a boiler, a hydraulic separator or the condenser in the storage.', bivalence_heating: 'Boiler helps with heating below (outdoor °C)', bivalence_dhw: 'Boiler helps with hot water below (outdoor °C)', alternative_point: 'Heat pump off below (outdoor °C)', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc_name_help: 'Stands above the circuit. Where the house lists several rooms, the room of this circuit carries it too.', room_name_help: 'In the house, this room carries the name of its circuit. The field “{field}” in the section “{section}” sets it.', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
+    indoor_unit: 'Indoor unit or hydraulic station', indoor_unit_help: 'A frame around the diverter valve and the backup heater, which sit in their own housing between the heat pump and the storage. Not with a boiler, a hydraulic separator or the condenser in the storage.', bivalence_heating: 'Boiler helps with heating below (outdoor °C)', bivalence_dhw: 'Boiler helps with hot water below (outdoor °C)', alternative_point: 'Heat pump off below (outdoor °C)', dhw_pump_name: 'Name of the charging pump', circulation_pump_name: 'Name of the circulation pump', hc_name: 'Circuit 1 name', hc_name_help: 'Stands above the circuit. Where the house lists several rooms, the room of this circuit carries it too, unless the room has a name of its own.', hc_room_name: 'Name of the room', room_name_help: 'Stands in the house. Left empty, the room carries the name of its circuit.', hc2_name: 'Circuit 2 name', hc3_name: 'Circuit 3 name', hc4_name: 'Circuit 4 name', hc5_name: 'Circuit 5 name', hc6_name: 'Circuit 6 name',
     sec_hc2: 'Heating circuit 2', sec_hc3: 'Heating circuit 3', sec_hc4: 'Heating circuit 4', sec_hc5: 'Heating circuit 5', sec_hc6: 'Heating circuit 6', sec_details: 'Details: operation', sec_refrigerant: 'Details: refrigerant circuit', sec_cutouts: 'Details: cut-out counters',
     controls: 'Quick controls (switch, button, select, number …)', details_open: 'Details open by default',
     from_preset: 'Found by the preset', more_fields: 'More fields',
@@ -3700,7 +3700,7 @@ const HFC_EDITOR = {
     narrow_choice_minimal: 'Nur Kernwerte', narrow_choice_focus: 'Handy-Fokus: Kernwerte größer, Nebenwerte in einer Zeile darunter',
     warn_alias: '{new} gilt; {old} wird ignoriert. Beim Speichern im Editor entfällt {old}.', storage_dhw_share: 'Warmwasser-Anteil des Kombispeichers (%)', storage_combined: 'Kombispeicher (ein Speicher, Warmwasserzone oben)', buffer: 'Parallelpuffer (auch ohne Sensoren)', dhw_type: 'Warmwasserbereitung', dhw_type_coil: 'Speicher mit Wärmetauscher-Wendel', dhw_type_fresh_water: 'Frischwasserstation (am Puffer oder Kombispeicher)', dhw_type_fresh_water_tank: 'Frischwasserstation am Warmwasserspeicher', dhw_type_tank_in_tank: 'Tank im Tank (Kombispeicher)', series_buffer: 'Reihenpuffer im Rücklauf', series_bypass: 'Reihenpuffer mit Bypass-Ventil (aus: die Heizkreise laufen beim Abtauen)', primary_pump: 'Primärpumpe', primary_pump_name: 'Name der Primärpumpe', hc_pump_name: 'Name der Heizkreispumpe', hc2_pump_name: 'Name der Pumpe von Heizkreis 2', hc3_pump_name: 'Name der Pumpe von Heizkreis 3', hc4_pump_name: 'Name der Pumpe von Heizkreis 4', hc5_pump_name: 'Name der Pumpe von Heizkreis 5', hc6_pump_name: 'Name der Pumpe von Heizkreis 6', dhw_pump: 'Ladepumpe im Warmwasser-Vorlauf', hydraulic_separator: 'Hydraulische Weiche zwischen Wärmeerzeugern und Verbrauchern', boiler_parallel: 'Kessel neben der Wärmepumpe mit eigenem Vor- und Rücklauf (parallel)', boiler_own_loop: 'Kessel mit eigenem Kreis in den Puffer, ohne Verbindung zur Wärmepumpe (z. B. Holzofen)',
     indoor_unit_pump: 'Primärpumpe in der Inneneinheit oder Station', indoor_unit_pump_help: 'Aus: Die Primärpumpe sitzt im Außengerät und steht zwischen Wärmepumpe und Rahmen, wie bei der Hydraulikstation einer Vaillant aroTHERM (die Vaillant-Presets starten mit Aus).',
-    indoor_unit: 'Inneneinheit oder Hydraulikstation', indoor_unit_help: 'Ein Rahmen um Umschaltventil und Zusatzheizer, die in einem eigenen Gehäuse zwischen Wärmepumpe und Speicher sitzen. Nicht mit Heizkessel, hydraulischer Weiche oder Verflüssiger im Speicher.', bivalence_heating: 'Kessel hilft beim Heizen unter (außen °C)', bivalence_dhw: 'Kessel hilft beim Warmwasser unter (außen °C)', alternative_point: 'Wärmepumpe aus unter (außen °C)', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc_name_help: 'Steht über dem Heizkreis. Zeigt das Haus mehrere Räume, trägt auch der Raum dieses Heizkreises diesen Namen.', room_name_help: 'Im Haus trägt dieser Raum den Namen seines Heizkreises. Das Feld „{field}“ im Abschnitt „{section}“ legt ihn fest.', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
+    indoor_unit: 'Inneneinheit oder Hydraulikstation', indoor_unit_help: 'Ein Rahmen um Umschaltventil und Zusatzheizer, die in einem eigenen Gehäuse zwischen Wärmepumpe und Speicher sitzen. Nicht mit Heizkessel, hydraulischer Weiche oder Verflüssiger im Speicher.', bivalence_heating: 'Kessel hilft beim Heizen unter (außen °C)', bivalence_dhw: 'Kessel hilft beim Warmwasser unter (außen °C)', alternative_point: 'Wärmepumpe aus unter (außen °C)', dhw_pump_name: 'Name der Ladepumpe', circulation_pump_name: 'Name der Zirkulationspumpe', hc_name: 'Name Heizkreis 1', hc_name_help: 'Steht über dem Heizkreis. Zeigt das Haus mehrere Räume, trägt auch der Raum dieses Heizkreises diesen Namen, solange er keinen eigenen hat.', hc_room_name: 'Name des Raums', room_name_help: 'Steht im Haus. Bleibt das Feld leer, trägt der Raum den Namen seines Heizkreises.', hc2_name: 'Name Heizkreis 2', hc3_name: 'Name Heizkreis 3', hc4_name: 'Name Heizkreis 4', hc5_name: 'Name Heizkreis 5', hc6_name: 'Name Heizkreis 6',
     sec_hc2: 'Heizkreis 2', sec_hc3: 'Heizkreis 3', sec_hc4: 'Heizkreis 4', sec_hc5: 'Heizkreis 5', sec_hc6: 'Heizkreis 6', sec_details: 'Details: Betrieb', sec_refrigerant: 'Details: Kältekreis', sec_cutouts: 'Details: Abschaltzähler',
     controls: 'Schnellbedienung (Schalter, Taste, Auswahl, Zahl …)', details_open: 'Details standardmäßig offen',
     from_preset: 'Von der Voreinstellung gefunden', more_fields: 'Weitere Felder',
@@ -5388,7 +5388,7 @@ const hfcPumpsHidden = (config) => Object.entries(HFC_PUMP_HIDE).filter(([, h]) 
   && (!h.flag || config?.[h.flag] === false)).map(([p]) => p);
 // The keys of a `circuits` entry, and its entities: the keys of the circuit without its prefix (flow for hc_flow and hc2_flow, room
 // for room and hc2_room).
-const HFC_CIRCUIT_KEYS = ['number', 'name', 'type', 'pump_name', 'pump_position', 'entities'];
+const HFC_CIRCUIT_KEYS = ['number', 'name', 'type', 'room_name', 'pump_name', 'pump_position', 'entities'];
 const hfcCircuitEntities = (n) => Object.fromEntries((HFC_ENTITY_GROUPS[n === 1 ? 'sec_hc' : `sec_hc${n}`] || []).map((flat) => [flat.replace(/^hc\d?_/, ''), flat]));
 const hfcCircuitPrefix = (n) => (n === 1 ? 'hc_' : `hc${n}_`);
 // Every grouped form the editor can write ("Use the new keys"); entities stay flat, inside `circuits` they are an extra way to write them.
@@ -5513,7 +5513,7 @@ const hfcCircuitsFlat = (list, out) => {
     if (!Number.isInteger(n) || n < 1 || n > HFC_MAX_HC || used.has(n)) throw new Error(`circuits: number must be 1 to ${HFC_MAX_HC}, each once`);
     used.add(n);
     const p = hfcCircuitPrefix(n);
-    ['name', 'type', 'pump_name', 'pump_position'].forEach((k) => { if (c[k] !== undefined && c[k] !== null) out[`${p}${k}`] = c[k]; });
+    ['name', 'type', 'room_name', 'pump_name', 'pump_position'].forEach((k) => { if (c[k] !== undefined && c[k] !== null) out[`${p}${k}`] = c[k]; });
     if (c.entities === undefined || c.entities === null) return;
     if (typeof c.entities !== 'object' || Array.isArray(c.entities)) throw new Error(`circuits: entities of circuit ${n} must be a block of entities`);
     const keys = hfcCircuitEntities(n);
@@ -5542,7 +5542,7 @@ const hfcGroupConfig = (config, blocks = Object.keys(HFC_BLOCKS)) => {
     const count = hfcHcCount(out);
     out.circuits = Array.from({ length: count }, (_, i) => {
       const n = i + 1; const p = hfcCircuitPrefix(n); const c = {};
-      ['name', 'type', 'pump_name', 'pump_position'].forEach((k) => { if (set(out[`${p}${k}`])) c[k] = out[`${p}${k}`]; delete out[`${p}${k}`]; });
+      ['name', 'type', 'room_name', 'pump_name', 'pump_position'].forEach((k) => { if (set(out[`${p}${k}`])) c[k] = out[`${p}${k}`]; delete out[`${p}${k}`]; });
       if (blocks.includes('circuit_entities')) {
         const e = {};
         Object.entries(hfcCircuitEntities(n)).forEach(([k, flat]) => { if (ents[flat] !== undefined) { e[k] = ents[flat]; delete ents[flat]; } });
@@ -5816,6 +5816,7 @@ const HFC_PUMP_NAMES = ['primary_pump_name', 'hc_pump_name', 'hc2_pump_name', 'h
 const HFC_DRAWING_KEYS = ['title', 'hc_type', 'hc2_type', 'hc3_type', 'hc4_type', 'hc5_type', 'hc6_type', 'hc_name', 'hc2_name', 'hc3_name', 'hc4_name',
   'hc5_name', 'hc6_name', 'unit_style', 'unit_size', 'source_spread', 'spread_unit', 'narrow_values', 'buffer_values', 'timeline', 'dhw_pump', ...HFC_PUMP_NAMES,
   ...Array.from({ length: HFC_MAX_HC }, (_, n) => n ? `hc${n + 1}_pump_position` : 'hc_pump_position'),
+  ...Array.from({ length: HFC_MAX_HC }, (_, n) => n ? `hc${n + 1}_room_name` : 'hc_room_name'),
   'hydraulic_separator', 'boiler_parallel', 'boiler_own_loop', 'indoor_unit', 'indoor_unit_pump', ...HFC_SWITCH_POINTS];
 // Value maps of a preset or the configuration, listed in the diagnostic report.
 const HFC_MAP_KEYS = ['valve_map', 'mode_map', 'dhw_mode_map', 'buffer_mode_map', 'hc_mode_map', 'program_map', 'sg_ready_map', 'heater_map'];
@@ -6418,6 +6419,12 @@ class HeatpumpFlowCard extends HTMLElement {
             const at = list.findIndex((f) => f.name === 'room');
             return [...list.slice(0, at < 0 ? list.length : at + 1), roomsField, ...list.slice(at < 0 ? list.length : at + 1)];
           };
+          // The name of the circuit's own room (#782) stands right below its temperature, where the house shows named rows; written to
+          // the top level as well.
+          const withRoomName = (list) => list.flatMap((f) => {
+            const m = /^(?:hc([2-6])_)?room$/.exec(f.name); const name = m && `hc${m[1] || ''}_room_name`;
+            return name && (hcCount > 1 || config?.rooms?.length || config?.[name]) ? [f, { name, selector: { text: {} } }] : [f];
+          });
           const ownSet = (k) => { const v = config?.entities?.[k]; return v !== undefined && v !== null && v !== 'none' && v !== ''; };
           const air = (opts.sourceType || config?.source_type || 'air') === 'air';
           // The heating limit set in the controller stands with the building (#427), not among the circuit's sensors.
@@ -6426,7 +6433,7 @@ class HeatpumpFlowCard extends HTMLElement {
           const more = shown.filter((k) => !core.includes(k));
           return {
             type: 'expandable', name: 'entities', title: L[sec],
-            schema: core.length && more.length ? [...withRooms(core.map(entitySchema)), {
+            schema: core.length && more.length ? [...withRoomName(withRooms(core.map(entitySchema))), {
               type: 'expandable', name: `${sec}_more`, flatten: true, title: L.more_fields, expanded: more.some(ownSet), schema: more.flatMap((key) => {
                 const schema = [entitySchema(key)];
                 const match = /^(hc(?:[2-6])?)_volume_after$/.exec(key);
@@ -6435,7 +6442,7 @@ class HeatpumpFlowCard extends HTMLElement {
                 ] } } });
                 return schema;
               }),
-            }] : withRooms(shown.map(entitySchema)),
+            }] : withRoomName(withRooms(shown.map(entitySchema))),
           };
         }),
         {
@@ -6619,7 +6626,8 @@ class HeatpumpFlowCard extends HTMLElement {
     // A merged choice (#693) is set where one of its flat options is.
     const optionSet = (name) => (name === 'narrow' ? set(config?.narrow_values) || set(config?.narrow_focus) : set(config?.[name]));
     const ownSet = (k) => set(config?.entities?.[k]);
-    const mapped = (k) => ownSet(k) || set(opts.shown?.[k]) || (opts.sensorAdds || []).includes(k) || (k === 'rooms' && set(config?.rooms));
+    const roomNameOf = (k) => (/^hc[2-6]?_room_name$/.test(k) ? k.replace(/^hc_/, '').replace(/_name$/, '') : '');
+    const mapped = (k) => (roomNameOf(k) ? set(config?.[k]) || mapped(roomNameOf(k)) : false) || ownSet(k) || set(opts.shown?.[k]) || (opts.sensorAdds || []).includes(k) || (k === 'rooms' && set(config?.rooms));
     // Options: in the Simple list or set in the configuration. An entity grid (the heating limit set in the controller) only when the
     // configuration maps it itself; the preset fills it usually.
     const keep = (n, inEntities) => (inEntities ? ownSet(n.name) : /^smap_/.test(n.name) ? optionSet(n.name.replace(/^smap_/, '').replace(/_\d+$/, '')) : simple.has(n.name) || /^control_name_\d+$/.test(n.name) || /^(bc|fc)_/.test(n.name) || optionSet(n.name));
@@ -6647,8 +6655,8 @@ class HeatpumpFlowCard extends HTMLElement {
     let count = 0;
     const areas = full.filter(isSensors).flatMap((g) => {
       const fields = g.schema.flatMap((n) => (n.type === 'expandable' ? n.schema : [n])).filter((f) => mapped(f.name));
-      count += fields.filter((f) => f.name !== 'rooms').length;
-      return fields.length ? [{ ...g, title: `${g.title} (${fields.filter((f) => f.name !== 'rooms').length})`, schema: fields }] : [];
+      count += fields.filter((f) => f.name !== 'rooms' && !roomNameOf(f.name)).length;
+      return fields.length ? [{ ...g, title: `${g.title} (${fields.filter((f) => f.name !== 'rooms' && !roomNameOf(f.name)).length})`, schema: fields }] : [];
     });
     const addable = full.filter(isSensors).flatMap((g) => g.schema.flatMap((n) => (n.type === 'expandable' ? n.schema : [n]))
       .filter((f) => (f.selector?.entity || f.name === 'rooms') && !mapped(f.name)).map((f) => ({ value: f.name, label: `${String(g.title)} · ${keyLabel(f.name)}` })));
@@ -11044,7 +11052,8 @@ class HeatpumpFlowCard extends HTMLElement {
       const target = this._roomKey(n, 'room_target'); const humidity = this._roomKey(n, 'room_humidity');
       const entityKey = [key, target, humidity].find((candidate) => e[candidate]);
       // A circuit without a name keeps its number where the words do not fit, so the rows can be told apart.
-      const own = this._config[n === 1 ? 'hc_name' : `hc${n}_name`]; const name = own || (this._hcCount > 1 ? `${i.heating_circuit} ${n}` : i.heating_circuit);
+      // The room's own name (#782), else the name of its circuit.
+      const own = this._config[`hc${s}_room_name`] || this._config[`hc${s}_name`]; const name = own || (this._hcCount > 1 ? `${i.heating_circuit} ${n}` : i.heating_circuit);
       const y = 118 + x * 21.5;
       return `<g class="tap house-row${twoLines}" id="house-row${s}" ${de(entityKey)} data-name="${this._esc(name)}">
         <circle class="house-comfort unknown" id="house-comfort${s}" cx="734" cy="${y - 4}" r="5"/>
@@ -15397,13 +15406,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       if (s.name === 'assistant_device') return L.assistant_device_help;
       if (/^hc[2-6]?_name$/.test(s.name)) return L.hc_name_help;
       if (this._checkHelp[s.name]) return this._checkHelp[s.name];
-      // The row of a circuit's room carries the name of the circuit (#782): said at the room as long as the circuit has none and the
-      // house shows named rows, i.e. with several circuits or further rooms.
-      const roomOf = /^(?:hc([2-6])_)?room$/.exec(s.name);
-      if (roomOf && (this._config.rooms?.length || hfcHcCount(this._config) > 1)) {
-        const field = `hc${roomOf[1] || ''}_name`;
-        if (!this._config[field]) return L.room_name_help.replace('{field}', L[field]).replace('{section}', L.sec_circuits);
-      }
+      if (/^hc[2-6]?_room_name$/.test(s.name)) return L.room_name_help;
       if (own[s.name] === undefined && this._fromPreset[s.name]) return L.from_preset;
       if (Array.isArray(own[s.name])) return L.sum_help;
       if (['pv', 'battery', 'grid'].includes(s.name) && !own[s.name] && this._config.power_sources !== 'manual') return L.from_energy;
@@ -15442,6 +15445,7 @@ class HeatpumpFlowCardEditor extends HTMLElement {
     for (let n = 1; n <= hfcHcCount(this._config); n++) {
       const prefix = n === 1 ? 'hc' : `hc${n}`;
       data.entities[`${prefix}_pump_position`] = this._config[`${prefix}_pump_position`] || 'before_mixer';
+      data.entities[`${prefix}_room_name`] = this._config[`${prefix}_room_name`] || '';
     }
     this._form.data = data;
   }
@@ -15580,6 +15584,10 @@ class HeatpumpFlowCardEditor extends HTMLElement {
       if (position === 'after_mixer') config[`${prefix}_pump_position`] = position;
       else if (position === 'before_mixer') delete config[`${prefix}_pump_position`];
       delete ents[`${prefix}_pump_position`];
+      // The room's name (#782): an emptied field, which ha-form may pass as missing, takes the name out.
+      const roomName = String(next[`${prefix}_room_name`] ?? '').trim();
+      if (n <= hfcHcCount(this._config)) { if (roomName) config[`${prefix}_room_name`] = roomName; else delete config[`${prefix}_room_name`]; }
+      delete ents[`${prefix}_room_name`];
     }
     // Storage defaults stay out of the configuration. An option that does not go with the chosen storage is cleared, because the
     // editor hides its field and the card would reject the combination.

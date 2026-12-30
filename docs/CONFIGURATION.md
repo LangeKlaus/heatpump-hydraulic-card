@@ -20,7 +20,7 @@ The column *Editor view* says where the editor offers an option: the Simple view
 | `dhw_type` | `coil` (default), a fresh-water station or a tank in the tank. | Simple | [Installation and drawing](#installation-and-drawing) |
 | `pumps` | `hide:` the pumps your installation does not have; names under the pumps. | Simple (hide), Expert (names) | [Installation and drawing](#installation-and-drawing) |
 | `unit_style` | Drawing of the outdoor unit; `auto` takes the preset's. | Expert | [Installation and drawing](#installation-and-drawing) |
-| `circuits` | The heating circuits with `name` and `type` (`underfloor`, `radiator`, `column`); the flat form is `hc_count`, `hc_type`, `hc_name` …. | Simple | [Heating circuits](#heating-circuits) |
+| `circuits` | The heating circuits with `name`, `type` (`underfloor`, `radiator`, `column`) and `room_name`; the flat form is `hc_count`, `hc_type`, `hc_name` …. | Simple | [Heating circuits](#heating-circuits) |
 | `rooms` | Further room temperatures in the house. | Simple (**Add a sensor**) | [Heating circuits](#heating-circuits) |
 | `entities` | Your own entity for any key, or `null` to remove one the preset maps. | Simple (mapped sensors), Expert | [Sensors](#sensors), [Entity keys](#entity-keys) |
 | `tiles` | Your own tile selection and order; without it the default tiles. | Simple | [Tiles and quick controls](#tiles-and-quick-controls), [Stat tiles](#stat-tiles) |
@@ -114,10 +114,11 @@ Editor section **Heating circuits**; the sensors of each circuit are under [Enti
 
 | Option | Description |
 |---|---|
-| `circuits` | The heating circuits as a list, one entry per circuit (#682): `name`, `type`, `pump_name`, `pump_position` (= `hc_pump_position`, see [Mixed heating circuits](#mixed-heating-circuits)) and `entities` (the entity keys of the circuit without its prefix: `flow` for `hc_flow` or `hc2_flow`, `room` for `room` or `hc2_room`, `heating_limit` …). The order is the circuit number; `number` (1 to 6) says it explicitly. The list replaces `hc_count` and the keys below, which stay valid; an entry wins over the same flat key. Example: `circuits: [{ name: Ground floor, type: underfloor, pump_name: UP1, entities: { flow: sensor.hc1_flow } }, { name: Attic, type: radiator }]`. The flat entity keys `hc2_flow` … stay a normal way to map the sensors. Version 0.23 and older do not know `circuits`. |
+| `circuits` | The heating circuits as a list, one entry per circuit (#682): `name`, `type`, `room_name` (= `hc_room_name`), `pump_name`, `pump_position` (= `hc_pump_position`, see [Mixed heating circuits](#mixed-heating-circuits)) and `entities` (the entity keys of the circuit without its prefix: `flow` for `hc_flow` or `hc2_flow`, `room` for `room` or `hc2_room`, `heating_limit` …). The order is the circuit number; `number` (1 to 6) says it explicitly. The list replaces `hc_count` and the keys below, which stay valid; an entry wins over the same flat key. Example: `circuits: [{ name: Ground floor, type: underfloor, pump_name: UP1, entities: { flow: sensor.hc1_flow } }, { name: Attic, type: radiator }]`. The flat entity keys `hc2_flow` … stay a normal way to map the sensors. Version 0.23 and older do not know `circuits`. |
 | `hc_type` | Circuit 1: `underfloor` (default), `radiator` (panel radiator) or `column` (column radiator). |
 | `hc2_type` to `hc6_type` | Emitter of circuits 2 to 6 (default `underfloor`). |
-| `hc_name`, `hc2_name` to `hc6_name` | Circuit titles (default "Heating circuit 1", "Heating circuit 2", …). Where the house lists several rooms, the room of a circuit carries the title too. |
+| `hc_name`, `hc2_name` to `hc6_name` | Circuit titles (default "Heating circuit 1", "Heating circuit 2", …). Where the house lists several rooms, the room of a circuit carries the title too, unless it has a name of its own. |
+| `hc_room_name`, `hc2_room_name` to `hc6_room_name` | Name of the circuit's own room (`room`, `hc2_room` …) in the house, where a circuit serves more than that room, for example a whole floor (#782). Without it the row carries the circuit title. Used where the house lists rows, that is with several circuits or with `rooms`; a single room has no name in the drawing. In the editor **Name of the room**, below the room temperature. |
 | `rooms` | Further room temperatures in the house, one row each below the circuits (#392): a list of entries with `name`, `temperature` and an optional `humidity` entity, or plain entity ids. Information only; at most six rows in the house altogether. See [Further rooms](#further-rooms). |
 | `hc_flow_label` | Show the flow temperature at each heating circuit (default `true`). A circuit without its own `hc_flow` sensor and without a buffer shows the heat pump's flow, which rises during a hot-water charge; `false` hides the value and keeps the circuit target. A dew-point warning still shows its flow value. |
 | `hc_return_label` | Show the return temperature of each heating circuit under its return pipe, from `hc_return`, `hc2_return` … (default `false`). Only the circuit's own return sensor is shown; narrow cards hide the label. The prefix `RL` is the text `return_short`. |
@@ -324,11 +325,12 @@ entities:
 - Each entry is information only: `name`, `temperature` (an entity) and an optional `humidity` (an entity). It has no target, no comfort dot and no control; a tap opens its temperature entity.
 - A plain entity id (`- sensor.attic_temperature`) is a temperature row named after the friendly name of the entity.
 - `temperature` and `humidity` take a sensor, or in YAML also a `climate` entity, read from its `current_temperature` and `current_humidity` as for the circuit rooms. The editor offers sensors.
-- The row of the circuit's own room (`room`) carries the title of the circuit; without one it reads "Heating circuit". Name it with `hc_name`, in the editor **Circuit 1 name** in the heating circuit section (#782). The title then also stands above the circuit.
+- The row of the circuit's own room (`room`) takes its name from `hc_room_name`, in the editor **Name of the room** below the room temperature (#782). Without it the row carries the title of the circuit (`hc_name`), which also stands above the circuit, or reads "Heating circuit".
 - The house holds at most six rows: one circuit takes five further rooms, two circuits take four, and so on. More are rejected with an error.
 - In the editor, "Add further room temperature" stands below the room temperature in the heating circuit section. An entry without a sensor yet is left out of the drawing. The list uses the object selector with fields, which is newer than the card's minimum Home Assistant version (2024.11); older versions show `rooms` as a YAML field there, which works the same.
 
 ```yaml
+hc_room_name: Living room
 entities:
   room: sensor.living_room_temperature
   room_target: sensor.living_room_target

@@ -8110,7 +8110,7 @@
     check(moreOf(groupOf({ entities: { dhw_middle: 'sensor.m' } }, 'sec_storage')).expanded === true && !moreOf(groupOf({ entities: { dhw_top: 'sensor.t' } }, 'sec_storage')).expanded,
       '"More fields" opens when the configuration sets one of its fields');
     const hc2 = groupOf({ hc_count: 2 }, 'sec_hc2');
-    check(direct(hc2).join() === 'hc2_flow,hc2_return,hc2_pump,hc2_room', `circuit 2 uses the core fields of circuit 1 (${direct(hc2)})`);
+    check(direct(hc2).join() === 'hc2_flow,hc2_return,hc2_pump,hc2_room,hc2_room_name', `circuit 2 uses the core fields of circuit 1 (${direct(hc2)})`);
     check(!moreOf(groupOf({}, 'sec_refrigerant')) && direct(groupOf({}, 'sec_refrigerant')).includes('evap_temp'), 'groups without core fields stay one list');
     check(HFC_DIAGNOSTIC_KEYS.filter((k) => !/^hc[2-6]_/.test(k) && !['source_volume', 'source_out', 'brine_pressure'].includes(k)).every((k) => all({}).includes(k)),
       'every other entity key is still in the form');
@@ -11577,27 +11577,47 @@
     ed._changed({ ...ed._form.data, sensor_add: 'rooms' }); await wait(10);
     check(sent === 0 && ed._form.schema.find((g) => g.name === 'sec_sensors').schema.some((g) => g.name === 'entities' && g.schema.some((f) => f.name === 'rooms')),
       '#782: the added list of rooms appears in its area without changing the card');
-    // #782: the room of a circuit carries the name of the circuit in the house; the editor says so at the name and at the room.
+    // #782: the room of a circuit carries a name of its own (hc_room_name), else the name of its circuit.
     {
       const named = document.createElement('heatpump-flow-card-editor');
-      const helpWith = async (config) => {
-        named.setConfig({ type: 'custom:heatpump-hydraulic-card', entities: { room: 'sensor.room', hc2_room: 'sensor.room_2' }, ...config }); named.hass = h; await wait(10);
-        return (name) => named._form.computeHelper({ name });
-      };
+      let saved; named.addEventListener('config-changed', (e) => { saved = e.detail.config; });
+      const flat = (list) => list.flatMap((g) => (g.schema ? flat(g.schema) : [g.name]));
+      const base = { type: 'custom:heatpump-hydraulic-card', entities: { room: 'sensor.room', hc2_room: 'sensor.room_2' } };
+      const fieldsWith = async (config) => { named.setConfig({ ...base, ...config }); named.hass = h; await wait(10); return flat(named._form.schema); };
       const rooms = [{ name: 'Office', temperature: 'sensor.office' }];
-      const one = await helpWith({});
-      check(/^Stands above the circuit/.test(one('hc_name')) && one('hc2_name') === one('hc_name') && !/name of its circuit/.test(one('room')),
-        `#782: the circuit name explains itself, a single room without a row says nothing (${one('hc_name')} / ${one('room')})`);
-      const more = await helpWith({ rooms });
-      check(/“Circuit 1 name” in the section “Heating circuits”/.test(more('room')), `#782: with further rooms the room names the field (${more('room')})`);
-      const two = await helpWith({ hc_count: 2, hc_name: 'Ground floor' });
-      check(!/name of its circuit/.test(two('room')) && /“Circuit 2 name”/.test(two('hc2_room')), `#782: only a circuit without a name gets the hint (${two('room')} / ${two('hc2_room')})`);
-      // The card itself: the row takes the name.
-      const row = document.createElement('heatpump-flow-card');
-      const states = Object.fromEntries(['sensor.room', 'sensor.office'].map((id) => [id, { entity_id: id, state: '21', attributes: { unit_of_measurement: '°C' } }]));
-      row.setConfig({ entities: { room: 'sensor.room' }, rooms, hc_name: 'Living room' }); row.hass = { ...h, states }; document.body.append(row); await wait(20);
-      check(row.shadowRoot.querySelector('#house-row .house-row-name')?.textContent === 'Living room', '#782: the row of the first room carries the circuit name');
-      row.remove(); named.remove();
+      check(!(await fieldsWith({})).includes('hc_room_name'), '#782: a single room without rows has no name field');
+      const more = await fieldsWith({ rooms });
+      check(more[more.indexOf('room') + 1] === 'hc_room_name' && more[more.indexOf('room') + 2] === 'rooms', `#782: with further rooms the name stands below the room temperature (${more.slice(more.indexOf('room'), more.indexOf('room') + 3)})`);
+      check(/^Stands in the house/.test(named._form.computeHelper({ name: 'hc_room_name' })) && named._form.computeLabel({ name: 'hc2_room_name' }) === 'Name of the room'
+        && /name of its own/.test(named._form.computeHelper({ name: 'hc_name' })), '#782: label and helper of the room name');
+      const data = () => named._form.data;
+      named._changed({ ...data(), entities: { ...data().entities, hc_room_name: 'Living room' } }); await wait(10);
+      check(saved.hc_room_name === 'Living room' && !('hc_room_name' in saved.entities) && saved.rooms.length === 1, `#782: the name is written beside the circuit options (${JSON.stringify(saved)})`);
+      named.setConfig(saved); await wait(10);
+      named._changed({ ...data(), title: 'WP' });
+      check(saved.hc_room_name === 'Living room', '#782: another change keeps the room name');
+      const cleared = { ...data().entities }; delete cleared.hc_room_name;
+      named._changed({ ...data(), entities: cleared });
+      check(!('hc_room_name' in saved), '#782: an emptied field takes the name out');
+      const two = await fieldsWith({ hc_count: 2 });
+      check(two.includes('hc_room_name') && two[two.indexOf('hc2_room') + 1] === 'hc2_room_name' && !two.includes('hc3_room_name'), '#782: every circuit has its room name');
+      named.setConfig({ type: base.type, circuits: [{ name: 'Ground floor', room_name: 'Living room' }, { name: 'Attic' }], entities: base.entities }); await wait(10);
+      named._changed({ ...data(), title: 'WP' });
+      check(saved.circuits?.[0].room_name === 'Living room' && !('hc_room_name' in saved), `#782: the circuits list keeps room_name (${JSON.stringify(saved.circuits)})`);
+      // The card itself.
+      const states = Object.fromEntries(['sensor.room', 'sensor.room_2', 'sensor.office', 'sensor.flow'].map((id) => [id, { entity_id: id, state: '21', attributes: { unit_of_measurement: '°C' } }]));
+      const rowNames = async (config) => {
+        const row = document.createElement('heatpump-flow-card'); row.setConfig({ ...base, ...config, entities: { ...base.entities, hc_flow: 'sensor.flow' } }); row.hass = { ...h, states }; document.body.append(row); await wait(20);
+        const list = [...row.shadowRoot.querySelectorAll('.house-row')].map((g) => `${g.querySelector('.house-row-name').textContent}/${g.dataset.name}`).join();
+        const title = row.shadowRoot.querySelector('#t-hc-title')?.textContent; row.remove(); return { list, title };
+      };
+      const plain = await rowNames({ rooms, hc_name: 'Ground floor' });
+      check(plain.list === 'Ground floor/Ground floor,Office/Office', `#782: without a name of its own the room carries the circuit name (${plain.list})`);
+      const own = await rowNames({ rooms, hc_name: 'Ground floor', hc_room_name: 'Living room' });
+      check(own.list === 'Living room/Living room,Office/Office' && own.title === 'Ground floor', `#782: the room name stands in the house, the circuit keeps its title (${own.list} / ${own.title})`);
+      const list = await rowNames({ circuits: [{ name: 'Ground floor', room_name: 'Living room' }, { name: 'Attic' }] });
+      check(list.list === 'Living room/Living room,Attic/Attic', `#782: room_name in the circuits list (${list.list})`);
+      named.remove();
     }
     // Values that are not shown stay as they are.
     ed._changed({ ...ed._form.data, title: 'WP' });

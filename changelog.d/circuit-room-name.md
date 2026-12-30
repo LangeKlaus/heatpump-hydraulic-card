@@ -1,1 +1,1 @@
-- Editor: the circuit names and the room temperature now say that the room of a circuit carries the name of that circuit in the house (#782, jimmyhenne).
+- The room of a heating circuit can have a name of its own in the house: `hc_room_name` (`hc2_room_name` …), in the editor below the room temperature. Without it the room carries the name of its circuit as before, which the editor now says at the circuit name (#782, jimmyhenne).

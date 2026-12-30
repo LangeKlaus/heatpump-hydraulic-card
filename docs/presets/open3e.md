@@ -21,7 +21,7 @@ hc_type: radiator
 hc2_type: underfloor
 ```
 
-Open3E's `hot_water` valve state is recognized as DHW operation. Add a power meter if your installation does not expose `power_consumption_system`.
+Open3E's `hot_water` valve state is recognized as DHW operation. The refrigeration circuit mode has no state for hot water and stays on heating while the tank is charged, so the timeline takes hot water from the valve (#800). Add a power meter if your installation does not expose `power_consumption_system`.
 
 ## Mapped
 
